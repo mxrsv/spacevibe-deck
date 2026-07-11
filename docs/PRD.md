@@ -1,8 +1,8 @@
 ---
 derived: true
 derived_from:
-  [0004, 0005, 0006, 0010, 0011, 0012, 0013, 0014, 0015, 0016, 0017, 0018, 0019]
-rendered: 2026-07-10
+  [0004, 0005, 0006, 0010, 0011, 0012, 0013, 0015, 0016, 0017, 0018, 0019, 0027]
+rendered: 2026-07-11
 ---
 
 # PRD — Stackgrid
@@ -27,13 +27,13 @@ Stackgrid is a **minimal macOS terminal for people who run AI agent CLIs** (Clau
 2. If there is no restorable session (or restore is off / this is a new window), they see the **Open board**: workspace (recent folders + Open Folder, Cursor-style) and **layout preset** side by side.
 3. User picks a workspace folder and a preset, then **Open**.
 4. Stackgrid materializes a real tab/layout. Each pane’s CWD comes from the preset when set; otherwise the workspace folder (default CWD).
-5. Each pane shows an **agent picker** (binaries discovered on `PATH`, plus **Shell only**). Choosing an agent **spawns it immediately**. **Skip all** leaves unpicked panes as idle shells; already-picked panes keep their agent.
+5. Each pane shows an **agent picker** (binaries discovered on `PATH`, plus **Shell only**). Choosing an agent **spawns it immediately**. Every pane must be resolved on its own — there is no bulk shortcut (ADR 0027).
 6. User watches busy/agent chrome, focuses/splits as needed, and works.
 
 ### Resume — open the app again
 
 1. On relaunch with restore enabled, Stackgrid restores **layout chrome for every window** (tabs, splits, names, colors) — not CWDs, not running processes (PRINCIPLES + ADR 0010).
-2. After restore, each pane still gets a **one-shot agent picker** (same spawn / Shell / Skip-all rules). Unpicked panes stay idle shells at `$HOME` (session restore behavior).
+2. After restore, each pane still gets a **one-shot agent picker** (same spawn / Shell rules, resolved per pane). Unpicked panes stay idle shells at `$HOME` (session restore behavior).
 
 ### Steer — rearrange attention
 
@@ -62,7 +62,7 @@ Stackgrid is a **minimal macOS terminal for people who run AI agent CLIs** (Clau
 - **Multi-window**: move pane to new window and move/join back; persist and restore chrome for **all** windows; quit rule scoped to last window of the app.
 - **Open board**: workspace recents + Open Folder + layout preset, parallel fields; always on New Window / no session / restore off.
 - **Layout presets**: mini mock editor → new tab; save from live layout; CRUD named presets; split + optional CWD-per-pane; default CWD when unset.
-- **Post-layout / post-restore agent picker**: PATH auto-detect + Shell + Skip all; pick = spawn immediately.
+- **Post-layout / post-restore agent picker**: PATH auto-detect + Shell, resolved per pane (no bulk skip); pick = spawn immediately.
 - **File sidebar**: Cmd+click path → Markdown/content preview + git diff; viewer only; resolve/missing rules above.
 - Session restore remains **layout chrome only** (no CWD in session file); closed-tab in-memory CWD stack remains as today.
 - Distribution: **unsigned** macOS build acceptable for v1 (Gatekeeper friction documented); signed/notarized later.

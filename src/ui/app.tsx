@@ -28,7 +28,6 @@ import {
 } from "../presets/save-preset-dialog";
 import type { PresetArtifact } from "../presets/mock-model";
 import { installAgentPicker } from "../agent-picker/agent-picker";
-import { SkipAllBar } from "../agent-picker/skip-all-bar";
 import { PersistErrorBar } from "../presets/persist-error-bar";
 import { TabBar } from "./tab-bar";
 import { StatusBar } from "./status-bar";
@@ -280,7 +279,6 @@ export function App() {
             }
           />
         ) : null}
-        <SkipAllBar />
         <PersistErrorBar />
         <SettingsPanel open={panelOpen.value} onClose={closePanel} />
       </main>

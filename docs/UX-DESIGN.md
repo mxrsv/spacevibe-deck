@@ -1,7 +1,7 @@
 ---
 derived: true
-derived_from: [0006, 0013, 0014, 0015, 0016, 0017, 0026]
-rendered: 2026-07-10
+derived_from: [0006, 0013, 0015, 0016, 0017, 0026, 0027]
+rendered: 2026-07-11
 ---
 
 # UX-DESIGN — Stackgrid
@@ -206,17 +206,15 @@ Each mock pane header shows its **CWD**: an explicit path if set, or `↑ inheri
 
 After a layout materializes (Open) **or** after session restore, every pane shows a
 **one-shot** picker to run an agent or stay a shell (BF state: _Agent-pick pending_;
-BF-Rule 10–14, BF-Inv 6). Restore never skips it (BF-Inv 6).
+BF-Rule 10–14, BF-Inv 6). Restore never skips it (BF-Inv 6). There is no bulk shortcut —
+every pane must be resolved on its own (ADR 0027).
 
 ### Layout
 
-A per-pane overlay dims that pane and centers a small card; a single global bar at the
-top of the stage offers **Skip all**.
+A per-pane overlay dims that pane and centers a small card; one card per pending pane,
+no global bar.
 
 ```
-        ┌──────────────────────────────────────┐
-        │ Agent picker · one-shot   [Skip all →]│   global bar (top of stage)
-        └──────────────────────────────────────┘
    ┌───────────────────────┐   ┌───────────────────────┐
    │ Run an agent          │   │ Run an agent          │   one card per pending pane
    │ Detected on $PATH ·   │   │ Detected on $PATH ·   │
@@ -235,28 +233,28 @@ top of the stage offers **Skip all**.
 - Each option carries a **number hint** (decision, keyboard-first per PRINCIPLES):
   `1..n` for agents, `0` for Shell only.
 
-### Behaviour (BF-Rule 11–14)
+### Behaviour (BF-Rule 11, 12, 14)
 
 - **Pick an agent** → spawns that command **immediately** in the pane; the card
   disappears, the pane badge/dot update to the running agent. The picker is **one-shot**
   per pane for this materialization — it does not re-prompt.
 - **Shell only** → leaves an idle login shell.
-- **Skip all** → every pane still pending becomes Shell; panes already chosen **keep
-  their spawn** (BF-Rule 13). The global bar and all remaining cards clear.
+- Each pane must be resolved individually — there is no way to resolve more than one at
+  once (BF-Rule 13, removed by ADR 0027).
 
 ### Interactions
 
-- **Mouse:** click an option in any pane; click **Skip all** in the global bar.
+- **Mouse:** click an option in any pane.
 - **Keyboard:** the focused pane's picker responds to its number keys (`1..n`, `0`);
-  `↑`/`↓` + `Return` also selects; `⌘Return` / `⌥S` = Skip all. Focus follows the normal
-  pane-focus model, so a keyboard user can tab through panes and pick each.
+  `↑`/`↓` + `Return` also selects. Focus follows the normal pane-focus model, so a
+  keyboard user can tab through panes and pick each.
 
 ### Edge cases
 
 - **No agents on `$PATH`** → the card shows only **Shell only** (plus a hint that no agent
-  CLIs were found); Skip all still resolves everything to Shell.
-- Panes materialized as Shell by Skip all are ordinary idle shells; they do not re-prompt
-  until a new Open/restore cycle (BF-Rule 14).
+  CLIs were found).
+- A pane left unresolved stays in agent-pick pending indefinitely — there is no
+  auto-resolve; the user must eventually pick Shell only or an agent.
 - Restored panes spawn at `$HOME` (BF-Rule 7) before the picker resolves.
 
 ---

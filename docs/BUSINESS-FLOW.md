@@ -1,7 +1,7 @@
 ---
 derived: true
-derived_from: [0003, 0007, 0008, 0010, 0012, 0013, 0014, 0015, 0016, 0017, 0018]
-rendered: 2026-07-10
+derived_from: [0003, 0007, 0008, 0010, 0012, 0013, 0015, 0016, 0017, 0018, 0027]
+rendered: 2026-07-11
 ---
 
 # BUSINESS-FLOW — Stackgrid
@@ -29,12 +29,12 @@ States, rules, and invariants for v1 product behavior. Complements `PRD.md`; doe
 
 ### Tab / layout
 
-| State                  | Meaning                                                                                                             |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| **Materializing**      | Preset (or restore) applied; panes spawning shells at resolved CWDs.                                                |
-| **Agent-pick pending** | After materialize or session restore: panes await agent/Shell/Skip-all. One-shot per pane for that materialization. |
-| **Live**               | Normal use: focus, split, swap, drag-dock, move across windows.                                                     |
-| **Preset editing**     | Mini layout mock open for designing a preset (not the live PTY layout).                                             |
+| State                  | Meaning                                                                                                                                 |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| **Materializing**      | Preset (or restore) applied; panes spawning shells at resolved CWDs.                                                                    |
+| **Agent-pick pending** | After materialize or session restore: panes await agent/Shell, resolved one pane at a time. One-shot per pane for that materialization. |
+| **Live**               | Normal use: focus, split, swap, drag-dock, move across windows.                                                                         |
+| **Preset editing**     | Mini layout mock open for designing a preset (not the live PTY layout).                                                                 |
 
 ### Pane
 
@@ -83,8 +83,8 @@ States, rules, and invariants for v1 product behavior. Complements `PRD.md`; doe
 10. Picker options = agent CLIs **detected on `PATH`** + **Shell only**. No mandatory user configuration in v1.
 11. Choosing an agent **spawns that command immediately** in the pane.
 12. Choosing Shell leaves an idle login shell.
-13. **Skip all**: every pane still pending → Shell; panes already chosen keep their spawn.
-14. Picker is **one-shot** per materialization (Open or restore). Dismissed/skipped panes do not re-prompt until a new Open/restore cycle.
+13. ~~Skip all~~ — **removed** (ADR 0027): no bulk-skip; every pane must be resolved individually (agent or Shell).
+14. Picker is **one-shot** per materialization (Open or restore). Each pane resolves on its own; a resolved pane does not re-prompt until a new Open/restore cycle.
 
 ### Layout presets
 

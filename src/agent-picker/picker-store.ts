@@ -21,13 +21,7 @@ export function resolvePane(id: number): void {
   if (!pendingPaneIds.value.includes(id)) {
     return;
   }
-  pendingPaneIds.value = pendingPaneIds.value.filter(
-    (paneId) => paneId !== id,
-  );
-}
-
-export function skipAll(): void {
-  pendingPaneIds.value = [];
+  pendingPaneIds.value = pendingPaneIds.value.filter((paneId) => paneId !== id);
 }
 
 /** Panes can close while pending (exit, tab close) — drop the dead ids. */
