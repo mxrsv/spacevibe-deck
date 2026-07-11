@@ -1,8 +1,25 @@
 ---
 derived: true
-derived_from: [0001, 0002, 0003, 0010, 0012, 0013, 0014, 0015, 0016, 0017, 0018, 0020, 0021, 0022, 0023]
-rendered: 2026-07-10
-version: 1
+derived_from:
+  [
+    0001,
+    0002,
+    0003,
+    0010,
+    0012,
+    0013,
+    0015,
+    0016,
+    0017,
+    0018,
+    0020,
+    0021,
+    0022,
+    0023,
+    0027,
+  ]
+rendered: 2026-07-11
+version: 2
 ---
 
 # REQUIREMENTS — Stackgrid
@@ -12,6 +29,12 @@ active ADR set, rendered into the upstream docs: `PRINCIPLES.md`, `PRD.md`, `BUS
 `ARCHITECTURE.md`, `UX-DESIGN.md`. This is the terminal artifact of the docs pipeline
 and the input contract for planning — `superpowers:writing-plans` owns all FR→task
 decomposition; this document plans nothing.
+
+## Changelog
+
+- **v2** (ADR 0027 — remove agent-picker Skip-all): FR-024 tombstoned; FR-021 AC-1/AC-2
+  and FR-025 AC-2 amended to drop Skip-all; FR-026 AC-2 amended to drop the
+  `⌘Return`/`⌥S` shortcut.
 
 ## Conventions
 
@@ -215,8 +238,8 @@ Refs: BF-Rule 10 · BF-Inv 4 · ARCH D6.
 After a layout materializes (Open / Create tab) or after session restore, every pane
 shows a one-shot agent picker. Story: pick.
 
-- AC-1: Each pending pane shows a per-pane overlay card; a single global bar offers Skip all.
-- AC-2: The picker is one-shot per pane per materialization: once resolved (pick / Shell / Skip all), it never re-prompts until a new Open/restore cycle.
+- AC-1: Each pending pane shows a per-pane overlay card; there is no global bar or bulk-skip affordance (ADR 0027).
+- AC-2: The picker is one-shot per pane per materialization: once resolved (pick / Shell), it never re-prompts until a new Open/restore cycle.
 - AC-3: Session restore never skips the picker.
 - AC-4: Options = detected agents (FR-020) + a separated Shell only entry, each showing icon, human name, and the actual command (mono).
 
@@ -241,19 +264,16 @@ Refs: BF-Rule 12 · UX §4.
 
 ### FR-024 — Skip all
 
-The global bar resolves every still-pending pane at once. Story: skip.
+**[REMOVED — superseded by ADR 0027]** There is no bulk-skip affordance; every pane
+must be resolved individually (FR-021 AC-1).
 
-- AC-1: Every pane still pending becomes Shell; panes already resolved keep their spawn.
-- AC-2: The global bar and all remaining cards clear.
-
-Refs: BF-Rule 13 · UX §4.
+Refs: BF-Rule 13 (removed) · ADR 0027.
 
 ### FR-025 — No agents detected
 
 The picker degrades gracefully when `PATH` yields nothing. Story: detect.
 
 - AC-1: The card shows only Shell only plus a hint that no agent CLIs were found.
-- AC-2: Skip all still resolves everything to Shell.
 
 Refs: UX §4 (edge cases).
 
@@ -262,7 +282,7 @@ Refs: UX §4 (edge cases).
 The picker is keyboard-first. Story: pick.
 
 - AC-1: Number hints: `1..n` for agents, `0` for Shell only; the focused pane’s picker responds to them.
-- AC-2: `↑`/`↓` + `Return` also selects; `⌘Return` / `⌥S` = Skip all.
+- AC-2: `↑`/`↓` + `Return` also selects.
 - AC-3: Focus follows the normal pane-focus model, so a keyboard user can move through panes and pick each.
 
 Refs: UX §4 (interactions, decision 2) · NFR-003.
@@ -628,42 +648,42 @@ Refs: BF-Rule 5 · BF-Inv 8.
 
 ### BUSINESS-FLOW rules → requirements
 
-| BF-Rule | Covered by                           |
-| ------- | ------------------------------------ |
-| 1       | FR-001                               |
-| 2       | FR-052                               |
-| 3       | FR-001                               |
-| 4       | FR-002, FR-004, FR-005, FR-011       |
-| 5       | FR-002, FR-003, NFR-009              |
-| 6       | FR-005, FR-015                       |
-| 7       | FR-052                               |
-| 8       | FR-015 (+ shipped inherit — NFR-008) |
-| 9       | FR-054                               |
-| 10      | FR-020, FR-021, FR-025               |
-| 11      | FR-022                               |
-| 12      | FR-023                               |
-| 13      | FR-024                               |
-| 14      | FR-021                               |
-| 15      | FR-010                               |
-| 16      | FR-010, FR-014                       |
-| 17      | FR-012, FR-013                       |
-| 18      | FR-014, FR-015                       |
-| 19      | FR-012                               |
-| 20      | FR-030                               |
-| 21      | FR-033, FR-034                       |
-| 22      | FR-030, FR-034, FR-071               |
-| 23      | FR-041, FR-071                       |
-| 24      | FR-035 (+ shipped routing — NFR-008) |
-| 25      | FR-035, FR-041, FR-042               |
-| 26      | FR-042                               |
-| 27      | FR-060                               |
-| 28      | FR-061                               |
-| 29      | FR-062                               |
-| 30      | FR-063, FR-064                       |
-| 31      | FR-065                               |
-| 32      | NFR-002                              |
-| 33      | NFR-001                              |
-| 34      | NFR-004                              |
+| BF-Rule | Covered by                                |
+| ------- | ----------------------------------------- |
+| 1       | FR-001                                    |
+| 2       | FR-052                                    |
+| 3       | FR-001                                    |
+| 4       | FR-002, FR-004, FR-005, FR-011            |
+| 5       | FR-002, FR-003, NFR-009                   |
+| 6       | FR-005, FR-015                            |
+| 7       | FR-052                                    |
+| 8       | FR-015 (+ shipped inherit — NFR-008)      |
+| 9       | FR-054                                    |
+| 10      | FR-020, FR-021, FR-025                    |
+| 11      | FR-022                                    |
+| 12      | FR-023                                    |
+| 13      | _(removed — ADR 0027; FR-024 tombstoned)_ |
+| 14      | FR-021                                    |
+| 15      | FR-010                                    |
+| 16      | FR-010, FR-014                            |
+| 17      | FR-012, FR-013                            |
+| 18      | FR-014, FR-015                            |
+| 19      | FR-012                                    |
+| 20      | FR-030                                    |
+| 21      | FR-033, FR-034                            |
+| 22      | FR-030, FR-034, FR-071                    |
+| 23      | FR-041, FR-071                            |
+| 24      | FR-035 (+ shipped routing — NFR-008)      |
+| 25      | FR-035, FR-041, FR-042                    |
+| 26      | FR-042                                    |
+| 27      | FR-060                                    |
+| 28      | FR-061                                    |
+| 29      | FR-062                                    |
+| 30      | FR-063, FR-064                            |
+| 31      | FR-065                                    |
+| 32      | NFR-002                                   |
+| 33      | NFR-001                                   |
+| 34      | NFR-004                                   |
 
 ### BUSINESS-FLOW invariants → requirements
 

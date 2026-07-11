@@ -4,11 +4,10 @@ import {
   pendingPaneIds,
   prunePending,
   resolvePane,
-  skipAll,
 } from "./picker-store";
 
 beforeEach(() => {
-  skipAll();
+  pendingPaneIds.value = [];
 });
 
 describe("picker store", () => {
@@ -24,13 +23,6 @@ describe("picker store", () => {
     expect(pendingPaneIds.value).toEqual([2]);
     resolvePane(1); // already resolved — no-op
     expect(pendingPaneIds.value).toEqual([2]);
-  });
-
-  it("skipAll clears every pending pane (FR-024)", () => {
-    beginPick([1, 2, 3]);
-    resolvePane(2);
-    skipAll();
-    expect(pendingPaneIds.value).toEqual([]);
   });
 
   it("prunePending drops panes that no longer exist", () => {

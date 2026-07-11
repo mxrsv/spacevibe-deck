@@ -9,17 +9,14 @@ import { resolveCwds, type Preset } from "../lib/preset-schema";
 import { settings, updateSettings } from "../settings/settings-store";
 import { resolveTheme } from "../settings/themes";
 import { createTabManager, type TabManager } from "../terminal/tab-manager";
+import { tabViews } from "../terminal/tabs-store";
 import {
   markLastUsed,
   presetsData,
   savePreset,
 } from "../presets/presets-store";
 import { recordWorkspaceOpen } from "../open-board/workspaces-store";
-import {
-  boardOpen,
-  editorRequest,
-  saveDialogOpen,
-} from "../chrome/events";
+import { boardOpen, editorRequest, saveDialogOpen } from "../chrome/events";
 import { OpenBoard } from "../open-board/open-board";
 import { PresetEditor } from "../presets/preset-editor";
 import {
@@ -28,7 +25,6 @@ import {
 } from "../presets/save-preset-dialog";
 import type { PresetArtifact } from "../presets/mock-model";
 import { installAgentPicker } from "../agent-picker/agent-picker";
-import { SkipAllBar } from "../agent-picker/skip-all-bar";
 import { PersistErrorBar } from "../presets/persist-error-bar";
 import { TabBar } from "./tab-bar";
 import { StatusBar } from "./status-bar";
@@ -223,7 +219,10 @@ export function App() {
       />
       <TabBar
         settingsOpen={panelOpen.value}
-        onSelectTab={(index) => tabsRef.current?.selectTab(index)}
+        onSelectTab={(index) => {
+          boardOpen.value = false;
+          tabsRef.current?.selectTab(index);
+        }}
         onCloseTab={(index) => void tabsRef.current?.closeTab(index)}
         onNewTab={() => void tabsRef.current?.newTab()}
         onSplitRow={() => void tabsRef.current?.splitActive("row")}
@@ -249,9 +248,10 @@ export function App() {
         <div class="stage__tabs" ref={stagesRef} />
         {boardOpen.value ? (
           <OpenBoard
-            canCancel={false}
+            canCancel={tabViews.value.length > 0}
             onCancel={() => {
-              // Unreachable while canCancel is false; multi-window plan enables it
+              boardOpen.value = false;
+              tabsRef.current?.focusActive();
             }}
             onOpen={(workspace, preset) => handleOpen(workspace, preset)}
             onNewPreset={(workspace) => {
@@ -280,7 +280,6 @@ export function App() {
             }
           />
         ) : null}
-        <SkipAllBar />
         <PersistErrorBar />
         <SettingsPanel open={panelOpen.value} onClose={closePanel} />
       </main>
