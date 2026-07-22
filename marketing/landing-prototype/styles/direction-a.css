@@ -301,9 +301,14 @@
 .a-copy h1 {
   max-width: 8.4em;
   margin: 0;
-  color: rgb(255 255 255 / 97%);
+  /* True primary fill + a tight halo — enough lift off the deep-violet
+     ambient without bleaching the glyphs back toward white. */
+  color: var(--a-accent);
   font: 760 clamp(3.7rem, 5.55vw, 5.2rem) / 1 var(--a-font-display);
   letter-spacing: -0.057em;
+  text-shadow:
+    0 0 18px rgb(var(--a-accent-rgb) / 42%),
+    0 0 36px rgb(var(--a-accent-rgb) / 22%);
 }
 
 .a-copy h1 span {
@@ -316,15 +321,16 @@
   color: transparent;
   background: linear-gradient(
     136deg,
-    rgb(255 255 255 / 97%) 0%,
-    rgb(255 255 255 / 92%) 48%,
-    rgb(214 190 255 / 97%) 100%
+    color-mix(in srgb, var(--a-accent) 70%, white) 0%,
+    var(--a-accent) 46%,
+    color-mix(in srgb, var(--a-accent) 82%, #7a4dff) 100%
   );
   background-clip: text;
   font-weight: 540;
   letter-spacing: -0.048em;
   line-height: 1.06;
   -webkit-background-clip: text;
+  filter: drop-shadow(0 0 14px rgb(var(--a-accent-rgb) / 30%));
 }
 
 /* Opaque legibility backing, stacked exactly behind the gradient-clipped
@@ -340,7 +346,7 @@
   position: absolute;
   z-index: -1;
   inset: 0;
-  color: rgb(255 255 255 / 96%);
+  color: var(--a-accent);
   content: attr(data-text);
   pointer-events: none;
 }
