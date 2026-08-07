@@ -35,6 +35,13 @@ export interface UpdateControllerDependencies {
   flush(): Promise<void>;
   relaunch(): Promise<void>;
   report(message: string, error: unknown): void;
+  /**
+   * Write down what is being installed, before control leaves the app. The
+   * installer runs outside Deck and on Windows exits this process outright, so
+   * this record is the only way the next launch can tell a finished install
+   * from one that never happened.
+   */
+  recordAttempt(targetVersion: string): Promise<void>;
 }
 
 export interface UpdateController {
@@ -185,6 +192,20 @@ export function createUpdateController(
       view.value = updateView(update, "installing");
       try {
         await deps.flush();
+        // Ordered before install on purpose: once install() is called on
+        // Windows the process can be gone before the next line runs.
+        //
+        // A failure here ABORTS the install. Installing without the record
+        // means a failed install can never be noticed — the exact silence this
+        // mechanism exists to end — so proceeding blind is worse than not
+        // installing at all. The user keeps a working app and can retry.
+        await deps.recordAttempt(update.version);
+      } catch (error: unknown) {
+        deps.report("Could not record the update attempt", error);
+        view.value = updateView(update, "install-failed");
+        return;
+      }
+      try {
         await update.install();
       } catch (error: unknown) {
         deps.report("Update install failed", error);

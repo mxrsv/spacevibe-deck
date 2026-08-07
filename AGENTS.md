@@ -12,7 +12,66 @@ side. Standalone desktop app — no shared DB, no API, no dependency on the web 
 
 **In flight — already decided, do not reopen:**
 
-- v0.8.0 release is waiting on a pushed `v0.8.0` tag; CI builds from there.
+- v0.10.0 shipped 2026-08-04 (macOS stable + unsigned Windows preview). The tag is
+  what CI builds from, and `validate-source` rejects a tag whose `package.json`,
+  `Cargo.toml` and `tauri.conf.json` versions disagree.
+- v0.11.0 shipped 2026-08-05 — the hardened-updater release, and the gate that
+  blocked everything else is closed. `releases/latest` and the first-ever
+  `windows-preview-channel` both serve it. What it changed and what was verified
+  now lives in [`docs/CONTEXT.md`](docs/CONTEXT.md) `current` and
+  [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) `current`; the plan it came from
+  is frozen at
+  [hardened-updater release plan](docs/plans/2026-08-04-hardened-updater-release.md) `current`.
+- The updater fork is [`mxrsv/plugins-workspace`](https://github.com/mxrsv/plugins-workspace),
+  branch `fix/updater-macos-transactional-swap`, based on upstream `v2` commit
+  `622f02bf` (the `ShellExecuteW` fix, PR #3516). Deck pins the exact revision
+  `71df1a095d007fb94f0eb07940b0a78e57ac984e` in
+  [`src-tauri/Cargo.toml`](src-tauri/Cargo.toml) `current` — an exact commit and
+  not the branch, because a moving ref would change what ships without changing
+  the tree. Base is `622f02bf` rather than `v2` HEAD so the pin carries only the
+  three needed fixes: `v2` HEAD adds the `system-proxy` feature, which drags new
+  dependencies into the bundle. Unpin once upstream releases a version
+  containing #3505, #3506 and #3516.
+- The updater that runs during an upgrade is the one inside the OLD build. So
+  the hardening in 0.11.0 cannot protect the 0.10.0 → 0.11.0 hop itself: users on
+  0.10.0 either bootstrap manually one last time or accept the unhardened
+  updater for exactly that one transition. From 0.11.0 onward the guarantee holds.
+- Verification before release required two hardened release candidates
+  (`0.11.0-rc.1` → `0.11.0-rc.2`) upgraded for real on macOS AND Windows, plus a
+  tampered-signature case and failure injection. **What actually ran (2026-08-05):**
+  macOS upgraded for real end to end — discover, verify signature, download,
+  install, relaunch — and the installed bundle kept mode `0755` instead of the
+  extraction directory's `0700`, which is issue #3506 proven fixed at runtime and
+  not only in tests. The tampered-signature case passed: a manifest advertising a
+  non-existent `0.11.0-rc.3` with one flipped signature byte was downloaded and
+  refused, with no install and no bundle touched. **Windows E2E was deliberately
+  skipped** (decided 2026-08-05) — accepted because `windows-preview-channel` did
+  not exist before 0.11.0, so no Windows user could receive an update through it
+  and none can lose an app. The cost is the same trap this release exists to
+  escape: the updater that runs an upgrade lives in the OLD build, so if the
+  Windows updater is broken in 0.11.0 it cannot be patched retroactively and
+  Windows users bootstrap by hand once more at 0.12.0. `ShellExecuteW` (#3516) is
+  therefore in the shipped binary but never observed running. Failure injection
+  was skipped too: the swap takes seconds, so killing it at the right instant is
+  not reproducible; the breadcrumb logic carries 11 unit tests and the
+  lose-the-app failure is covered by the fork's rollback tests.
+- A refused signature reads as a network problem. The tampered-signature run
+  surfaced it: verification happens inside Tauri's download step, so the UI lands
+  on `download-failed` and
+  [tells the user the download failed](src/updater/update-action.tsx#L24) `current`
+  when the download in fact succeeded and the signature did not verify. Those are
+  a flaky connection and a tampered update — the second deserves to stop the user,
+  not invite another Retry. Left out of 0.11.0 because that release admits no UI
+  work; it needs its own task.
+- The GitHub release list has no convention, and 0.11.0 made that visible
+  (raised 2026-08-05). Channel releases are **pointers, not versions** — each
+  holds one `latest.json` — yet they sit in the list looking exactly like
+  something to download, and every version costs two rows because the Windows
+  preview is a separate release. Decided: finish 0.11.0 first, then collapse to
+  one release per version with the Windows installer as an asset inside it, and
+  write the rule down here. Not started. The prerelease flag itself stays — it is
+  what keeps `releases/latest` from serving a test build to real users, not
+  decoration.
 - Landing download links resolve from the releases API at load (2026-08-01): the
   hand-bumped Windows prerelease pin is gone — publishing a release is the act
   that points the landing at it, so links never rot between releases.
@@ -106,8 +165,8 @@ docs/                # DESIGN-LANGUAGE.md (DL rulebook), CONTEXT.md, specs/, pla
 
 _(reality-drift ledger — heading text mandated by the global docs convention)_
 
-| Claim                                                            | Intent    | Status         | Evidence                                                                          |
-| ---------------------------------------------------------------- | --------- | -------------- | --------------------------------------------------------------------------------- |
-| "v0.8.0 release is waiting on a pushed `v0.8.0` tag" (In flight) | `current` | `contradicted` | No `v0.8.0` was ever tagged; releases jumped v0.7.0 → v0.9.0 (Latest, 2026-07-27) |
+| Claim | Intent | Status | Evidence |
+| ----- | ------ | ------ | -------- |
 
-Drift recorded by the [2026-08-01 audit](docs/review/2026-08-01-doc-drift.md) `current`. Do not remove this section (D7).
+Empty as of 2026-08-04: the v0.8.0 row was cleared when v0.10.0 became the
+release in flight. Do not remove this section (D7).
