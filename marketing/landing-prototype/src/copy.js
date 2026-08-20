@@ -2,6 +2,7 @@ export const messages = {
   en: {
     navProduct: "Deck",
     navChangelog: "Changelog",
+    navDiscord: "Discord",
     navGithub: "GitHub",
     heroLabel: "// desktop terminal for agent CLIs",
     agentStripLabel: "// launches the CLIs you already run",
@@ -11,11 +12,10 @@ export const messages = {
     subhead:
       "SpaceVibe Deck is a desktop terminal built to launch, watch, and steer AI coding agents in parallel.",
     seeFeatures: "See how it works",
+    installMac: "Install for macOS",
+    installWin: "Install for Windows",
     secondaryCta: "View on GitHub",
     downloadCountUnit: "downloads",
-    downloadCountLoading: "Checking GitHub Releases",
-    downloadCountReady: "GitHub Releases · verified",
-    downloadCountUnavailable: "Live count unavailable",
     changelogBack: "Back to Deck",
     changelogKicker: "// release ledger",
     changelogTitle: "Changelog",
@@ -86,6 +86,7 @@ export const messages = {
   vi: {
     navProduct: "Deck",
     navChangelog: "Changelog",
+    navDiscord: "Discord",
     navGithub: "GitHub",
     heroLabel: "// terminal desktop cho agent CLI",
     agentStripLabel: "// chạy đúng những CLI bạn đang dùng",
@@ -95,11 +96,10 @@ export const messages = {
     subhead:
       "SpaceVibe Deck là terminal desktop để khởi chạy, quan sát và điều phối nhiều AI coding agent song song.",
     seeFeatures: "Xem nó chạy thế nào",
+    installMac: "Cài đặt cho macOS",
+    installWin: "Cài đặt cho Windows",
     secondaryCta: "Xem trên GitHub",
     downloadCountUnit: "downloads",
-    downloadCountLoading: "Checking GitHub Releases",
-    downloadCountReady: "GitHub Releases · verified",
-    downloadCountUnavailable: "Live count unavailable",
     changelogBack: "Về trang Deck",
     changelogKicker: "// nhật ký phát hành",
     changelogTitle: "Thay đổi",
