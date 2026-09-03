@@ -1060,7 +1060,7 @@ Stated now so the build cannot claim less. In order:
    `--tab-rest-bg`** in both themes — DL-3.5's floors are measured for the
    three `--text-*` tones only, and a semantic hue as text at that size has
    never been measured in Deck.
-2. The design-language gate with `LABEL_TRACKING_SELECTORS`, `npx tsc
+2. The design-language gate with `LABEL_TREATMENT_SELECTORS`, `npx tsc
    --noEmit`, `npm test`, `npm run build`, `generate:menu:check`.
 3. **A native `electron:dev` pass** — the toggle in every layout; the sidebar
    hiding and coming back in both its user states, with no toggle drawn
