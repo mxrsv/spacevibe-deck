@@ -773,6 +773,26 @@ Project state: [docs/CONTEXT.md](docs/CONTEXT.md) `current`; architecture:
   rail. **Owed: a native `electron:dev` pass and the owner eye review.** See
   [spec](docs/specs/2026-08-25-rail-worktree-tier-design.md) `decided` and
   [docs/CONTEXT.md](docs/CONTEXT.md#the-rail-groups-its-rows-by-checkout--2026-08-25) `current`.
+- **The Agent Board is decided, and its model, treatment and specimen are built (2026-09-03).**
+  A grid of live agent panes with a STATUS/PROJECTS nav and a right detail panel, toggled
+  against the rail, never replacing it — the owner's answer to "every agent app is a
+  sidebar". [Spec](docs/specs/2026-09-03-agent-board-design.md) `decided` (three forks
+  answered, 24 grilling decisions, two reviews folded in); DL §34 is new and DL-4.1/4.3
+  are amended: **chrome is monospace inside `.agent-board` and nowhere else**, and
+  `.board-label` is uppercase copy — the first since the ban. What exists on
+  `mxrsv/add-board-agent`: [`agent-board-model.ts`](src/ui/agent-board-model.ts) `building`
+  (a second pure projection over `buildAgentRail`, joined to `PaneView` by pane id),
+  [`agent-board-store.ts`](src/ui/agent-board-store.ts) `building`,
+  [`agent-board.tsx`](src/ui/agent-board.tsx) `building` and its card/nav/panel, the
+  `19-agent-board.css` treatment, and a gallery specimen of the real component. **Not
+  built: every seam** — the surface/strip/keymap/journal wiring, `pty_kill_foreground`,
+  `serializePane`, `acknowledgePane`, `restartPane` and the `PaneView` fields (`ordinal`,
+  `startedAt`, `lastAgent`) the model takes as input maps today. Facts Deck cannot know are
+  drawn as absent, not invented (spec §8). Verified by the suites named in the
+  [plan](docs/plans/2026-09-03-agent-board-model-and-specimen.md) `building` and a gallery
+  screenshot in both themes — **no wiring, no host pass, no owner eye review yet**; the
+  eye pass on the specimen is the gate the second plan waits for. Merging still waits for
+  the daily-surfaces release (2026-09-02).
 - **Chrome gallery is current:** `gallery.html` mounts real components through `src/gallery/`;
   run `npm run prototype:gallery`. Gallery code must never enter the shipping bundle. Its
   window-chrome section is narrowed to the one selected direction on purpose; parked
@@ -798,6 +818,20 @@ registry. Record a resolved fork in this queue with a one-line reason; move it t
 
 Open queue:
 
+- **The Agent Board: two typography rules reopened, §34 added, four more DL rules
+  amended, and four seams named (2026-09-03, owner-decided in a 24-question grilling,
+  then "execute the spec").** Fork-listed categories: **a rule in `docs/DESIGN-LANGUAGE.md`**
+  — DL-4.1 (mono belongs to the terminal AND the Board), DL-4.3 (a third exception, the
+  first that is copy), DL-4.4/DL-3.4 (the Board's group label at `--type-meta`/faint),
+  DL-1.2 (the spinner as a fourth loop exception), DL-21.7 (the card's resting wash), §34
+  new; **PTY ownership and an R6 channel** — `pty_kill_foreground` for Stop, decided, not
+  built; **tab-layer seams** — `acknowledgePane`, `restartPane`, `serializePane`, decided,
+  not built; **session schema** — `agentBoardOpen` on `WindowRecord`, `taskPrompt` on
+  `SessionPane`, decided, not built. Chosen over an Inbox-only rail redesign (the two
+  toggle), over an automatic count-based flip (a surprise the 2026-09-02 pass exists to
+  remove), over reparenting the live xterm (a snapshot instead; the loan is an upgrade),
+  and over relaunching fresh on Restart (it resumes). NOT touched: process classification,
+  the window coordinator, layout/pane mounting, the settings schema, any sibling repo.
 - **Recent activity rows carry a status mark, lose the agent label, drop two
   type rungs and stop being a boot-time snapshot (2026-08-26, owner-asked, in
   two passes the same day).** One fork-listed category, repeatedly: **rules in
@@ -1243,5 +1277,6 @@ _(Heading retained for the global living-doc convention.)_
 | The rail groups a project's rows by checkout                                  | `building` | unverified | Built 2026-08-25 from the [spec](docs/specs/2026-08-25-rail-worktree-tier-design.md) `decided` (new DL-27.23, DL-27.24): `RailWorktreeGroup` is a tier between the cluster and its rows, `RailStreamGroup.rows` became `worktrees`, `RailTabRow.worktree` and its CSS are deleted, and a checkout Deck's history knows keeps a header with no rows. Renderer-only, so it reaches BOTH hosts by code — but the DATA is Electron-only: `git_repository` does not exist under Tauri, where every scan answers `plain` and a project renders as one unlabelled implicit group, which is today's behaviour preserved and a named parity gap. `npm test` 3954 passed / 0 failed / 3 skipped, `npx tsc --noEmit`, `npm run build`, `npm run electron:build` and the design-language gate (18/18, two new rule assertions) all green, plus a gallery pass on the REAL rail measuring three tiers on one left edge (39px in every tier), six sub-headers, both tiers' launchers in one column (x=222 in a 275px rail), exactly one washed row, a history-only group rendering its `+`, and zero horizontal overflow. **Owed: a native `electron:dev` pass and the owner eye review** — no worktree has been grouped in a running app and no sub-header `+` has opened the launcher; Windows is Gate C — [detail](docs/CONTEXT.md#the-rail-groups-its-rows-by-checkout--2026-08-25) `current` |
 | A rail row names the worktree it runs in                                      | `current`  | **false**  | True from 2026-08-16 to 2026-08-25 and deliberately reversed: the checkout is the labelled group above the row (DL-27.23), and a suffix printed the branch once per agent in that checkout — the noise the primary-only rule existed to prevent. `RailTabRow.worktree` and `.asr-row__worktree` are DELETED, not parked, so restoring the suffix means restoring the field first. The composed `project · branch` string still reaches every accessible name and tooltip through `whereOf` — [detail](docs/CONTEXT.md#the-rail-groups-its-rows-by-checkout--2026-08-25) `current` |
 | A Recent activity row reports what its agent is doing, and stays current     | `building` | unverified | Built 2026-08-26 on the owner's ask, in two passes (DL-33.2 amended twice, DL-33.5 new, DL-4.4 records a metadata-rung group label): a fourth 14px track carries the rail's own `RailStatusMark` — `working` is the sidebar's dot-ring `WorkspaceSpinner`, not a second spinner — and the state comes from the pane running that EXACT session id through the tail store's confirmed pairings, never from the listing, so a row whose session no pane holds takes the quiet dot. The visible agent label is DELETED (the glyph names the agent; the word survives in the row's hidden prefix, `Resume Claude — <title>:`), and the type dropped to heading 11px / sentence 10.5px / `View all` 10.5px. [`recent-activity-sync.ts`](src/sessions/recent-activity-sync.ts) `current` replaced the boot-only load: `paneTails` and `tabViews` plus window focus drive it, a burst collapses into one scan and two scans keep a 4s floor, because a scan is two directory walks on the process that owns every PTY. `npm test` 4016 passed / 1 failed (the `Woven Flag` assertion another session left behind in `scripts/gallery-entry.test.ts` after deleting that specimen from `chrome-section.tsx` — neither file is touched here), `npx tsc --noEmit`, `npm run build`, Prettier and the design-language gate green, plus a gallery pass on the REAL block measuring all five states, a 30px row, an 11px/10.5px ladder, no agent label and zero horizontal overflow. **Owed: a native `electron:dev` pass and the owner eye review** — no live pane has been watched updating a row, the 4s scan cadence has never run against a real `~/.claude` corpus, and only `deck-dark` was looked at |
+| The Agent Board is a shipping surface | `building` | model + specimen only | Built 2026-09-03 from the [spec](docs/specs/2026-09-03-agent-board-design.md) `decided`: projection, store, DL §34 and its gate, the treatment, four components and a gallery specimen — suites green per task, `npx tsc --noEmit` clean, gallery screenshots in both themes. **Nothing is wired**: no chip, no chord, no journal field, no IPC, no host seam; the owner's eye pass on the specimen is owed and gates the wiring plan — [plan](docs/plans/2026-09-03-agent-board-model-and-specimen.md) `building` |
 
 Updated 2026-08-26.

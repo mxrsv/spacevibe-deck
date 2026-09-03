@@ -15,6 +15,38 @@
   original length.
 - Domain glossary: repo-root `CONTEXT.md`.
 
+## The Agent Board — model, treatment and specimen — 2026-09-03
+
+`building`. The owner chose the direction in the morning (a card grid of live agent
+panes, a STATUS/PROJECTS nav, a right panel — style and layout from a fleet-dashboard
+reference, none of its features), answered three forks, grilled the spec in 24
+questions, and said "execute" in the afternoon. The spec is
+[2026-09-03-agent-board-design.md](specs/2026-09-03-agent-board-design.md) `decided`;
+the plan is [2026-09-03-agent-board-model-and-specimen.md](plans/2026-09-03-agent-board-model-and-specimen.md)
+`building`.
+
+- **Built:** `agent-board-model.ts` (a pure projection over `buildAgentRail`, joined to
+  `PaneView` by pane id; `boardWhere` formats `project · label · branch` itself because
+  main's `subjectWhere` is not on this branch), `agent-board-store.ts` (the browser
+  store's three-signal shape plus selection, filters, held order and the pane-ordinal
+  allocator), `19-agent-board.css`, `agent-board.tsx` + card/nav/panel, `RailStatusMark`
+  moved to `controls/`, `strip-ansi-sequences.ts`, DL §34 with the gate's
+  `LABEL_TREATMENT_SELECTORS`, and a gallery section mounting the real component.
+- **Decided in the build, for veto:** the card's row 2 is the agent brand glyph plus the
+  agent's short name; a single-agent tab's custom name replaces the name, a multi-agent
+  tab's closes the where-line (spec §5.3). The rail's `asked` ripple is off on the Board;
+  the yellow frame is the whole signal (DL-34.3).
+- **Not built:** every seam the spec's §11–§12 name. The model takes `ordinals`,
+  `startedAt`, `tasks`, `lastAgents` and `confidence` as input maps until the wiring plan
+  puts them on `PaneView`.
+- **Evidence:** per-task suites, `npx tsc --noEmit`, the design-language gate, prettier,
+  and two gallery screenshots (`deck-dark`, `deck-light`) with the measurement the plan's
+  Task 12 records. **Owed:** the owner's eye pass on the specimen (gate 1), then the
+  wiring plan, then a native `electron:dev` pass. The reply-placeholder clip the
+  specimen surfaced was fixed the same day (`11070af`, placeholder now
+  `Reply — Enter sends`), and the specimen itself was served from this worktree on
+  port 5187 because ports 5175/5176 were held by other sessions.
+
 ## Recent agent activity — 2026-08-25
 
 Electron now places a separate five-row Recent activity block after the live
