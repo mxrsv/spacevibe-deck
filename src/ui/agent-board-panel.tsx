@@ -117,11 +117,7 @@ export function AgentBoardPanel({
         ref={reply}
         class="board-panel__reply"
         rows={1}
-        placeholder={
-          state.replyEnabled
-            ? "Reply — Enter sends, Shift+Enter breaks a line"
-            : "No agent to answer"
-        }
+        placeholder={state.replyEnabled ? "Reply — Enter sends" : "No agent to answer"}
         disabled={!state.replyEnabled || busy}
         aria-label={`Reply to ${card.name}`}
         onInput={grow}
