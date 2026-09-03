@@ -60,6 +60,14 @@ const GLYPH_GEOMETRY_SELECTORS = new Set([".pane__anchor-grip"]);
  */
 const OPTICAL_TRACKING_SELECTORS = new Set([".settings-screen__title"]);
 /**
+ * DL-4.3's third exception (2026-09-03, the Agent Board): `.board-label` is
+ * uppercase WITH positive tracking, and it is copy — two nav group headings
+ * and the state word. Unlike the optical list above, which exempts negative
+ * tracking only, this list exempts BOTH regexes the scan rejects on one
+ * branch. A second selector here is an edit to DL-4.3 first.
+ */
+const LABEL_TREATMENT_SELECTORS = new Set([".board-label"]);
+/**
  * DL-20.1's closed radius scale, plus the two shapes it names as shapes rather
  * than scale values (the circle and the capsule) and the square corner. A
  * number picked by feel at a use site is what this list exists to reject: the
@@ -134,6 +142,7 @@ function styledCasingViolations(): string[] {
   for (const [, prelude, body] of css.matchAll(CSS_BLOCK)) {
     const selector = prelude.trim().replace(/\s+/g, " ");
     if (GLYPH_GEOMETRY_SELECTORS.has(selector)) continue;
+    if (LABEL_TREATMENT_SELECTORS.has(selector)) continue;
     for (const raw of body.split(";")) {
       const declaration = raw.trim().replace(/\s+/g, " ");
       if (!declaration) continue;
@@ -490,5 +499,33 @@ describe("active pane focus current", () => {
     expect(css).toMatch(
       /@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\.pane\.is-agent-working::after,[\s\S]*?\.pane-ping\s*\{[^}]*animation:\s*none\s*;[^}]*opacity:\s*0\s*;/,
     );
+  });
+});
+
+describe("DL-34 agent board", () => {
+  it("declares the board rules and the two treatment tokens", () => {
+    const rulebook = readFileSync(RULEBOOK, "utf8");
+    const css = readStylesheet().replace(CSS_COMMENT, "");
+    expect(rulebook).toContain("## 34. The agent board");
+    for (const rule of [
+      "34.1",
+      "34.2",
+      "34.3",
+      "34.4",
+      "34.5",
+      "34.6",
+      "34.7",
+      "34.8",
+      "34.9",
+      "34.10",
+    ]) {
+      expect(rulebook).toContain(`**DL-${rule}**`);
+    }
+    // DL-4.1 (amended): one face token, declared once, never read from the terminal setting.
+    expect([...css.matchAll(/--board-font\s*:/g)].length).toBe(1);
+    expect(css).toMatch(/--board-font\s*:\s*ui-monospace,/);
+    // DL-4.3 (third exception): a treatment token, not a size rung.
+    expect([...css.matchAll(/--label-tracking\s*:/g)].length).toBe(1);
+    expect(css).toMatch(/--label-tracking\s*:\s*0\.06em\s*;/);
   });
 });
