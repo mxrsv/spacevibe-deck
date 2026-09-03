@@ -8,16 +8,22 @@ instruction to take its **style and layout only, never its features**. The
 three forks this document could not settle alone (§3) were put to the owner
 the same day, and later the same day the whole document was grilled with the
 owner in two rounds — 24 questions, every recommendation accepted — recorded
-in §17 and folded into the sections they touch. **The text awaits the owner's
-read before it is committed (D14)**, and that read has an object: four
-design-language amendments entered the ledger (§10) through a Codex review
-pass the same afternoon and were NOT put to the owner in the grilling —
-DL-1.2 (a fourth spinner exception), DL-3.4 and DL-4.4 (the nav label's size
-and tone), DL-21.7 (the card wash) — as did the `hostHasAgentBoard` predicate
-and the three-signal store (§4.2); each is a fork by `AGENTS.md` and stands
-only once read. **Nothing is built: no code, no gallery specimen, no
-mockup.** Every measurement in this document is a constraint to
-verify against a specimen, not a figure read off one.
+in §17 and folded into the sections they touch. **Committed on the owner's
+"execute the spec" instruction (2026-09-03, `be03646`) before the owner's
+read of the text (D14's residual risk, named)**, and that read has an
+object: four design-language amendments entered the ledger (§10) through a
+Codex review pass the same afternoon and were NOT put to the owner in the
+grilling — DL-1.2 (a fourth spinner exception), DL-3.4 and DL-4.4 (the nav
+label's size and tone), DL-21.7 (the card wash) — as did the
+`hostHasAgentBoard` predicate and the three-signal store (§4.2); each is a
+fork by `AGENTS.md` and stands only once read. **Build state (2026-09-03
+evening): plan part A is built** — the model, store, DL §34 and its gate, the
+stylesheet, the four components and a gallery specimen of the real component
+([plan](../plans/2026-09-03-agent-board-model-and-specimen.md) `building`);
+**nothing is wired** (no chip, chord, journal field, IPC or host seam — the
+second plan's scope, after the owner's eye pass on the specimen, §14 gate 1).
+Every measurement in this document is a constraint to verify against that
+specimen, not a figure read off one.
 Placement against the freeze: the 2026-09-02 direction
 ([docs/CONTEXT.md](../CONTEXT.md#finish-the-daily-surfaces-then-ship--2026-09-02)
 `decided`) opens no new feature before the rail card, session restore and the
