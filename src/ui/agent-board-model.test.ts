@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { RepositoryScan } from "../repositories/repository-client";
 import type { PaneView, TabView } from "../terminal/tabs-store";
-import { boardWhere, buildAgentBoard, type AgentBoardInput } from "./agent-board-model";
+import {
+  boardWhere,
+  buildAgentBoard,
+  cardForDigit,
+  type AgentBoardInput,
+} from "./agent-board-model";
 
 const HOME = "/Users/deck";
 // The cluster's project word is the primary checkout's BASENAME
@@ -191,6 +196,66 @@ describe("buildAgentBoard — cards", () => {
     const view = buildAgentBoard(input());
     expect(view.all.find((c) => c.paneId === 21)!.confidence).toBe("inferred");
     expect(view.all.find((c) => c.paneId === 31)!.confidence).toBeNull();
+  });
+});
+
+describe("buildAgentBoard — nav and filters", () => {
+  it("counts totals per state, omits Failed while nothing is failed, and includes it otherwise", () => {
+    const view = buildAgentBoard(input());
+    expect(view.status.map((r) => `${r.label}:${r.count}`)).toEqual([
+      "All:6",
+      "Failed:1",
+      "Asked:1",
+      "Working:1",
+      "Done:1",
+      "Idle:2",
+    ]);
+    const calm = buildAgentBoard(
+      input({
+        tabs: [tab(1, DECK, [pane(11, "claude", "none", "working", true)])],
+        ordinals: new Map([[11, 1]]),
+      }),
+    );
+    expect(calm.status.map((r) => r.label)).toEqual(["All", "Asked", "Working", "Done", "Idle"]);
+  });
+  it("lists one PROJECTS row per checkout holding a card, in the rail's order, with card counts", () => {
+    const view = buildAgentBoard(input());
+    expect(view.projects.map((r) => `${r.label}=${r.count}`)).toEqual([
+      "deck · main=4",
+      "deck · fix-rail · fix/rail=1",
+      "~/scratch=1",
+    ]);
+  });
+  it("filters by status and by project without changing totals or ranks", () => {
+    const view = buildAgentBoard(input({ statusFilter: "idle" }));
+    expect(view.cards.map((c) => c.paneId)).toEqual([31, 51]);
+    expect(view.total).toBe(6);
+    expect(view.shown).toBe(2);
+    const project = buildAgentBoard(input({ projectFilter: view.projects[1].key }));
+    expect(project.cards.map((c) => c.paneId)).toEqual([31]);
+    expect(project.status[0].count).toBe(6);
+  });
+  it("holds the order while a panel is open and appends newcomers", () => {
+    const held = buildAgentBoard(
+      input({ selectedPaneId: 22, heldOrder: [22, 11, 21, 41, 31, 51] }),
+    );
+    expect(held.cards.map((c) => c.paneId)).toEqual([22, 11, 21, 41, 31, 51]);
+    expect(held.selected?.paneId).toBe(22);
+    const grown = buildAgentBoard(input({ heldOrder: [22, 11] }));
+    expect(grown.cards.slice(0, 2).map((c) => c.paneId)).toEqual([22, 11]);
+    expect(grown.cards.length).toBe(6);
+  });
+  it("keeps the selected card even when a filter hides it", () => {
+    const view = buildAgentBoard(input({ selectedPaneId: 41, statusFilter: "working" }));
+    expect(view.cards.map((c) => c.paneId)).toEqual([11]);
+    expect(view.selected?.paneId).toBe(41);
+  });
+  it("selects by digit among all live cards, 0 being the tenth", () => {
+    const view = buildAgentBoard(input());
+    expect(cardForDigit(view, "1")?.paneId).toBe(21);
+    expect(cardForDigit(view, "6")?.paneId).toBe(51);
+    expect(cardForDigit(view, "0")).toBeNull();
+    expect(cardForDigit(view, "a")).toBeNull();
   });
 });
 
