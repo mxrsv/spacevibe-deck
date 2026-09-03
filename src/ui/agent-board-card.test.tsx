@@ -1,0 +1,123 @@
+// @vitest-environment jsdom
+import { render } from "preact";
+import { act } from "preact/test-utils";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("./controls/deck-icon", () => ({
+  ROW_ICON: 14,
+  DeckIcon: ({ size }: { readonly size: number }) => <span data-deck-icon-size={size} />,
+}));
+
+import type { BoardCard } from "./agent-board-model";
+import { AgentBoardCard, formatRank, type BoardCardActions } from "./agent-board-card";
+
+function card(over: Partial<BoardCard> = {}): BoardCard {
+  return {
+    paneId: 11,
+    tabIndex: 0,
+    ordinal: 3,
+    rank: 3,
+    agent: "claude",
+    departed: false,
+    state: "asked",
+    name: "Claude",
+    where: "deck · main",
+    checkoutKey: "k",
+    checkout: "main",
+    branch: "main",
+    directory: "/Users/deck/spacevibe-deck",
+    what: { kind: "task", text: "Refactor the rail" },
+    task: "Refactor the rail",
+    tail: null,
+    up: "12m",
+    changed: "2m",
+    confidence: "explicit",
+    selected: false,
+    ...over,
+  };
+}
+function actions(): BoardCardActions & Record<keyof BoardCardActions, ReturnType<typeof vi.fn>> {
+  return {
+    onSelect: vi.fn(),
+    onOpenInStage: vi.fn(),
+    onStop: vi.fn(),
+    onRestart: vi.fn(),
+    onClose: vi.fn(),
+  };
+}
+function mount(c: BoardCard, a = actions()) {
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  // `act` flushes Preact's effects before the assertions read the DOM.
+  act(() => {
+    render(<AgentBoardCard card={c} actions={a} tabIndex={0} onFocusRequest={() => {}} />, host);
+  });
+  return { host, a };
+}
+
+describe("AgentBoardCard", () => {
+  it("prints the five rows with the state word, rank, glyph, name, where, task and meta", () => {
+    const { host } = mount(card());
+    const el = host.querySelector(".board-card")!;
+    expect(el.getAttribute("data-state")).toBe("asked");
+    expect(host.querySelector(".board-card__state")!.textContent).toBe("asked");
+    expect(host.querySelector(".board-card__state")!.classList.contains("board-label")).toBe(true);
+    expect(host.querySelector(".board-card__num")!.textContent).toBe("03");
+    expect(host.querySelector(".board-card__glyph")).not.toBeNull();
+    expect(host.querySelector(".board-card__name")!.textContent).toBe("Claude");
+    expect(host.querySelector(".board-card__where")!.textContent).toBe("deck · main");
+    expect(host.querySelector(".board-card__what")!.textContent).toBe("TaskRefactor the rail");
+    expect(host.querySelector(".board-card__meta")!.textContent).toBe("up 12m · 2m");
+  });
+  it("prints -- for an unknown uptime and nothing on row 4 when there is nothing", () => {
+    const { host } = mount(card({ up: "", what: { kind: "none", text: "" } }));
+    expect(host.querySelector(".board-card__meta")!.textContent).toBe("up -- · 2m");
+    expect(host.querySelector(".board-card__what")!.getAttribute("data-kind")).toBe("none");
+  });
+  it("marks the selected card with aria-current and a departed one with data-departed", () => {
+    const { host } = mount(card({ selected: true, departed: true, state: "idle" }));
+    const el = host.querySelector(".board-card")!;
+    expect(el.getAttribute("aria-current")).toBe("true");
+    expect(el.hasAttribute("data-departed")).toBe(true);
+  });
+  it("selects on click and opens in stage on double click", () => {
+    const { host, a } = mount(card());
+    const hit = host.querySelector<HTMLButtonElement>(".board-card__hit")!;
+    act(() => hit.click());
+    expect(a.onSelect).toHaveBeenCalledTimes(1);
+    act(() => {
+      hit.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+    });
+    expect(a.onOpenInStage).toHaveBeenCalledTimes(1);
+  });
+  it("offers Stop on a live card and Restart on a departed one, and Close only in More", () => {
+    const live = mount(card());
+    expect(live.host.querySelector("[data-action='stop']")).not.toBeNull();
+    expect(live.host.querySelector("[data-action='restart']")).toBeNull();
+    expect(live.host.querySelector(".board-card__actions [data-action='close']")).toBeNull();
+    act(() => live.host.querySelector<HTMLButtonElement>("[data-action='more']")!.click());
+    expect(live.host.querySelector(".board-card__menu [data-action='close']")).not.toBeNull();
+    act(() =>
+      live.host
+        .querySelector<HTMLButtonElement>(".board-card__menu [data-action='close']")!
+        .click(),
+    );
+    expect(live.a.onClose).toHaveBeenCalledTimes(1);
+    const gone = mount(card({ departed: true, state: "idle" }));
+    expect(gone.host.querySelector("[data-action='restart']")).not.toBeNull();
+    expect(gone.host.querySelector("[data-action='stop']")).toBeNull();
+  });
+  it("carries the tier in the accessible name", () => {
+    const { host } = mount(card({ confidence: "inferred", state: "working" }));
+    expect(host.querySelector(".board-card__hit")!.getAttribute("aria-label")).toBe(
+      "Claude, working, inferred, deck · main",
+    );
+  });
+});
+
+describe("formatRank", () => {
+  it("zero-pads to two digits", () => {
+    expect(formatRank(1)).toBe("01");
+    expect(formatRank(12)).toBe("12");
+  });
+});
