@@ -22,8 +22,6 @@ import type { CardActions } from "./worktree-card-menus";
 import { RepositoryRail } from "./repository-rail";
 import { isTauriHost } from "../updater/migration-notice";
 
-export { RailStatusMark } from "./controls/rail-status-mark";
-
 /**
  * The agent status rail.
  *
@@ -57,6 +55,8 @@ export { RailStatusMark } from "./controls/rail-status-mark";
  * itself is `agent-rail-model.ts`; this file and `worktree-card.tsx` only
  * render it.
  */
+
+export { RailStatusMark } from "./controls/rail-status-mark";
 
 export interface AgentRailProps {
   /** Stable Tauri fallback callbacks; worktree cards are Electron-only. */

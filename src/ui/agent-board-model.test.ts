@@ -218,6 +218,24 @@ describe("buildAgentBoard — nav and filters", () => {
     );
     expect(calm.status.map((r) => r.label)).toEqual(["All", "Asked", "Working", "Done", "Idle"]);
   });
+  it("keeps the Failed row at zero while it is the active filter, so a recovered pane cannot strand the user", () => {
+    const view = buildAgentBoard(
+      input({
+        tabs: [tab(1, DECK, [pane(11, "claude", "none", "working", true)])],
+        ordinals: new Map([[11, 1]]),
+        statusFilter: "failed",
+      }),
+    );
+    expect(view.status.map((r) => `${r.label}:${r.count}:${r.active}`)).toEqual([
+      "All:1:false",
+      "Failed:0:true",
+      "Asked:0:false",
+      "Working:1:false",
+      "Done:0:false",
+      "Idle:0:false",
+    ]);
+    expect(view.cards).toEqual([]);
+  });
   it("lists one PROJECTS row per checkout holding a card, in the rail's order, with card counts", () => {
     const view = buildAgentBoard(input());
     expect(view.projects.map((r) => `${r.label}=${r.count}`)).toEqual([

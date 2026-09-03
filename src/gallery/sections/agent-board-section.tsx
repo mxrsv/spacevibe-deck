@@ -17,10 +17,10 @@ import { SectionHead, Specimen } from "../specimen";
  * markup out of `AgentBoard`, so what the owner judges by eye is what the app will
  * render once the wiring plan binds the same component to the stores.
  *
- * The fixture is chosen to put every card state on one screen — two `asked`,
- * three `working`, one `done`, one `idle` that never ran, and one departed agent —
- * across two projects and three checkouts, which is also what gives the nav's
- * PROJECTS group something to fold.
+ * The fixture is chosen to put every card state on one screen — one `failed`,
+ * two `asked`, three `working`, one `done`, one `idle` that never ran, and one
+ * departed agent — across two projects and three checkouts, which is also
+ * what gives the nav's PROJECTS group something to fold.
  */
 
 const DECK = `${SEED_HOME}/spacevibe-deck`;
@@ -104,6 +104,7 @@ const TABS: readonly TabView[] = [
   tab(5, API, [pane(106, "codex", "none", "working", minutesAgo(3))]),
   tab(6, API, [pane(107, "claude", "none", "idle", minutesAgo(15), false)]),
   tab(7, API, [pane(108, null, "completed", "idle", minutesAgo(4))]),
+  tab(8, DECK_FIX, [pane(109, "codex", "error", "idle", minutesAgo(5))]),
 ];
 
 const BASE: Omit<
@@ -121,6 +122,7 @@ const BASE: Omit<
     [104, "Running the rail suite"],
     [105, "Nothing to report"],
     [106, "Adding the contract test for pty_kill_foreground"],
+    [109, "Build failed: tsc exit 2"],
   ]),
   ordinals: new Map([
     [101, 1],
@@ -131,6 +133,7 @@ const BASE: Omit<
     [106, 6],
     [107, 7],
     [108, 8],
+    [109, 9],
   ]),
   startedAt: new Map([
     [101, minutesAgo(12)],
@@ -139,6 +142,7 @@ const BASE: Omit<
     [104, minutesAgo(9)],
     [106, minutesAgo(31)],
     [108, minutesAgo(70)],
+    [109, minutesAgo(18)],
   ]),
   tasks: new Map([
     [101, "Refactor the rail model so the board can reuse its projection"],
@@ -250,6 +254,11 @@ export function AgentBoardSection() {
   });
   const filteredView = buildAgentBoard({
     ...BASE,
+    // Excludes tab 8's failed pane, which the fixture now carries so the
+    // live specimen can show the red state: this specimen instead pins the
+    // Failed row at a genuine zero count (finding #2's fix), which is what
+    // "a filter that yields nothing" is supposed to demonstrate.
+    tabs: TABS.filter((entry) => entry.key !== 8),
     selectedPaneId: null,
     statusFilter: "failed",
     projectFilter: null,
@@ -259,7 +268,7 @@ export function AgentBoardSection() {
     <>
       <SectionHead
         title="Agent Board"
-        blurb="The real AgentBoard over a fixture: two projects, three checkouts, eight cards through buildAgentBoard. Click a card to open its panel; the nav filters. Spec docs/specs/2026-09-03-agent-board-design.md, DL §34."
+        blurb="The real AgentBoard over a fixture: two projects, three checkouts, nine cards through buildAgentBoard. Click a card to open its panel; the nav filters. Spec docs/specs/2026-09-03-agent-board-design.md, DL §34."
       />
       {/* No `framed` and no `tall`: `.window` is a three-row grid, so an
           unplaced child lands on the frame row and the board is clipped to

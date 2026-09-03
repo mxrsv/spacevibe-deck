@@ -107,6 +107,17 @@ describe("AgentBoardCard", () => {
     expect(gone.host.querySelector("[data-action='restart']")).not.toBeNull();
     expect(gone.host.querySelector("[data-action='stop']")).toBeNull();
   });
+  it("focuses the first menu row on open and dismisses on an outside press", () => {
+    const { host } = mount(card());
+    act(() => host.querySelector<HTMLButtonElement>("[data-action='more']")!.click());
+    const firstRow = host.querySelector<HTMLButtonElement>(".board-card__menu-row")!;
+    expect(document.activeElement).toBe(firstRow);
+    // jsdom has no PointerEvent; the handler only reads `target`.
+    act(() => {
+      document.body.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+    });
+    expect(host.querySelector(".board-card__menu")).toBeNull();
+  });
   it("carries the tier in the accessible name", () => {
     const { host } = mount(card({ confidence: "inferred", state: "working" }));
     expect(host.querySelector(".board-card__hit")!.getAttribute("aria-label")).toBe(

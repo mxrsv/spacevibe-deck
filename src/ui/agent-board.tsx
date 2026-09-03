@@ -31,11 +31,18 @@ export interface AgentBoardProps {
   readonly panel: BoardPanelState;
 }
 
-// A keyboard convenience for ↑/↓ until the specimen fixes the card width.
-// Once the stylesheet is on screen, the wiring plan should measure the real
-// column count from `grid.current`
-// (`getComputedStyle(...).gridTemplateColumns.split(" ").length`) instead.
-const COLUMNS_GUESS = 3;
+// jsdom lays out no grid at all, so `getComputedStyle` never reports real
+// tracks under the test environment: this is the ↑/↓ step count ONLY for
+// that fallback path, not a design constant.
+const COLUMNS_FALLBACK = 3;
+
+/** The real column count off the grid's own computed style (spec §5.5). */
+function columnCount(grid: HTMLDivElement | null): number {
+  if (grid === null) return COLUMNS_FALLBACK;
+  const tracks = getComputedStyle(grid).gridTemplateColumns;
+  if (tracks === "" || tracks === "none") return COLUMNS_FALLBACK;
+  return tracks.split(" ").length;
+}
 
 export function AgentBoard({ view, actions, panel }: AgentBoardProps) {
   const [focusedPaneId, setFocusedPaneId] = useState<number | null>(null);
@@ -68,11 +75,12 @@ export function AgentBoard({ view, actions, panel }: AgentBoardProps) {
       return;
     }
     const last = view.cards.length - 1;
+    const columns = columnCount(grid.current);
     const moves: Record<string, number> = {
       ArrowRight: focusIndex + 1,
       ArrowLeft: focusIndex - 1,
-      ArrowDown: focusIndex + COLUMNS_GUESS,
-      ArrowUp: focusIndex - COLUMNS_GUESS,
+      ArrowDown: focusIndex + columns,
+      ArrowUp: focusIndex - columns,
       Home: 0,
       End: last,
     };

@@ -104,8 +104,8 @@ export const STATE_WORD: Readonly<Record<RailState, string>> = {
   idle: "idle",
 };
 
-const STATUS_ROWS: readonly { filter: BoardStatusFilter; label: string }[] = [
-  { filter: "all", label: "All" },
+/** `All` plus every rail state but `failed`, which is spliced in conditionally below. */
+const STATUS_ROWS: readonly { filter: RailState; label: string }[] = [
   { filter: "asked", label: "Asked" },
   { filter: "working", label: "Working" },
   { filter: "done", label: "Done" },
@@ -325,21 +325,34 @@ export function buildAgentBoard(input: AgentBoardInput): AgentBoardView {
   );
   const counts = new Map<RailState, number>();
   for (const card of all) counts.set(card.state, (counts.get(card.state) ?? 0) + 1);
-  const status: BoardStatusRow[] = STATUS_ROWS.map((row) => ({
-    filter: row.filter,
-    label: row.label,
-    count: row.filter === "all" ? all.length : (counts.get(row.filter) ?? 0),
-    active: input.statusFilter === row.filter,
-  }));
-  // Spec §6: `Failed` is a row only while some pane is failed.
-  if ((counts.get("failed") ?? 0) > 0) {
-    status.splice(1, 0, {
-      filter: "failed",
-      label: "Failed",
-      count: counts.get("failed") ?? 0,
-      active: input.statusFilter === "failed",
-    });
-  }
+  // Spec §6: `Failed` is a row while some pane is failed, or while it is the
+  // active filter — dropping it mid-filter would strand the user with no
+  // `aria-selected` row and no way back to the state they are looking at.
+  const showFailed = (counts.get("failed") ?? 0) > 0 || input.statusFilter === "failed";
+  const status: BoardStatusRow[] = [
+    {
+      filter: "all",
+      label: "All",
+      count: all.length,
+      active: input.statusFilter === "all",
+    },
+    ...(showFailed
+      ? [
+          {
+            filter: "failed" as const,
+            label: "Failed",
+            count: counts.get("failed") ?? 0,
+            active: input.statusFilter === "failed",
+          },
+        ]
+      : []),
+    ...STATUS_ROWS.map((row) => ({
+      filter: row.filter,
+      label: row.label,
+      count: counts.get(row.filter) ?? 0,
+      active: input.statusFilter === row.filter,
+    })),
+  ];
   // PROJECTS rows follow the RAIL's own order, not the ordinal-sorted
   // `drafts` — walking `rail.stream` here is what Task 5 pins.
   const projects: BoardProjectRow[] = [];

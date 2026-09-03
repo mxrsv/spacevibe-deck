@@ -69,7 +69,7 @@
   font: inherit;
   font-size: var(--type-meta); /* DL-34.5: nav rows sit on the meta rung (spec §9.2). */
   text-align: left;
-  cursor: default;
+  cursor: pointer;
   transition: background-color var(--duration) var(--ease); /* DL-21.5 */
 }
 
@@ -174,7 +174,7 @@
   border: 0;
   border-radius: var(--radius-control); /* DL-20.1: `inherit` is not a rung the gate accepts. */
   background: transparent;
-  cursor: default;
+  cursor: pointer;
   padding: 0;
 }
 
@@ -306,7 +306,7 @@
   text-align: left;
   padding: 6px 8px;
   border-radius: var(--radius-control);
-  cursor: default;
+  cursor: pointer;
 }
 
 .board-card__menu-row:hover,
@@ -416,7 +416,7 @@
   color: var(--text-primary);
   font: inherit;
   padding: 5px 10px;
-  cursor: default;
+  cursor: pointer;
 }
 
 .board-panel__action:hover {

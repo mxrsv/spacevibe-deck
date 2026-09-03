@@ -2,6 +2,11 @@ import { WorkspaceSpinner } from "../workspace-spinner";
 import type { RailState } from "../agent-rail-model";
 
 /**
+ * Lives in `controls/`, not beside `agent-rail.tsx` (which re-exports it for
+ * its five existing importers): the Agent Board imports this mark directly,
+ * and `agent-rail.tsx` pulls in the rail's host modules that the Board must
+ * not depend on.
+ *
  * DL-27.3, amended 2026-08-19 (owner, second pass): the slot draws THREE
  * shapes, not one static dot.
  *

@@ -49,6 +49,7 @@ export function AgentBoardNav({
                 role="option"
                 class="board-nav__row"
                 aria-selected={row.active}
+                title={row.label}
                 onClick={() => onProjectFilter(row.active ? null : row.key)}
               >
                 <span class="board-nav__label">{row.label}</span>

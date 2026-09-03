@@ -4,7 +4,7 @@ import {
   DotsThreeOutline,
   Stop,
 } from "@phosphor-icons/react";
-import { useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { STATE_WORD, type BoardCard } from "./agent-board-model";
 import { AgentGlyph } from "./controls/agent-glyph";
 import { DeckIcon, ROW_ICON } from "./controls/deck-icon";
@@ -42,6 +42,23 @@ function accessibleName(card: BoardCard): string {
 
 export function AgentBoardCard({ card, actions, tabIndex, onFocusRequest }: AgentBoardCardProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const articleRef = useRef<HTMLElement>(null);
+  const firstMenuItemRef = useRef<HTMLButtonElement>(null);
+
+  // Reachable only after tabbing in otherwise (review finding #6): focus the
+  // menu's first row on open, and let a press outside the card dismiss it —
+  // the Board's own Escape stays the keyboard's way out either way.
+  useEffect(() => {
+    if (!menuOpen) return;
+    firstMenuItemRef.current?.focus();
+    const onPointerDown = (event: PointerEvent): void => {
+      if (articleRef.current?.contains(event.target as Node)) return;
+      setMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [menuOpen]);
+
   const word = STATE_WORD[card.state];
   const stopOrRestart = card.departed ? (
     <button
@@ -73,6 +90,7 @@ export function AgentBoardCard({ card, actions, tabIndex, onFocusRequest }: Agen
 
   return (
     <article
+      ref={articleRef}
       class="board-card"
       data-state={card.state}
       data-pane-id={card.paneId}
@@ -146,6 +164,7 @@ export function AgentBoardCard({ card, actions, tabIndex, onFocusRequest }: Agen
           }}
         >
           <button
+            ref={firstMenuItemRef}
             type="button"
             role="menuitem"
             class="board-card__menu-row"
