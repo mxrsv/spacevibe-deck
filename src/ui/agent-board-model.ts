@@ -196,26 +196,42 @@ function collect(input: AgentBoardInput): {
       located.set(pane.paneId, { pane, tab, tabIndex });
     }
   });
-  const drafts: Draft[] = [];
+  const groups: { cluster: RailStreamGroup; group: RailWorktreeGroup }[] = [];
   for (const cluster of rail.stream) {
     for (const group of cluster.worktrees) {
-      const tabIndexes = new Set(group.rows.map((row) => row.index));
-      for (const cardPane of group.panes) {
-        const hit = located.get(cardPane.paneId);
-        if (hit !== undefined) {
-          drafts.push({ located: hit, cluster, group, agent: cardPane.agent, departed: false });
-        }
-      }
-      // Spec §5.1: a pane whose agent has left keeps its card, as `idle`,
-      // wearing the departed agent's name. The rail drops shell panes, so
-      // they are found on the tab, not on the group.
-      for (const hit of located.values()) {
-        if (!tabIndexes.has(hit.tabIndex) || hit.pane.agent !== null) continue;
-        const last = input.lastAgents?.get(hit.pane.paneId);
-        if (last === undefined) continue;
-        drafts.push({ located: hit, cluster, group, agent: last, departed: true });
+      groups.push({ cluster, group });
+    }
+  }
+  const drafts: Draft[] = [];
+  for (const { cluster, group } of groups) {
+    for (const cardPane of group.panes) {
+      const hit = located.get(cardPane.paneId);
+      if (hit !== undefined) {
+        drafts.push({ located: hit, cluster, group, agent: cardPane.agent, departed: false });
       }
     }
+  }
+  // Spec §5.1: a pane whose agent has left keeps its card, as `idle`, wearing
+  // the departed agent's name. The rail drops shell panes entirely, so they
+  // are found on the TAB and attached to the worktree group whose rows
+  // contain that tab's index (searched across every group, not just the one
+  // being visited); a shell-only tab with no `RailTabRow` in any group falls
+  // back to the group whose `path` equals the tab's own `workspacePath`
+  // (controller ruling, task 4 dispatch).
+  for (const hit of located.values()) {
+    if (hit.pane.agent !== null) continue;
+    const last = input.lastAgents?.get(hit.pane.paneId);
+    if (last === undefined) continue;
+    const byRow = groups.find(({ group }) => group.rows.some((row) => row.index === hit.tabIndex));
+    const target = byRow ?? groups.find(({ group }) => group.path === hit.tab.workspacePath);
+    if (target === undefined) continue;
+    drafts.push({
+      located: hit,
+      cluster: target.cluster,
+      group: target.group,
+      agent: last,
+      departed: true,
+    });
   }
   return { drafts, rail };
 }
