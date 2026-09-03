@@ -527,5 +527,28 @@ describe("DL-34 agent board", () => {
     // DL-4.3 (third exception): a treatment token, not a size rung.
     expect([...css.matchAll(/--label-tracking\s*:/g)].length).toBe(1);
     expect(css).toMatch(/--label-tracking\s*:\s*0\.06em\s*;/);
+
+    const index = readFileSync(STYLESHEET, "utf8");
+    expect(index).toContain('@import "./styles/19-agent-board.css";');
+    // DL-34.5: one face over the subtree, from the token.
+    expect(css).toMatch(/\.agent-board\s*\{[^}]*font-family:\s*var\(--board-font\)/s);
+    // DL-4.3's third exception, on exactly this class.
+    expect(css).toMatch(/\.board-label\s*\{[^}]*text-transform:\s*uppercase/s);
+    expect(css).toMatch(/\.board-label\s*\{[^}]*letter-spacing:\s*var\(--label-tracking\)/s);
+    // DL-34.3: the frame carries state; the rail's ripple is off on the Board.
+    expect(css).toMatch(/\.board-card\[data-state="asked"\]\s*\{[^}]*var\(--status-unread\)/s);
+    expect(css).toMatch(
+      /\.agent-board \.asr-row__mark\[data-state="asked"\]::after\s*\{[^}]*animation:\s*none/s,
+    );
+    // DL-1.3: no blurred shadow anywhere in the sheet. The whitespace sits
+    // INSIDE the lookahead: outside it, `\s*` backtracks to zero width and
+    // the lookahead trivially succeeds against the space before "inset",
+    // matching every well-formed declaration and making this assertion
+    // unsatisfiable against prettier-formatted CSS.
+    const board = readFileSync(join(ROOT, "src/styles/19-agent-board.css"), "utf8").replace(
+      CSS_COMMENT,
+      "",
+    );
+    expect(board).not.toMatch(/box-shadow:(?!\s*inset 0 0 0 1px)/);
   });
 });
