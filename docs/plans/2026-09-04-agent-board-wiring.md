@@ -5,7 +5,8 @@
 > Task 1 is in this file. Tasks 2–4 are in `-2-model-and-store.md`, Task 5 in
 > `-3-surface-and-toggle.md`, Tasks 6–7 in `-3b-toggle-and-sidebar.md`, Tasks 8–10 in
 > `-4-seams-and-panel.md`, Task 10b in `-4b-last-session-id.md`, Tasks 11–13 in
-> `-5-actions.md`, Tasks 14–15 in `-6-close-docs-gates.md`. Read the Global Constraints and **The test harness — the real
+> `-5-actions.md`, Task 11b in `-5b-snapshot-cadence.md`, Tasks 14–15 in
+> `-6-close-docs-gates.md`. Read the Global Constraints and **The test harness — the real
 > one** below before any task.
 
 **Goal:** make the Agent Board a surface a user can actually open, use and leave in the
@@ -250,6 +251,7 @@ fine; merging is the owner's call.** No task merges, pushes, or edits release co
 | 10 | `serializePane` and the panel's snapshot | `-4-seams-and-panel.md` |
 | 10b | `lastSessionId` — the id Restart needs | `-4b-last-session-id.md` |
 | 11 | The reply box through the inject gate | `-5-actions.md` |
+| 11b | The snapshot's refresh cadence (spec §7.3) | `-5b-snapshot-cadence.md` |
 | 12 | Stop — `pty_kill_foreground` | `-5-actions.md` |
 | 13 | Restart — the resume composition | `-5-actions.md` |
 | 14 | Close and Open in stage | `-6-close-docs-gates.md` |

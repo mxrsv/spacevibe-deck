@@ -328,6 +328,7 @@ Run before dispatching Task 1, and again after Task 14.
 | §6 the nav | — | built in plan A; Task 5 binds its two filters |
 | §7.2 the panel's rows | 4 | `confidence` reaches the `State` row |
 | §7.3 the snapshot | 10 | `serializePane` |
+| §7.3 its refresh cadence | 11b | added after Task 10 found the plan had dropped it |
 | §7.4 the reply | 11 | `injectIntoPane`, only `sent` acks |
 | §11.1 ordinal + uptime | 2 | `ordinal`, `startedAt` |
 | §11.2 the task prompt | 3, 8 | `board-task-prompts.ts` at runtime, `SessionPane.taskPrompt` across a restart |
