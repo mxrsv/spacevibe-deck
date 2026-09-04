@@ -28,8 +28,10 @@ Playwright-driven gallery for measurement, `npm run electron:dev` for the accept
 §11 the model work, §12 the forks. Executors read the spec section a task names before
 writing its code.
 
-**Base:** branch `mxrsv/add-board-agent`, HEAD `4d8159a` (plan A complete, its eye-pass
-findings fixed). Work in the worktree at
+**Base:** branch `mxrsv/add-board-agent`. The plan was WRITTEN against `4d8159a` (plan A
+complete, its eye-pass findings fixed); Task 1 shipped as `73cd1b1` and this plan itself
+as `10cdfb6`. **Task 15's gate diff runs from `4d8159a`**, which is the last commit
+before any of this plan's work — not from the plan's own commit. Work in the worktree at
 `/Users/kyantran/orca/workspaces/spacevibe-deck/add-board-agent`. Never `cd` to the main
 checkout.
 

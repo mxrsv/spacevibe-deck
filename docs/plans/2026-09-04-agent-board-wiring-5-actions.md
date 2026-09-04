@@ -283,42 +283,69 @@ ends the whole session. **PTY ownership AND an R6 contract — a fork, resolved 
 
 Append to `electron/pty/manager.test.ts`:
 
-Read `electron/pty/manager.test.ts` first for how it builds a manager and stubs
-`platform()` — the block below is the SHAPE, and its constructor call must be replaced
-with that file's own:
+**`PtyManagerDeps` has no `platform` seam** — `electron/pty/manager.ts:49-57` is
+`emitToOwner` / `register` / `unregister` / `assertOwner`, and `platform()` is a private
+function at `:24-26`. Adding a seam there is a PTY-ownership fork this plan does not
+open. The suite already mocks the platform module at module scope with a FIXED foreground
+process (`manager.test.ts:31-37`):
 
 ```ts
+const terminateSpy = vi.hoisted(() => vi.fn());
+vi.mock("../platform/macos", async (importOriginal) => ({
+  …,
+  foregroundProcess: () => ({ pid: 4242, group: 4242, name: "claude" }),
+  terminateProcessGroups: terminateSpy,
+}));
+```
+
+Make that literal a mutable local so one case can say "bare shell", and note that
+`manager.spawn(...)` is **synchronous** (`manager.test.ts:74`
+`const id = manager.spawn("main", { cols: 80, rows: 24, cwd: null });`):
+
+```ts
+// beside the existing hoisted spy, and read by the mock factory:
+//   foregroundProcess: () => foreground,
+let foreground: { pid: number; group: number; name: string } | null = {
+  pid: 4242,
+  group: 4242,
+  name: "claude",
+};
+
 describe("killForeground", () => {
   it("signals the foreground GROUP and spares the shell's own", async () => {
-    const terminate = vi.fn();
-    const manager = makeManager({ platform: { terminateProcessGroups: terminate, /* … */ } });
-    const id = await manager.spawn(/* … */);
+    foreground = { pid: 4242, group: 4242, name: "claude" };
+    const manager = /* this suite's own construction — see the top of the file */;
+    const id = manager.spawn("main", { cols: 80, rows: 24, cwd: null });
     await manager.killForeground("main", id);
     // The pgid is resolved in MAIN: a pgid never crosses IPC, and signalling a
-    // group member's pid would hit nothing.
-    expect(terminate).toHaveBeenCalledWith(FOREGROUND_GROUP, null);
+    // group MEMBER's pid would hit nothing. `null` is the shell's own group,
+    // deliberately spared — that is the whole difference from `kill`.
+    expect(terminateSpy).toHaveBeenCalledWith(4242, null);
   });
 
   it("does nothing when the pane is already a bare shell", async () => {
-    const terminate = vi.fn();
-    const manager = makeManager({ platform: { foregroundProcess: () => null, terminateProcessGroups: terminate } });
-    const id = await manager.spawn(/* … */);
+    foreground = null;
+    const manager = /* … */;
+    const id = manager.spawn("main", { cols: 80, rows: 24, cwd: null });
     await manager.killForeground("main", id);
-    expect(terminate).not.toHaveBeenCalled();
+    expect(terminateSpy).not.toHaveBeenCalled();
   });
 
   it("refuses a pane another window owns", async () => {
-    const manager = makeManager();
-    const id = await manager.spawn(/* … */);
+    const manager = /* … */;
+    const id = manager.spawn("main", { cols: 80, rows: 24, cwd: null });
     await expect(manager.killForeground("other", id)).rejects.toThrow();
   });
 
   it("is a no-op for an id with no session", async () => {
-    const manager = makeManager();
+    const manager = /* … */;
     await expect(manager.killForeground("main", 9999)).resolves.toBeUndefined();
   });
 });
 ```
+
+Fill each `/* … */` from that file's own manager construction — do NOT invent a
+`makeManager({ platform })` helper; there is none, and the seam it implies does not exist.
 
 Append the channel to `scripts/electron-ipc-contract.test.ts` the way that file already
 asserts every other channel (read it: it checks the flat payload shape and that main

@@ -388,33 +388,11 @@ BOTH directions**: the existing file↔browser effect exists precisely because a
 reaches one store directly — an explorer row, a chip — never goes through
 `composeSurfaceStrip`'s mutual exclusion.
 
-```ts
-  // Exactly one surface owns the stage. The stores never import each other, so
-  // a path that reaches one of them directly is backstopped here, exactly as
-  // the browser's own exclusion is.
-  useSignalEffect(() => {
-    if (!agentBoardSurfaceActive.value) return;
-    if (browserSurfaceActive.value) {
-      deactivateBrowserSurface(defaultBrowserClient);
-    }
-    if (activeFileTab.value !== null) {
-      fileController.deactivate();
-    }
-  });
-  useSignalEffect(() => {
-    // The other arm: a document opened from the explorer, or the browser chip,
-    // takes the stage from the Board. Without this the Board's DOM stays
-    // mounted over whichever surface just claimed the stage.
-    if (!agentBoardSurfaceActive.value) return;
-    if (browserSurfaceActive.value || activeFileTab.value !== null) {
-      stepAgentBoardBack();
-    }
-  });
-```
+**The Board yields.** One effect, with the winner stated rather than left to whichever
+signal moved last — a document and the browser are opened by naming a THING (a file, a
+page) and the Board by naming a VIEW, so the Board is the one that steps back:
 
-Those two effects must not fight. Write them as ONE effect with an explicit winner —
-whichever surface changed LAST wins is not expressible in a signal effect, so pick the
-rule and state it: **the Board yields.** Replace both with:
+
 
 ```ts
   useSignalEffect(() => {
