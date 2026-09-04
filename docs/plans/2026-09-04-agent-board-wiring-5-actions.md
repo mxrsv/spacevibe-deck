@@ -256,6 +256,12 @@ ends the whole session. **PTY ownership AND an R6 contract — a fork, resolved 
 - Modify: `electron/main.ts`
 - Modify: `electron/pty/manager.ts`
 - Modify: `electron/preload.ts` (if it enumerates channels — read it)
+- Modify: `src/ui/agent-board-actions.ts` — **this task adds `pty` to `BoardActionDeps`
+  as well.** Task 5 could not: `Pick<PtyClient, "killForeground">` is `TS2344` while the
+  member does not exist, and the structural alternative `{ killForeground?(): … }` is a
+  weak type that rejects `defaultPtyClient` outright ("no properties in common"). Same
+  rule as `BoardManagerSeams` — the task that implements a seam declares it. Add the
+  optional `PtyClient` member and the deps field in ONE commit, or neither compiles.
 - **Do NOT modify** `createMemoryPtyClient`: an absent optional member is the correct
   shape for a client with no channel.
 - Modify: `src/terminal/pty-client.ts`
