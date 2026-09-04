@@ -3060,7 +3060,11 @@ Numbered 34 because §33 was the previous highest rule.
 - **DL-34.8** **The nav is STATUS then PROJECTS, live only, totals not
   filtered.** `Failed` appears only while some pane is `failed`; a PROJECTS
   row is a checkout holding at least one card; counts are totals and the
-  grid's heading states the filtered result.
+  grid's heading states the filtered result. **Each group is a real listbox
+  (2026-09-04, from the eye pass):** roving `tabindex`, ↑/↓/Home/End inside
+  the group, one Tab stop per group. Claiming the role without the keys was
+  worse than claiming nothing — it tells a screen-reader user to reach for
+  arrows that do not answer. Escape belongs to DL-34.9 and passes through.
 - **DL-34.9** **Escape closes the panel, then steps the Board back to the
   terminal.** A Board rule, not DL-29.8's — the Board is not a modal.
 - **DL-34.10** **Stop leaves the shell and the card; Restart resumes the
