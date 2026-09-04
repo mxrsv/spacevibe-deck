@@ -635,6 +635,35 @@ export function createTabManager(
   }
 
   /**
+   * Acknowledge one pane explicitly (spec §11.4).
+   *
+   * `tracker.acknowledge` lives inside `onPaneFocus` today, so the only way
+   * to clear a latch was to FOCUS the pane. The Board acknowledges on two
+   * events that are not a focus — a `sent` reply (§7.4) and a step to the
+   * full stage — so the call needs a door of its own.
+   *
+   * Selection is deliberately NOT one of them: an ack on select would drop
+   * an `asked` card out of the top group the moment the user opened its
+   * panel (spec §5.5).
+   *
+   * Routes through `maybeNotify` for the reason `onPaneFocus` does: that
+   * function dedupes on the latch identity in `lastNotifiedKind`, and only a
+   * `"none"` snapshot resets it. Acking without the call would leave the key
+   * at the acked kind, and this pane's next request of that kind would be
+   * dropped as a phase-only re-emit.
+   */
+  function acknowledgePane(paneId: number): void {
+    if (ownerOf(paneId) === undefined) {
+      return; // not this window's pane — nothing to acknowledge
+    }
+    const ackSnap = tracker.acknowledge(paneId);
+    if (ackSnap !== null) {
+      maybeNotify(paneId, ackSnap);
+      syncViews();
+    }
+  }
+
+  /**
    * Attention-navigation primitive — activates exactly the CANDIDATE pane,
    * never the tab's regular active pane. Same-tab focuses only the
    * candidate; cross-tab switches via `show({ focus: false })` so the old
@@ -2726,6 +2755,7 @@ export function createTabManager(
       return activeManager()?.activePaneId() ?? null;
     },
     paneAttention,
+    acknowledgePane,
     injectIntoPane,
     newTab,
     movePaneToNewWindow,

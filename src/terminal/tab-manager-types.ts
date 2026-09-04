@@ -178,6 +178,18 @@ export interface TabManager {
   /** Attention snapshot for one pane — the tracker's read side (gate 2). */
   paneAttention(paneId: number): PaneAttentionSnapshot | null;
   /**
+   * Acknowledge one pane's attention explicitly (spec §11.4) — the tracker's
+   * write side, without focusing the pane.
+   *
+   * `tracker.acknowledge` is reached only from `onPaneFocus` otherwise, so
+   * clearing a latch meant FOCUSING the pane. The Agent Board acknowledges on
+   * two events that are not a focus: a sent reply, and a step to the full
+   * stage. Selecting a card is deliberately not one of them.
+   *
+   * A pane this window does not hold is a complete no-op — no view sync.
+   */
+  acknowledgePane(paneId: number): void;
+  /**
    * Paste `text` into `paneId`, then submit only when the triple gate still
    * holds (spec §7). Never throws: a failed gate degrades to `"pasted"`, a
    * failed paste to `"failed"`, an overlapping attempt to `"busy"`, and an
