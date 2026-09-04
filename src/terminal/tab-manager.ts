@@ -1984,8 +1984,18 @@ export function createTabManager(
       // through the client the strip was INJECTED with, and calling
       // `deactivateBrowserSurface(defaultBrowserClient)` here as well would
       // reach past that injection to the real client, which a test cannot
-      // stand in for. Order matters: deactivate first, THEN open, or the
-      // deactivate takes down what was just raised.
+      // stand in for.
+      //
+      // Deactivate first, THEN open, for two independent reasons. The strip's
+      // own `deactivate()` runs `stepBoardBack()` before anything else, so the
+      // other order raises the Board and takes it down again in this very
+      // block. And `App` runs a "the Board yields" backstop effect that steps
+      // the Board off the stage while the browser or a file surface is still
+      // active — omitting the deactivate entirely would leave BOTH flags up
+      // and have that effect undo the chord a frame later, exactly when a
+      // document is open. `activateTerminalSurface()` is synchronous, so
+      // deactivating here is what makes the effect a no-op rather than a
+      // race.
       surfaces.deactivate();
       openAgentBoard();
       syncViews();

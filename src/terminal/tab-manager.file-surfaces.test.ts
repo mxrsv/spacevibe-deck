@@ -5,7 +5,7 @@ import {
   createFileSurfaceController,
   type FileSurfaceController,
 } from "../files/file-surface-controller";
-import { resetFileSurfaces } from "../files/file-surface-store";
+import { activeFileTab, resetFileSurfaces } from "../files/file-surface-store";
 import type { FileClient } from "../files/file-client";
 import { agentQuickPickerOpen, boardOpen, persistError, settingsOpen } from "../chrome/events";
 import {
@@ -14,6 +14,9 @@ import {
   openAgentBoard,
   resetAgentBoardStore,
 } from "../ui/agent-board-store";
+import { browserSurfaceActive } from "../browser/browser-store";
+import type { BrowserClient } from "../browser/browser-client";
+import { composeSurfaceStrip } from "../ui/stage-surface-strip";
 import { activeTabIndex, tabViews, statusInfo } from "./tabs-store";
 import { settings } from "../settings/settings-store";
 import { DEFAULT_SETTINGS } from "../settings/settings-schema";
@@ -648,11 +651,13 @@ describe("file surfaces in the tab strip — the real FileSurfaceController (Tas
     resetFileSurfaces();
     writeFile.mockClear();
     surfaces = createFileSurfaceController({ client });
+    resetAgentBoardStore();
   });
 
   afterEach(() => {
     surfaces.dispose();
     resetFileSurfaces();
+    resetAgentBoardStore();
   });
 
   it("⌘⇧] / ⌘⇧[ cycle across the combined index space and wrap both ways", async () => {
@@ -674,6 +679,95 @@ describe("file surfaces in the tab strip — the real FileSurfaceController (Tas
 
     tm.runAction("prev-tab");
     expect(surfaces.activeIndex()).toBe(1); // wraps the other way too
+
+    tm.dispose();
+  });
+
+  /**
+   * ⌘⇧O over an open document, against the REAL file controller.
+   *
+   * `openAgentBoard()` raises `agentBoardSurfaceActive` immediately, and
+   * `App` runs a "the Board yields" backstop effect that steps the Board
+   * straight back off the stage if the browser or a file surface is STILL
+   * active when it next runs (`app.tsx`, beside the file/browser one). So the
+   * order in the handler is not a stylistic choice: open first and the chord
+   * looks broken exactly when a document is up.
+   *
+   * What this pins is the effect's own guard, evaluated here after the chord:
+   * `activeFileTab` is null because `surfaces.deactivate()` reaches the real
+   * `activateTerminalSurface()` SYNCHRONOUSLY, so the effect's condition is
+   * already false by the time it runs. The effect itself is inline in `App`,
+   * which has no render harness in this repo — asserting its INPUTS at this
+   * layer is as close as a tab-manager test can get, and the effect actually
+   * firing is owed to the native pass.
+   */
+  it("takes the stage from a real document, leaving nothing for App's yield effect to undo", async () => {
+    const { tm } = setup({ deps: { surfaces }, infos: IDLE_SHELLS });
+    await tm.materialize({ layout: null, cwds: ["/a"] });
+    await surfaces.openFile("/a", "/a/one.ts", true);
+    expect(surfaces.activeIndex()).toBe(0); // the document holds the stage
+
+    tm.runAction("toggle-agent-board");
+
+    // The Board is up...
+    expect(agentBoardSurfaceActive.value).toBe(true);
+    // ...and BOTH halves of "the Board yields" read false, so the backstop
+    // has nothing to step back. Either one left true is the bug.
+    expect(activeFileTab.value).toBeNull();
+    expect(browserSurfaceActive.value).toBe(false);
+    expect(surfaces.activeIndex()).toBe(-1);
+
+    tm.dispose();
+  });
+
+  /**
+   * The same press through the strip `App` actually injects.
+   *
+   * The test above uses the bare controller, so it cannot see the ordering
+   * hazard `composeSurfaceStrip` creates: ITS `deactivate()` calls
+   * `stepBoardBack()` first, so `openAgentBoard()` followed by
+   * `surfaces.deactivate()` raises the Board and takes it down again in the
+   * same synchronous block. Deactivate-then-open is the only order that
+   * survives both this and App's yield effect.
+   *
+   * The browser client is never reached — `stepBrowserBack()` early-returns
+   * while the browser is not on the stage — but it is a real-shaped stub
+   * rather than a cast so a future path that DOES call it fails loudly here.
+   */
+  it("keeps the board on the stage through the composed strip App injects", async () => {
+    const browser = {
+      open: vi.fn(),
+      close: vi.fn(),
+      navigate: vi.fn(),
+      back: vi.fn(),
+      forward: vi.fn(),
+      reload: vi.fn(),
+      setBounds: vi.fn(),
+      setVisible: vi.fn(),
+      setInspect: vi.fn(),
+      onState: vi.fn(),
+      onGrab: vi.fn(),
+      onNavigated: vi.fn(),
+    } as unknown as BrowserClient;
+    const composed = composeSurfaceStrip({
+      files: surfaces,
+      client: browser,
+      onChanged: () => {},
+    });
+    const { tm } = setup({ deps: { surfaces: composed }, infos: IDLE_SHELLS });
+    await tm.materialize({ layout: null, cwds: ["/a"] });
+    await surfaces.openFile("/a", "/a/one.ts", true);
+    expect(composed.activeIndex()).toBe(0);
+
+    tm.runAction("toggle-agent-board");
+
+    expect(agentBoardSurfaceActive.value).toBe(true);
+    expect(agentBoardOpen.value).toBe(true);
+    expect(activeFileTab.value).toBeNull();
+    expect(browserSurfaceActive.value).toBe(false);
+    expect(browser.close).not.toHaveBeenCalled();
+    // The strip now reports the BOARD's own slot, not the document's.
+    expect(composed.activeIndex()).toBe(surfaces.count());
 
     tm.dispose();
   });
