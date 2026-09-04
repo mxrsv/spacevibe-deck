@@ -535,6 +535,25 @@ describe("DL-34 agent board", () => {
     // DL-4.3's third exception, on exactly this class.
     expect(css).toMatch(/\.board-label\s*\{[^}]*text-transform:\s*uppercase/s);
     expect(css).toMatch(/\.board-label\s*\{[^}]*letter-spacing:\s*var\(--label-tracking\)/s);
+    // DL-34.4 (amended 2026-09-04) with DL-3.5: three second inks, declared
+    // once each, read ONLY inside a selected card — a resting card keeps the
+    // pure hue, so a rule that dropped `aria-current` would change every card.
+    for (const ink of ["failed", "asked", "neutral"]) {
+      expect([...css.matchAll(new RegExp(`--board-state-${ink}-ink\\s*:`, "g"))].length).toBe(1);
+      expect(css).toMatch(new RegExp(`--board-state-${ink}-ink\\s*:\\s*color-mix\\(`));
+    }
+    for (const [selector, ink] of [
+      ['\\.board-card\\[aria-current="true"\\]', "neutral"],
+      ['\\.board-card\\[aria-current="true"\\]\\[data-state="asked"\\]', "asked"],
+      ['\\.board-card\\[aria-current="true"\\]\\[data-state="failed"\\]', "failed"],
+    ]) {
+      expect(css).toMatch(
+        new RegExp(
+          `${selector} \\.board-card__state\\s*\\{[^}]*var\\(--board-state-${ink}-ink\\)`,
+          "s",
+        ),
+      );
+    }
     // DL-34.3: the frame carries state; the rail's ripple is off on the Board.
     expect(css).toMatch(/\.board-card\[data-state="asked"\]\s*\{[^}]*var\(--status-unread\)/s);
     expect(css).toMatch(

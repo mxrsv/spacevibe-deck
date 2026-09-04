@@ -3026,6 +3026,15 @@ Numbered 34 because §33 was the previous highest rule.
   The selected card — the one whose panel is open — wears `--tab-active-bg`
   and `aria-current`; at most one. Selecting neither focuses a pane nor
   acknowledges it; only a `sent` reply or a step to the full stage does.
+  **Amended 2026-09-04, from the eye pass:** that wash is the lightest plane a
+  card ever wears, and on it the state word fell under DL-3.5's floor in three
+  of six cells (dark `FAILED` 4.32, light `FAILED` 4.30, light `ASKED` 3.43).
+  Inside a selected card the word therefore takes a **second ink** —
+  `--board-state-failed-ink` / `--board-state-asked-ink` /
+  `--board-state-neutral-ink`, each the resting ink mixed 70% toward `--fg`,
+  which lightens on a dark theme and darkens on a light one with no branch.
+  A resting card keeps the pure hue. The wash itself did not move: lightening
+  it would have changed every card's plane to fix one word.
 - **DL-34.5** **The Board is mono, near-flat, and its hierarchy is weight,
   case and tone.** `--board-font` over the whole subtree (DL-4.1 amended);
   only `--type-title` / `--type-body` / `--type-meta`; 600 weight for the

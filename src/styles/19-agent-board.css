@@ -212,6 +212,24 @@
   color: var(--red); /* DL-3.2 */
 }
 
+/* DL-34.4 amended, with DL-3.5: a selected card's wash is the lightest plane
+   a card ever wears, and on it the three state inks measured 4.32 / 4.30 /
+   3.43 — under the 4.5 floor. Inside the wash only, each word takes its
+   second ink (`01-tokens.css` carries the mix and the measurements). The two
+   state rules carry BOTH attributes so they outrank the neutral one by
+   specificity rather than by source order. */
+.board-card[aria-current="true"] .board-card__state {
+  color: var(--board-state-neutral-ink);
+}
+
+.board-card[aria-current="true"][data-state="asked"] .board-card__state {
+  color: var(--board-state-asked-ink);
+}
+
+.board-card[aria-current="true"][data-state="failed"] .board-card__state {
+  color: var(--board-state-failed-ink);
+}
+
 .board-card__num {
   font-size: var(--type-meta);
   color: var(--text-faint);
