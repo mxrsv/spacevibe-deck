@@ -41,8 +41,16 @@ checkout.
 
 - **English only** — strings, comments, docs, commit messages (R1).
 - **Electron only in effect** (spec §13). Tauri lacks `session_tail`, `git_repository`
-  and the new kill channel; the host predicate hides the whole surface there. Never
-  claim Tauri behaviour. **Windows is Gate C** — unverified, say so.
+  and the new kill channel. **Do not repeat this plan's original claim that "the host
+  predicate hides the whole surface there" — it is FALSE**, and Task 6's implementer
+  proved it: `hostHasAgentBoard` gates the KEYSTROKE only. `runAction` (the menu path)
+  reaches `dispatchAction` without ever asking `isActionPerformable`; `menu_registry.rs`
+  is Tauri's own menu and now carries View ▸ Agent Board; and `<AgentBoardSurface>`'s
+  mount condition is `agentBoardSurfaceActive` alone, with no host gate. So on Tauri the
+  menu item opens a Board with no tails and no worktree grouping. **`toggle-browser` has
+  the identical exposure today**, so this is the repo's existing posture rather than a new
+  class — but it is a named parity gap and Task 15 must state it, not paper over it.
+  Never claim Tauri behaviour. **Windows is Gate C** — unverified, say so.
 - **R4 stays intact:** `TabManager` learns that a surface EXISTS and can be activated,
   never what it holds. Every Board fact reaches it through `SurfaceStrip`.
 - **R6:** IPC payloads are flat. `pty_kill_foreground` joins `CHANNELS` and

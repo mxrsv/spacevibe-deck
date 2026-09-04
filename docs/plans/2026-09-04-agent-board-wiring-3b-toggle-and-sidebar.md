@@ -29,9 +29,23 @@ Spec §4.2. `⌘⇧O` / `Ctrl+Shift+O`; `o` is unbound in BOTH keymaps at this H
   `it("has exactly the 54 action ids including updater menu actions")` with a hardcoded
   `expect(ids).toEqual(new Set([…]))`. **Adding an action turns it red**: update the
   count to 55, add `"toggle-agent-board"` to the set, and change the sentence.
-- Modify: `electron/menu.ts` — **generated**, via `npm run generate:menu`
+- Modify: **`src-tauri/src/menu_registry.rs`** — that is what `npm run generate:menu`
+  writes. **`electron/menu.ts` is NOT generated** and must not be staged: its own header
+  says Electron's main process imports `ACTION_REGISTRY` and derives the menu at RUNTIME,
+  because it can import TypeScript where Rust could not. R3 still holds — one source of
+  truth, one fewer generated artifact.
+- Modify: `src/ui/settings/shortcut-groups.ts` — its `PLACEMENT` map has no fallback and
+  `shortcut-groups.test.ts` asserts the `other` group is empty, so a new registry id turns
+  it red. Add `"toggle-agent-board": "app"` beside `toggle-browser`.
+- Modify: `src/terminal/tab-manager.ts`'s `isSurfaceRoutedAction` — see the step below;
+  without it the chord is ONE-WAY.
 - Test: `src/terminal/action-registry.test.ts`, `src/terminal/action-performable.test.ts`,
-  `src/terminal/default-keymaps.test.ts`, `src/terminal/dispatch-coverage.test.ts`
+  `src/terminal/dispatch-coverage.test.ts`, `src/ui/settings/shortcut-groups.test.ts`,
+  `src/terminal/tab-manager.file-surfaces.test.ts` (the only suite with `fakeSurfaces`).
+  **`src/terminal/default-keymaps.test.ts` does not exist** — the keymap assertions live
+  in `action-registry.test.ts`, which re-exports both maps and already holds
+  `binds toggle-explorer on both platforms without colliding`. Put yours there, in that
+  sibling's exact shape.
 
 **Interfaces:**
 
@@ -70,7 +84,8 @@ describe("toggle-agent-board", () => {
 });
 ```
 
-Append to `src/terminal/default-keymaps.test.ts`:
+Append to `src/terminal/action-registry.test.ts`, beside its existing
+`binds toggle-explorer on both platforms without colliding`:
 
 ```ts
 it("binds the agent board to Cmd+Shift+O and Ctrl+Shift+O, and to nothing else", () => {
@@ -86,7 +101,7 @@ it("binds the agent board to Cmd+Shift+O and Ctrl+Shift+O, and to nothing else",
 
 - [ ] **Step 2: Run them and watch them fail**
 
-Run: `npx vitest run src/terminal/action-performable.test.ts src/terminal/default-keymaps.test.ts`
+Run: `npx vitest run src/terminal/action-performable.test.ts src/terminal/action-registry.test.ts`
 Expected: FAIL — `"toggle-agent-board"` is not a `ShortcutAction`.
 
 - [ ] **Step 3: Register the action**
@@ -187,6 +202,20 @@ three closing lines exactly — **the chord must return focus to the terminal** 
     },
 ```
 
+- [ ] **Step 6a: Route the chord to the surface, or it only opens**
+
+`isSurfaceRoutedAction` in `tab-manager.ts` is what `overlayBlocksAction` consults, and
+`composeSurfaceStrip.activeIndex()` answers `boardIndex()` — a NON-NEGATIVE index —
+while the Board holds the stage. So without an entry there, the surface guard blocks the
+CLOSE branch: **⌘⇧O would open the Board and never close it**, and would also be blocked
+from opening over a document. Add `"toggle-agent-board"` beside the others and update the
+function's own "exactly these N" doc comment.
+
+This is the single most important line in the task. Pin it with a case that sets the fake
+surface's `activeIndexValue` to `0` **after** `init()` — `materialize()` calls
+`surfaces.deactivate()`, which resets the fake to `-1`, so a case that sets it earlier is
+not reproducing production at all.
+
 - [ ] **Step 6b: Make the action dispatchable, and fix the count**
 
 Add `"toggle-agent-board"` to `COMMAND_ACTIONS` in `src/terminal/tab-action-scope.ts`
@@ -197,11 +226,12 @@ moment the registry grows; neither is optional and neither is "someone else's fa
 - [ ] **Step 7: Regenerate the menu (R3)**
 
 Run: `npm run generate:menu && npm run generate:menu:check`
-Expected: the second command exits 0. **Never hand-edit `electron/menu.ts`.**
+Expected: the second command exits 0, and the diff is in **`src-tauri/src/menu_registry.rs`**
+(View gains `Agent Board` / `CmdOrCtrl+Shift+O`). Never hand-edit that file.
 
 - [ ] **Step 8: Run the tests**
 
-Run: `npx vitest run src/terminal/action-registry.test.ts src/terminal/action-performable.test.ts src/terminal/default-keymaps.test.ts src/terminal/dispatch-coverage.test.ts src/ui/app.test.tsx`
+Run: `npx vitest run src/terminal/action-registry.test.ts src/terminal/action-performable.test.ts src/terminal/dispatch-coverage.test.ts src/ui/settings/shortcut-groups.test.ts src/terminal/tab-manager.file-surfaces.test.ts src/ui/app.test.tsx`
 Expected: PASS. (`app.test.tsx` asserts the registry's tier ranks, so it reads the new
 row too.)
 
@@ -209,11 +239,12 @@ row too.)
 
 ```bash
 npx tsc --noEmit && npx tsc -p tsconfig.electron.json --noEmit
-npx prettier --check src/terminal/action-registry.ts src/terminal/default-keymaps.ts src/terminal/action-performable.ts src/terminal/tab-manager.ts electron/menu.ts
+npx prettier --check src/terminal/action-registry.ts src/terminal/default-keymaps.ts src/terminal/action-performable.ts src/terminal/tab-manager.ts src/ui/settings/shortcut-groups.ts
 git add src/terminal/action-registry.ts src/terminal/action-registry.test.ts \
         src/terminal/tab-action-scope.ts src/terminal/default-keymaps.ts \
         src/terminal/action-performable.ts src/terminal/action-performable.test.ts \
-        src/terminal/default-keymaps.test.ts src/terminal/tab-manager.ts electron/menu.ts
+        src/terminal/tab-manager.ts src/terminal/tab-manager.file-surfaces.test.ts \
+        src/ui/settings/shortcut-groups.ts src-tauri/src/menu_registry.rs
 git commit -m "feat(board): open the board with Cmd+Shift+O
 
 Spec §4.2. 'o' was unbound in both keymaps; the action is scope 'pane' like

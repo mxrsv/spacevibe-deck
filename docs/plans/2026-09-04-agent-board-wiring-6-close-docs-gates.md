@@ -254,6 +254,13 @@ foresee, taken in Task 8 because spec §11.2's persisted prompt has to reach a p
 `session-restore.ts` never learns a pane id. Say that it mirrors `paneCommands` exactly,
 and that the `(workspace, agent)` mark alternative is the one withdrawn on 2026-08-22.
 
+**The Tauri exposure must be stated, not papered over.** `hostHasAgentBoard` gates the
+KEYSTROKE only: the menu path never asks it, `menu_registry.rs` is Tauri's own menu and
+carries View ▸ Agent Board, and the surface mounts on `agentBoardSurfaceActive` with no
+host gate. On Tauri that menu item opens a Board with no tails and no worktree grouping.
+`toggle-browser` has the identical exposure today, so record it as the repo's existing
+posture and a named parity gap — do NOT write that the predicate hides the surface.
+
 Three things Task 8 left for this step to state honestly:
 - **`agentBoardSurfaceActive` is not persisted**, so the schema cannot express "the Board
   was ON the stage" — a boot restores the chip, not the surface. Confirm against spec
