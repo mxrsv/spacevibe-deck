@@ -499,6 +499,10 @@
     inset-inline-end: 0;
     width: min(var(--board-panel-w), 100%);
     z-index: 3; /* over the card menu's 2 */
+    /* DL-2.3: a covering panel is ABOVE the plane it edges, not beside it,
+       so the recessed seam that reads as a shared boundary in the wide
+       layout becomes the raised one here. */
+    border-inline-start-color: var(--seam-raised);
   }
 }
 
