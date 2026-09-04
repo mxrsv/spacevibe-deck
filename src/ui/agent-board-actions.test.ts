@@ -24,6 +24,10 @@ function card(paneId: number): BoardCard {
     rank: 1,
     agent: "claude",
     departed: false,
+    // The ordinary case: a pane whose agent has taken a turn. The reply gate's
+    // second condition reads this, so the case that must NOT auto-send spreads
+    // over it rather than relying on a default.
+    hasRun: true,
     state: "idle",
     name: "Agent 01",
     where: "deck · main",
@@ -55,6 +59,7 @@ function fakeDeps(overrides: Partial<BoardActionDeps> = {}): BoardActionDeps {
     notifySurfacesChanged: vi.fn(),
     focusActive: vi.fn(),
     setNotice: vi.fn(),
+    notice: vi.fn(() => null),
     setSending: vi.fn(),
     isSending: vi.fn(() => false),
     clearSelection: vi.fn(),
@@ -300,5 +305,180 @@ describe("Close when the user declined the busy dialog", () => {
     // Clearing here would shut the panel and release the held sort under a
     // card the user just chose to KEEP.
     expect(deps.clearSelection).not.toHaveBeenCalled();
+  });
+});
+
+describe("onReply (spec §7.4, DL-34.7)", () => {
+  it("does not press Enter in a pane that has never run a turn", () => {
+    // The safety property this task exists for. `submitAllowed` takes no
+    // `hasRun` input, and a fresh claude sitting on its trust-this-folder menu
+    // reads `idle` and would pass it — so `autoSend: true` there would press
+    // Enter on a security prompt nobody read. The ARGUMENT is asserted, not
+    // the outcome: a fake that refused for any other reason would let an
+    // `autoSend: true` implementation through.
+    const injectIntoPane = vi.fn().mockResolvedValue("pasted");
+    const deps = fakeDeps({ manager: fakeManager({ injectIntoPane }) });
+
+    createBoardActions(deps).onReply({ ...card(11), hasRun: false }, "1");
+
+    expect(injectIntoPane).toHaveBeenCalledWith(11, "1", {
+      autoSend: false,
+      expectedAgent: "claude",
+    });
+  });
+
+  it("presses Enter in a pane whose agent has taken a turn", () => {
+    const injectIntoPane = vi.fn().mockResolvedValue("sent");
+    const deps = fakeDeps({ manager: fakeManager({ injectIntoPane }) });
+
+    createBoardActions(deps).onReply(card(11), "yes please");
+
+    // The expected agent is the CARD's, so the gate's first check compares
+    // against the agent the user was looking at rather than whatever is
+    // running by the time the paste lands.
+    expect(injectIntoPane).toHaveBeenCalledWith(11, "yes please", {
+      autoSend: true,
+      expectedAgent: "claude",
+    });
+  });
+
+  it("acknowledges the pane only when the reply was actually sent", async () => {
+    const acknowledgePane = vi.fn();
+    const deps = fakeDeps({
+      manager: fakeManager({
+        injectIntoPane: vi.fn().mockResolvedValue("sent"),
+        acknowledgePane,
+      }),
+    });
+
+    createBoardActions(deps).onReply(card(11), "yes please");
+    await flushMicrotasks();
+
+    // The user answered, so the question is answered — the only acknowledging
+    // path from the Board besides tier 3 (spec §5.5).
+    expect(acknowledgePane).toHaveBeenCalledWith(11);
+    expect(deps.setSending).toHaveBeenLastCalledWith(false);
+  });
+
+  it("says the text was placed when the gate refused to press Enter", async () => {
+    const acknowledgePane = vi.fn();
+    const deps = fakeDeps({
+      manager: fakeManager({
+        injectIntoPane: vi.fn().mockResolvedValue("pasted"),
+        acknowledgePane,
+      }),
+    });
+
+    createBoardActions(deps).onReply(card(11), "maybe");
+    await flushMicrotasks();
+
+    // A REAL question is refused by the gate on purpose: the text sits in the
+    // agent's composer and the user presses Enter themselves. That is not a
+    // failure, and it is not an answer either — so nothing is acknowledged.
+    expect(acknowledgePane).not.toHaveBeenCalled();
+    expect(deps.setNotice).toHaveBeenLastCalledWith("placed — confirm in the terminal");
+  });
+
+  it("reports a failed delivery instead of pretending it landed", async () => {
+    const deps = fakeDeps({
+      manager: fakeManager({ injectIntoPane: vi.fn().mockResolvedValue("failed") }),
+    });
+
+    createBoardActions(deps).onReply(card(11), "nope");
+    await flushMicrotasks();
+
+    expect(deps.setNotice).toHaveBeenLastCalledWith(
+      expect.stringContaining("could not reach the agent"),
+    );
+  });
+
+  it("says the same about a pane the inject could not even target", async () => {
+    // `busy` and `no-target` are the other two non-landing outcomes: neither
+    // put the text anywhere, so neither may read as `pasted`.
+    const deps = fakeDeps({
+      manager: fakeManager({ injectIntoPane: vi.fn().mockResolvedValue("no-target") }),
+    });
+
+    createBoardActions(deps).onReply(card(11), "nope");
+    await flushMicrotasks();
+
+    expect(deps.setNotice).toHaveBeenLastCalledWith(
+      expect.stringContaining("could not reach the agent"),
+    );
+  });
+
+  it("refuses an empty reply, with nothing in flight to blame it on", () => {
+    const injectIntoPane = vi.fn().mockResolvedValue("sent");
+    const deps = fakeDeps({
+      manager: fakeManager({ injectIntoPane }),
+      isSending: vi.fn(() => false),
+    });
+
+    createBoardActions(deps).onReply(card(11), "   ");
+
+    expect(injectIntoPane).not.toHaveBeenCalled();
+    // And the panel is not left believing a press is in flight.
+    expect(deps.setSending).not.toHaveBeenCalled();
+  });
+
+  it("refuses a second press while one is in flight", () => {
+    const injectIntoPane = vi.fn().mockResolvedValue("sent");
+    const deps = fakeDeps({
+      manager: fakeManager({ injectIntoPane }),
+      isSending: vi.fn(() => true),
+    });
+
+    createBoardActions(deps).onReply(card(11), "hello");
+
+    expect(injectIntoPane).not.toHaveBeenCalled();
+  });
+
+  it("does not strand the panel as sending before the manager exists", () => {
+    // `deps.manager?.injectIntoPane(...)` short-circuits to `undefined` on a
+    // null manager, so a `setSending(true)` written before that call would
+    // never be undone — no `.then`, no `.finally`, a reply box disabled for
+    // the life of the window.
+    const deps = fakeDeps();
+
+    expect(() => createBoardActions(deps).onReply(card(11), "hello")).not.toThrow();
+
+    expect(deps.setSending).not.toHaveBeenCalled();
+  });
+});
+
+describe("the panel's reply state (spec §7.4)", () => {
+  it("lets a live agent be answered", () => {
+    const deps = fakeDeps({ manager: fakeManager({ paneAlive: vi.fn(() => true) }) });
+    expect(boardPanelState(deps, card(11)).replyEnabled).toBe(true);
+  });
+
+  it("has nothing to answer a departed agent with", () => {
+    // The pane is alive — its shell came back — but the agent that would read
+    // the reply has gone, so the box is closed rather than pasting into a
+    // bare shell.
+    const deps = fakeDeps({ manager: fakeManager({ paneAlive: vi.fn(() => true) }) });
+    expect(boardPanelState(deps, { ...card(11), departed: true }).replyEnabled).toBe(false);
+  });
+
+  it("does not offer a reply to a pane whose PTY has gone", () => {
+    const deps = fakeDeps({ manager: fakeManager({ paneAlive: vi.fn(() => false) }) });
+    expect(boardPanelState(deps, card(11)).replyEnabled).toBe(false);
+  });
+
+  it("offers nothing before the manager exists", () => {
+    expect(boardPanelState(fakeDeps(), card(11)).replyEnabled).toBe(false);
+  });
+
+  it("shows the notice the last press left", () => {
+    const deps = fakeDeps({
+      manager: fakeManager({ paneAlive: vi.fn(() => true) }),
+      notice: vi.fn(() => "placed — confirm in the terminal"),
+    });
+    expect(boardPanelState(deps, card(11)).replyNotice).toBe("placed — confirm in the terminal");
+  });
+
+  it("says nothing while no card is selected", () => {
+    const deps = fakeDeps({ notice: vi.fn(() => "placed — confirm in the terminal") });
+    expect(boardPanelState(deps, null).replyNotice).toBeNull();
   });
 });

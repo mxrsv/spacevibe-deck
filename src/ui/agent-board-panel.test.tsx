@@ -13,6 +13,7 @@ function card(over: Partial<BoardCard> = {}): BoardCard {
     rank: 3,
     agent: "claude",
     departed: false,
+    hasRun: true,
     state: "asked",
     name: "Claude",
     where: "deck · main",

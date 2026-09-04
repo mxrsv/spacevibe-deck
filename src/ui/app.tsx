@@ -1565,6 +1565,7 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
     setNotice: (notice) => {
       boardNotice.value = notice;
     },
+    notice: () => boardNotice.value,
     setSending: (sending) => {
       boardSending.value = sending;
     },

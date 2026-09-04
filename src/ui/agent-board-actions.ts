@@ -78,6 +78,12 @@ export interface BoardActionDeps {
   readonly focusActive: () => void;
   /** Notice + in-flight state; `App` holds the signals, this writes them. */
   readonly setNotice: (notice: string | null) => void;
+  /**
+   * And reads them back for the panel. Without this the notice signal is
+   * written by every reply and read by nothing, so "the panel says so"
+   * (spec §7.4) would be a claim no user ever sees.
+   */
+  readonly notice: () => string | null;
   readonly setSending: (sending: boolean) => void;
   readonly isSending: () => boolean;
   readonly clearSelection: () => void;
@@ -86,7 +92,7 @@ export interface BoardActionDeps {
 
 export function createBoardActions(deps: BoardActionDeps): BoardHostActions {
   // Every member still a no-op here is filled by the task that owns its seam:
-  // reply (11), Restart (13).
+  // Restart (13).
   return {
     /**
      * Tier 3 (spec §5.5): `activateForAttention` is the whole act — it
@@ -153,7 +159,60 @@ export function createBoardActions(deps: BoardActionDeps): BoardHostActions {
         deps.clearSelection();
       });
     },
-    onReply: () => {},
+    /**
+     * Spec §7.4 / DL-34.7. `injectIntoPane` IS the gate — it pastes, re-reads
+     * fresh pane info, requires the attention revision to be unchanged across
+     * the await, and asks `submitAllowed`. Nothing here re-decides any of
+     * that; the outcome is mapped onto what the panel says.
+     *
+     * `requested` attention is refused on purpose inside that gate, so a REAL
+     * question gets `pasted` — the text is in the agent's composer and the
+     * user presses Enter themselves. That is the "placed" notice, not a
+     * failure.
+     */
+    onReply: (card, text) => {
+      const manager = deps.manager;
+      // Every refusal is settled BEFORE the in-flight flag goes up. A
+      // `setSending(true)` written above this would never be undone on a null
+      // manager: `manager?.injectIntoPane(…)` short-circuits to `undefined`,
+      // so there is no `.finally` to lower it and the reply box stays disabled
+      // for the life of the window.
+      if (manager === null || text.trim() === "" || deps.isSending()) {
+        return;
+      }
+      deps.setSending(true);
+      deps.setNotice(null);
+      void manager
+        .injectIntoPane(card.paneId, text, {
+          // DL-34.7's second condition, which `submitAllowed` cannot see: a
+          // pane that has not reached `working` once gets the text PLACED and
+          // nothing pressed. Its first-run dialog reads `idle` and would
+          // otherwise pass every check the gate makes.
+          autoSend: card.hasRun,
+          // The agent the USER was looking at, so the gate's first check
+          // compares against that rather than whatever is running by the time
+          // the paste lands.
+          expectedAgent: card.agent,
+        })
+        .then((outcome) => {
+          if (outcome === "sent") {
+            // The ONLY acknowledging path from the Board besides tier 3
+            // (spec §5.5): the user answered, so the question is answered.
+            manager.acknowledgePane(card.paneId);
+            return;
+          }
+          deps.setNotice(
+            outcome === "pasted"
+              ? "placed — confirm in the terminal"
+              : // `failed`, `busy` and `no-target` alike: the text reached no
+                // composer, so none of them may read as "placed".
+                "could not reach the agent — open it in stage",
+          );
+        })
+        .finally(() => {
+          deps.setSending(false);
+        });
+    },
     onNewAgent: () => deps.openTaskLauncher(),
     /**
      * DL-34.9's second Escape: the Board leaves the stage and its chip stays.
@@ -174,9 +233,10 @@ export function createBoardActions(deps: BoardActionDeps): BoardHostActions {
 }
 
 /**
- * The panel's live state for the selected card (spec §7). Task 11 fills the
- * reply fields; a null card is the closed panel, which can have nothing in
- * flight of its own and reads no buffer.
+ * The panel's live state for the selected card (spec §7). A null card is the
+ * closed panel, which can have nothing in flight of its own, reads no buffer
+ * and says nothing — a notice left by the last press belongs to the card it
+ * was pressed from.
  *
  * Recomputed each render rather than cached: the snapshot is the pane's own
  * live scrollback, and a card whose agent is mid-turn has to show that.
@@ -197,8 +257,12 @@ export function boardPanelState(deps: BoardActionDeps, card: BoardCard | null): 
     // make it so (spec §5.4). A hidden tab is `display: none`, so its xterm
     // instances are all still alive and still answering.
     snapshot: deps.manager?.serializePane(card.paneId, BOARD_SNAPSHOT_LINES) ?? null,
-    replyEnabled: false, // Task 11
-    replyNotice: null,
+    // A departed pane has no agent to answer (spec §7.4) — its shell is back,
+    // so `paneAlive` is true and would open a box that pastes into `zsh`. A
+    // dead one has no PTY at all. A manager that does not exist yet answers
+    // neither, so the box stays closed rather than claiming a live agent.
+    replyEnabled: !card.departed && deps.manager?.paneAlive(card.paneId) === true,
+    replyNotice: deps.notice(),
     sending: deps.isSending(),
     // NOT `snapshot === null`: an exited pane still holds its buffer and still
     // answers, which is the point — the panel shows what the agent last said.

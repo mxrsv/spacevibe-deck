@@ -25,6 +25,7 @@ function card(
     rank,
     agent: "claude",
     departed: false,
+    hasRun: true,
     state,
     name: `Agent ${rank}`,
     where: "deck · main",

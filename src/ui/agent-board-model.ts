@@ -46,6 +46,15 @@ export interface BoardCard {
   readonly rank: number;
   readonly agent: PaneAgent;
   readonly departed: boolean;
+  /**
+   * This pane's agent has reached `working` at least once (`PaneView.hasRun`).
+   *
+   * On the card because the REPLY needs it (DL-34.7): `submitAllowed` has no
+   * `hasRun` input, so nothing downstream could enforce "and the pane has
+   * reached working once" without it. Row 4's task rule already read the same
+   * fact off `PaneView` — this is the same bit, projected.
+   */
+  readonly hasRun: boolean;
   readonly state: RailState;
   readonly name: string;
   readonly where: string;
@@ -285,6 +294,7 @@ function toCard(
     rank,
     agent: draft.agent,
     departed: draft.departed,
+    hasRun: pane.hasRun,
     // Spec §5.1: a departed agent is `idle` whatever the latch says.
     state: draft.departed ? "idle" : paneState(pane),
     name: single ? (customName as string) : displayAgent(draft.agent),

@@ -297,3 +297,14 @@ describe("boardWhere", () => {
     expect(boardWhere("main", group, null)).toBe("main");
   });
 });
+
+describe("buildAgentBoard — hasRun", () => {
+  it("carries each pane's own hasRun onto its card", () => {
+    // The reply gate reads this off the CARD (DL-34.7): `submitAllowed` takes
+    // no `hasRun` input, so nothing downstream could enforce "and the pane has
+    // reached working once" without it. Pane 31 has never run a turn.
+    const byId = new Map(buildAgentBoard(input()).all.map((card) => [card.paneId, card]));
+    expect(byId.get(11)?.hasRun).toBe(true);
+    expect(byId.get(31)?.hasRun).toBe(false);
+  });
+});
