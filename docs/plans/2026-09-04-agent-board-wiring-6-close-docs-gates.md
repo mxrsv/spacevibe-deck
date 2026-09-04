@@ -291,7 +291,7 @@ Run before dispatching Task 1, and again after Task 14.
 | §7.3 the snapshot | 10 | `serializePane` |
 | §7.4 the reply | 11 | `injectIntoPane`, only `sent` acks |
 | §11.1 ordinal + uptime | 2 | `ordinal`, `startedAt` |
-| §11.2 the task prompt | 3 | `board-task-prompts.ts` |
+| §11.2 the task prompt | 3, 8 | `board-task-prompts.ts` at runtime, `SessionPane.taskPrompt` across a restart |
 | §11.3 board state per window | — | built in plan A (`agent-board-store.ts`) |
 | §11.4 acknowledge without focus | 9 | `acknowledgePane` |
 | §7.5 disabled actions on a dead pane | 10 | `paneAlive` off `life.exited` |

@@ -5,10 +5,18 @@
 
 ---
 
-### Task 8: `agentBoardOpen` on `WindowRecord`
+### Task 8: `agentBoardOpen` on `WindowRecord`, and `taskPrompt` on `SessionPane`
 
 Spec §4.2: the Board is remembered and opens itself only at boot — it never opens itself
-otherwise (§17 Q2). **Session schema is a fork category; spec §12 resolves it.**
+otherwise (§17 Q2). **Session schema is a fork category; spec §12 resolves it**, and it
+resolves TWO fields, not one.
+
+**The second field was missing from this plan until Task 3's implementer found it.**
+Spec §11.2 closes with: "**It persists** (§17, Q21): `SessionPane` gains `taskPrompt`,
+capped at 4 KiB (longer text is cut at the cap and the cut marked), so a restored pane —
+which resumes its own conversation — keeps the task its card was started with." Without
+it, session restore brings back the pane and its conversation but its card says nothing
+about what it was opened for, which is the one thing the Board exists to show.
 
 **Files:**
 
@@ -20,8 +28,9 @@ otherwise (§17 Q2). **Session schema is a fork category; spec §12 resolves it.
 
 **Interfaces:**
 
-- Produces: `WindowRecord.agentBoardOpen: boolean` — required in the type, defaulted in
-  the validator, so a file written before this validates to `false`.
+- Produces: `WindowRecord.agentBoardOpen: boolean` and `SessionPane.taskPrompt: string | null`
+  — both required in their types and defaulted in their validators, so a file written
+  before either validates to `false` / `null` and no `SESSION_VERSION` bump is needed.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -194,9 +203,94 @@ locals are `mainRecord` (`:367`) and `restored` (`:370`)**; there is no `record`
   }
 ```
 
+- [ ] **Step 5b: Persist the task prompt with its pane**
+
+`SessionPane` (`session-schema.ts:11-23`) already carries `cwd`, `agent` and
+`launchCommand`. Add the fourth:
+
+```ts
+  /**
+   * The launch prompt this pane was started with (spec §11.2), or null.
+   *
+   * Capped at `MAX_TASK_PROMPT_BYTES`: a prompt is arbitrary user text and the
+   * journal is rewritten on a debounce, so an unbounded field would let one
+   * paste dominate every write. A cut prompt is MARKED rather than silently
+   * shortened — a card that quietly truncated its task would be lying about
+   * what the pane was asked to do.
+   */
+  readonly taskPrompt: string | null;
+```
+
+with, beside `MAX_JOURNAL_TABS` (`session-schema.ts:9`):
+
+```ts
+/** Spec §11.2's 4 KiB cap on a persisted task prompt. */
+export const MAX_TASK_PROMPT_BYTES = 4096;
+/** Appended to a prompt cut at the cap, so a card never claims the whole text. */
+export const TASK_PROMPT_CUT_MARK = "…";
+```
+
+In `validateSessionPane`, beside `launchCommand` — same drop-not-repair shape, and the
+cap is applied on READ as well as on write, because a hand-edited file is untrusted
+input (C7):
+
+```ts
+    taskPrompt: typeof source.taskPrompt === "string" ? capTaskPrompt(source.taskPrompt) : null,
+```
+
+```ts
+/**
+ * A prompt at or under the cap, unchanged; anything longer cut to the cap and
+ * marked. Measured in BYTES, not characters: the cap exists to bound what the
+ * journal writes, and one emoji is four bytes.
+ */
+export function capTaskPrompt(prompt: string): string {
+  const bytes = new TextEncoder().encode(prompt);
+  if (bytes.length <= MAX_TASK_PROMPT_BYTES) {
+    return prompt;
+  }
+  // `TextDecoder` with `fatal: false` replaces a split code point rather than
+  // throwing, which is what makes a byte cap safe on UTF-8.
+  const cut = new TextDecoder().decode(bytes.slice(0, MAX_TASK_PROMPT_BYTES));
+  return `${cut}${TASK_PROMPT_CUT_MARK}`;
+}
+```
+
+Write it in the journal's pane capture — find where `launchCommand` is read for a
+`SessionPane` and read `paneTaskPrompts.value.get(paneId) ?? null` beside it, through
+`capTaskPrompt`. Restore it by calling `noteTaskPrompt(paneId, pane.taskPrompt)` for each
+restored pane that has one, at the point where the restored pane's id is known.
+
+Tests, in `src/lib/session-schema.test.ts`:
+
+```ts
+it("keeps a short task prompt and caps a long one with a mark", () => {
+  expect(capTaskPrompt("short")).toBe("short");
+  const long = "x".repeat(MAX_TASK_PROMPT_BYTES + 100);
+  const capped = capTaskPrompt(long);
+  expect(new TextEncoder().encode(capped).length).toBeLessThanOrEqual(
+    MAX_TASK_PROMPT_BYTES + TASK_PROMPT_CUT_MARK.length * 3,
+  );
+  expect(capped.endsWith(TASK_PROMPT_CUT_MARK)).toBe(true);
+});
+it("counts BYTES, not characters", () => {
+  // Four bytes each, so a quarter of the cap in characters is the whole cap.
+  const emoji = "🙂".repeat(MAX_TASK_PROMPT_BYTES / 4);
+  expect(capTaskPrompt(emoji)).toBe(emoji);
+  expect(capTaskPrompt(`${emoji}🙂`).endsWith(TASK_PROMPT_CUT_MARK)).toBe(true);
+});
+it("reads a missing or non-string taskPrompt as null", () => {
+  expect(validateSessionPane({ cwd: null, agent: null }).taskPrompt).toBeNull();
+  expect(validateSessionPane({ taskPrompt: 42 }).taskPrompt).toBeNull();
+});
+```
+
+and one round-trip case in `session-restore.test.ts` proving a restored pane's prompt
+reaches `paneTaskPrompts`.
+
 - [ ] **Step 6: Run the tests**
 
-Run: `npx vitest run src/lib/session-schema.test.ts src/terminal/session-journal.test.ts src/terminal/session-restore.test.ts`
+Run: `npx vitest run src/lib/session-schema.test.ts src/terminal/session-journal.test.ts src/terminal/session-restore.test.ts src/terminal/board-task-prompts.test.ts`
 Expected: PASS.
 
 - [ ] **Step 7: Typecheck, format, commit**
@@ -206,7 +300,7 @@ npx tsc --noEmit && npx prettier --check src/lib/session-schema.ts src/terminal/
 git add src/lib/session-schema.ts src/lib/session-schema.test.ts \
         src/terminal/session-journal.ts src/terminal/session-journal.test.ts \
         src/terminal/session-restore.ts src/terminal/session-restore.test.ts
-git commit -m "feat(board): remember whether the board was open
+git commit -m "feat(board): remember the board, and each pane's task prompt
 
 Spec §4.2: the Board is remembered and opens itself only at boot. One boolean
 on WindowRecord, defaulted in the validator so no SESSION_VERSION bump is
@@ -214,6 +308,11 @@ needed and a pre-field file reads false. Zero tabs rewrites it false — the
 chip cannot render and the action is scope 'pane', so a remembered true would
 restore a surface with no way out. Restored from the MAIN record only, like
 files: boot restore folds secondary windows into the main one.
+
+And spec §11.2's second half, which this plan had dropped until Task 3's
+implementer found it: SessionPane.taskPrompt, capped at 4 KiB in BYTES and
+marked when cut, so a restored pane — which resumes its own conversation —
+keeps the task its card was started with instead of coming back blank.
 
 Claude-Session: https://claude.ai/code/session_011qWLu1K5tk83JuWeDnxTx2"
 ```

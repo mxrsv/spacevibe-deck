@@ -157,7 +157,7 @@ each with the seam it moves and **widens the list by nothing**.
 | Tab materialization | `acknowledgePane`, `serializePane`, `paneAlive`, `restartPane` on `TabManager` | 9, 10, 13 |
 | Session/tail store | `lastSessionId` kept through `forget` — the id Restart needs | 10b |
 | PTY ownership + IPC | `pty_kill_foreground` — a new flat channel, main resolves the pgid | 12 |
-| Session schema | `agentBoardOpen` on `WindowRecord` | 8 |
+| Session schema | `agentBoardOpen` on `WindowRecord` **and `taskPrompt` on `SessionPane`** — both named in spec §12, both decided | 8 |
 | Layout | the sidebar goes to width 0 and the dock unpainted while the Board holds the stage, without writing `sidebarCollapsed` | 7 |
 | A rule in `docs/DESIGN-LANGUAGE.md` | DL-34.1's sidebar clause becomes true rather than declared; no NEW rule is added by this plan | 7, 15 |
 | Keymap | `toggle-agent-board`, ⌘⇧O / Ctrl+Shift+O, plus a `PerformableContext` field | 6 |
@@ -209,7 +209,7 @@ fine; merging is the owner's call.** No task merges, pushes, or edits release co
 | `src/terminal/tab-manager-types.ts` | Those seams' signatures. |
 | `src/terminal/terminal-manager.ts` / `-types.ts` | `serializePane(id, lines)`. |
 | `src/terminal/action-registry.ts`, `default-keymaps.ts`, `action-performable.ts` | The toggle. |
-| `src/lib/session-schema.ts`, `src/terminal/session-journal.ts`, `session-restore.ts` | `agentBoardOpen`. |
+| `src/lib/session-schema.ts`, `src/terminal/session-journal.ts`, `session-restore.ts` | `agentBoardOpen` and `SessionPane.taskPrompt`. |
 | `electron/ipc/channels.ts`, `electron/main.ts`, `electron/pty/manager.ts`, `src/terminal/pty-client.ts`, `src/host/*` | `pty_kill_foreground`. |
 | `src/ui/app.tsx` | Mount, exclusion effect, `browserPanelObscured`, sidebar width. |
 
@@ -224,7 +224,7 @@ fine; merging is the owner's call.** No task merges, pushes, or edits release co
 | 5 | `AgentBoardSurface`, the action factory and the mount | `-3-surface-and-toggle.md` |
 | 6 | The toggle: action, chord, menu, host predicate | `-3b-toggle-and-sidebar.md` |
 | 7 | The sidebar and the dock go while the Board holds the stage | `-3b-toggle-and-sidebar.md` |
-| 8 | `agentBoardOpen` on `WindowRecord` | `-4-seams-and-panel.md` |
+| 8 | `agentBoardOpen` and `SessionPane.taskPrompt` | `-4-seams-and-panel.md` |
 | 9 | `acknowledgePane`, and proving selection needs no seam | `-4-seams-and-panel.md` |
 | 10 | `serializePane` and the panel's snapshot | `-4-seams-and-panel.md` |
 | 10b | `lastSessionId` — the id Restart needs | `-4b-last-session-id.md` |
