@@ -375,7 +375,7 @@ describe("a pane in a tab that is not on the stage", () => {
     await tm.newTab();
     await flush();
     const hidden = tabViews.value[0].panes[0].paneId;
-    tm.handleOutput(hidden, "from the hidden tab\r\n");
+    pty.emitOutput(hidden, "from the hidden tab\r\n");
     await tm.newTab(); // tab 2 takes the stage
     await flush();
     expect(tm.serializePane(hidden, 20)).toContain("from the hidden tab");
@@ -395,9 +395,12 @@ describe("a pane in a tab that is not on the stage", () => {
 });
 ```
 
-`handleOutput` is on `TerminalManager`, not `TabManager` — check
-`tab-manager-types.ts` for the routed name at HEAD and use whichever the manager
-exposes; if neither, write the output through the memory PTY `setup` returns.
+**`handleOutput` and `handleExit` are `TerminalManager` methods and `TabManager` exposes
+NEITHER** (`terminal-manager-types.ts:207,209`). Drive both through the memory PTY client
+`setup` returns — `pty.emitOutput(id, data)` / `pty.emitExit(id)` — which is also the
+route that goes through the real listener `init()` registers. In the
+`terminal-manager.test.ts` case below, `handleOutput` IS correct: that suite holds a
+`TerminalManager` directly.
 
 This step depends on Task 10's `serializePane`. **Run Task 10 first if the executor
 prefers**; the two are independent otherwise, and the plan's numbering is not a
@@ -596,7 +599,7 @@ describe("serializePane", () => {
     // A red word followed by a plain one. The escape is written as a JS
     // escape on purpose — a literal control byte in a test file is invisible
     // in a diff and unsearchable.
-    tm.handleOutput(id, "\x1b[31mred\x1b[0m plain\r\n");
+    pty.emitOutput(id, "\x1b[31mred\x1b[0m plain\r\n");
     const snapshot = tm.serializePane(id, 10)!;
     expect(snapshot).toContain("red plain");
     expect(snapshot).not.toContain("\x1b");
@@ -610,8 +613,8 @@ describe("serializePane", () => {
     await tm.newTab();
     await flush();
     const id = tabViews.value[0].panes[0].paneId;
-    tm.handleOutput(id, "last words\r\n");
-    tm.handleExit(id); // the pty:exit path, routed through the manager
+    pty.emitOutput(id, "last words\r\n");
+    pty.emitExit(id); // the real pty:exit path, through the listener `init()` registers
     // The panel's whole job is showing what the agent last said — an exited
     // pane keeps its buffer.
     expect(tm.serializePane(id, 10)).toContain("last words");
@@ -724,9 +727,20 @@ and in `src/ui/app.tsx`, replace Task 5's placeholder `boardPanel`:
   })();
 ```
 
+- [ ] **Step 5c: Close Task 9's experiment literally**
+
+`tab-manager.board-seams.test.ts` already has a
+`describe("a pane in a tab that is not on the stage")` block proving the hidden pane is
+alive and current — Task 9 could not prove the READ half because this seam did not exist.
+Add the one line that does, to the existing case:
+
+```ts
+    expect(tm.serializePane(hidden, 20)).toContain("from the hidden tab");
+```
+
 - [ ] **Step 5: Run the tests**
 
-Run: `npx vitest run src/terminal/terminal-manager.test.ts src/terminal/tab-manager.board-seams.test.ts src/ui/agent-board-panel.test.tsx src/ui/app.test.tsx`
+Run: `npx vitest run src/terminal/terminal-manager.test.ts src/terminal/tab-manager.board-seams.test.ts src/ui/agent-board-panel.test.tsx src/ui/agent-board-actions.test.ts`
 Expected: PASS.
 
 - [ ] **Step 5b: Close the hole Task 14 had to leave open**
