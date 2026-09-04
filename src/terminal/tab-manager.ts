@@ -3,7 +3,12 @@ import type { UnlistenFn } from "../host/bridge";
 import { clampFontSize, DEFAULT_SETTINGS } from "../settings/settings-schema";
 import { settings, revealDockTab, toggleDock, updateSettings } from "../settings/settings-store";
 import { type Direction, type Edge, type SerializedNode } from "../lib/split-tree";
-import { explicitAgent, processLabel, type PaneProcessInfo } from "../lib/process-info";
+import {
+  explicitAgent,
+  processLabel,
+  type PaneAgent,
+  type PaneProcessInfo,
+} from "../lib/process-info";
 import type { SessionTab } from "../lib/session-schema";
 import type { DetachTarget } from "./pane-detach";
 import { defaultTransferClient } from "./transfer-client";
@@ -142,6 +147,25 @@ export function createTabManager(
   // running. This manager-level lock keeps the invariant alive across those
   // remounts and rejects overlap before a second paste reaches the write queue.
   const injectingPanes = new Set<number>();
+  // Per-pane ordinal (spec §11.1) — the window's open-order rank, allocated
+  // once and never reused. `TabView.openedAt` exists once per TAB and cannot
+  // number the panes inside one, so this is a second reader of the same clock,
+  // not a second clock. A plain Map in this per-window closure (R5), not a
+  // signal: nothing renders off it directly, so there is no write to schedule
+  // and no ordering trap. Named `…ById` because `allPaneIds()` is already a
+  // function in this closure and the two must not read alike.
+  const paneOrdinalById = new Map<number, number>();
+  // Per-pane agent generation (spec §11.1, §11.11). `startedAt` is when the
+  // CURRENT agent generation began and `agent` is the one it runs (or ran);
+  // both are keyed by pane id and dropped with the pane. Kept here rather than
+  // on the attention tracker because the tracker's own generation boundary is
+  // about attention latches, and reading it would couple the Board's uptime to
+  // when a pane last got someone's attention.
+  interface PaneGeneration {
+    readonly agent: PaneAgent;
+    readonly startedAt: number;
+  }
+  const paneGenerations = new Map<number, PaneGeneration>();
   // An incomplete task handoff belongs to the exact pane that received (or
   // should receive) the prompt, not merely to the tab. A split can replace
   // pane 1 with another instance of the same agent; resolving the tab's first
@@ -262,6 +286,16 @@ export function createTabManager(
   }
 
   function syncViews(): void {
+    // Number every live pane BEFORE any view is built: a pane split in this
+    // very sync must already have its ordinal, or the first render after a
+    // split ships `ordinal: undefined` and the Board's cards jump a frame
+    // later. The set is also what the prune at the bottom measures against.
+    const live = allPaneIds();
+    for (const id of live) {
+      if (!paneOrdinalById.has(id)) {
+        paneOrdinalById.set(id, nextOpenSequence());
+      }
+    }
     tabViews.value = tabs.map((tab) => {
       const paneId = tab.manager.activePaneId();
       const info = paneId === null ? undefined : poller.infoFor(paneId);
@@ -300,6 +334,13 @@ export function createTabManager(
         const snap = tracker.snapshot(id);
         const agent = explicitAgent(poller.infoFor(id));
         tab.manager.setPaneWorking(id, agent !== null && snap?.phase === "working");
+        if (agent !== null && paneGenerations.get(id)?.agent !== agent) {
+          // A different agent in the same pane is a new generation; the FIRST
+          // agent in a fresh pane is one too. An agent LEAVING is not: the
+          // card keeps counting from when the agent started (spec §11.11).
+          paneGenerations.set(id, { agent, startedAt: now() });
+        }
+        const generation = paneGenerations.get(id);
         return {
           paneId: id,
           agent,
@@ -311,6 +352,13 @@ export function createTabManager(
           // for the header info — so the rail's focused row (DL-27.22) costs
           // one comparison here and no second call into the manager.
           focused: id === paneId,
+          ordinal: paneOrdinalById.get(id),
+          startedAt: generation?.startedAt,
+          lastAgent: generation?.agent,
+          // The tracker's own trust bit, projected rather than re-derived —
+          // `snap` is the same snapshot `attention` and `phase` come from, so
+          // this costs no second lookup.
+          confidence: snap?.confidence,
         };
       });
       return applyTabOverride(
@@ -345,6 +393,16 @@ export function createTabManager(
       paneCount: surfaces.activeIndex() >= 0 ? null : (manager?.paneCount() ?? 0),
       home,
     };
+    // One prune for both per-pane maps. `syncViews` runs after every path that
+    // can retire a pane — close, detach, tab dispose — so this is the single
+    // place that has to know, and an ordinal is never handed back (a reopened
+    // pane is a new pane, exactly as a reopened chip is).
+    for (const id of [...paneOrdinalById.keys()]) {
+      if (!live.includes(id)) {
+        paneOrdinalById.delete(id);
+        paneGenerations.delete(id);
+      }
+    }
   }
 
   function allPaneIds(): number[] {

@@ -269,6 +269,14 @@ describe("createTabManager workspace identity", () => {
           // `splitActive` left pane 2 active, so the agent pane is NOT the
           // one holding this tab's focus (DL-27.22).
           focused: false,
+          // The Board's three inputs (spec §11.1, §11.11) ride the same
+          // projection. The exact ordinal is the window's shared open-order
+          // clock, which every earlier test in this file has already advanced
+          // — the number is meaningless here, the presence is not.
+          ordinal: expect.any(Number),
+          startedAt: expect.any(Number),
+          lastAgent: "claude",
+          confidence: "explicit",
         },
         // Polled and recognised as a shell: no agent identity, and the
         // tracker's gate never opened for it, so nothing latched, the phase is
@@ -281,6 +289,11 @@ describe("createTabManager workspace identity", () => {
           changedAt: 0,
           hasRun: false,
           focused: true,
+          ordinal: expect.any(Number),
+          // A shell pane has no agent generation, so it has neither a
+          // `startedAt` nor a `lastAgent` — the two absences a Board card
+          // reads as "nothing has ever run here".
+          confidence: "explicit",
         },
       ]);
       expect(tabViews.value[0].panes?.[0].changedAt).toBeGreaterThan(0);

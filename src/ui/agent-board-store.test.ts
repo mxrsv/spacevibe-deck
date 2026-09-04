@@ -9,9 +9,7 @@ import {
   boardSelectedPaneId,
   boardStatusFilter,
   closeAgentBoard,
-  notePaneIds,
   openAgentBoard,
-  paneOrdinals,
   resetAgentBoardStore,
   selectBoardCard,
   stepAgentBoardBack,
@@ -23,20 +21,6 @@ describe("agent-board-store", () => {
     resetAgentBoardStore();
   });
 
-  it("allocates an ordinal once per pane id in first-seen order and drops gone panes", () => {
-    notePaneIds([7, 3]);
-    const first = paneOrdinals.value;
-    expect([...first.entries()]).toEqual([
-      [7, 1],
-      [3, 2],
-    ]);
-    notePaneIds([3, 9]);
-    expect([...paneOrdinals.value.entries()]).toEqual([
-      [3, 2],
-      [9, 3],
-    ]);
-    expect(paneOrdinals.value).not.toBe(first);
-  });
   it("opens once, takes one open-order slot, and steps back without losing the chip", () => {
     openAgentBoard();
     expect(agentBoardOpen.value).toBe(true);

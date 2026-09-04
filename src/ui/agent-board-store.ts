@@ -18,22 +18,6 @@ export const boardStatusFilter = signal<BoardStatusFilter>("all");
 export const boardProjectFilter = signal<string | null>(null);
 export const boardHeldOrder = signal<readonly number[] | null>(null);
 
-/**
- * Pane ordinals (spec §11.1): allocated from the window's open-order clock
- * the first time the tab layer lists a pane id, dropped when it goes. The
- * wiring plan calls `notePaneIds` from `syncViews`; here it is a pure seam.
- */
-export const paneOrdinals = signal<ReadonlyMap<number, number>>(new Map());
-
-export function notePaneIds(paneIds: readonly number[]): void {
-  const previous = paneOrdinals.value;
-  const next = new Map<number, number>();
-  for (const paneId of paneIds) {
-    next.set(paneId, previous.get(paneId) ?? nextOpenSequence());
-  }
-  paneOrdinals.value = next;
-}
-
 export function openAgentBoard(): void {
   if (!agentBoardOpen.value) {
     agentBoardOpen.value = true;
@@ -73,5 +57,4 @@ export function closeAgentBoard(): void {
 
 export function resetAgentBoardStore(): void {
   closeAgentBoard();
-  paneOrdinals.value = new Map();
 }
