@@ -1,0 +1,123 @@
+/**
+ * Everything a Board control DOES, with its seams injected (spec §5.6, §7).
+ *
+ * `App` owns the instances; this module owns the RULES. It exists as a factory
+ * rather than as closures inside `App` because this repo has no `<App>` render
+ * harness — `src/ui/app.test.tsx` renders `DesktopChrome` and tests the pure
+ * predicates in `app-policy.ts`, which says so in its own comment. Behaviour
+ * written inline in `App` is behaviour no test can reach.
+ */
+import type { InjectOutcome } from "../prompts/inject";
+import { stepAgentBoardBack } from "./agent-board-store";
+import type { BoardCard } from "./agent-board-model";
+import type { BoardPanelState } from "./agent-board-panel";
+import type { BoardHostActions } from "./agent-board-surface";
+
+/**
+ * The tab-layer methods the Board calls, declared STRUCTURALLY rather than as
+ * `Pick<TabManager, …>`.
+ *
+ * `Pick<T, K>` requires `K extends keyof T`, and the seams the later tasks add
+ * do not exist on `TabManager` yet — `acknowledgePane` arrives in Task 9,
+ * `serializePane` and `paneAlive` in Task 10, `restartPane` in Task 13. A
+ * `Pick` naming them would not compile today. Declared structurally,
+ * `TabManager` satisfies this as each seam lands and `App` keeps passing
+ * `tabsRef.current`.
+ *
+ * Only the three that exist today are declared. Every later task adds exactly
+ * the method it implements, so `tsc` proves the seam arrived.
+ */
+export interface BoardManagerSeams {
+  activateForAttention(index: number, paneId: number): void;
+  closePaneAt(index: number, paneId: number): Promise<void>;
+  injectIntoPane(
+    paneId: number,
+    text: string,
+    opts: { readonly autoSend: boolean; readonly expectedAgent: string | null },
+  ): Promise<InjectOutcome>;
+}
+
+/**
+ * The narrowest slice of each seam the Board actually reaches, so a test hands
+ * in a handful of functions instead of a TabManager.
+ *
+ * `PtyClient` is deliberately absent: Stop needs `killForeground`, which Task
+ * 12 adds to that interface. Naming it here would be either `Pick<PtyClient,
+ * "killForeground">` (TS2344 — not a key of `PtyClient` yet) or an all-optional
+ * structural type, which TypeScript's weak-type check rejects the real client
+ * against. Same rule as `BoardManagerSeams`: the task that implements the seam
+ * declares it.
+ */
+export interface BoardActionDeps {
+  /**
+   * A per-render snapshot of `tabsRef.current`, so it is `null` on the very
+   * first render and on any render before the manager is constructed. Every
+   * member that uses it must handle that, exactly as `App`'s own call sites do.
+   */
+  readonly manager: BoardManagerSeams | null;
+  /**
+   * Spec §4.4's empty-state control: it raises the TASK LAUNCHER for the active
+   * workspace, not a bare new tab. There is no bare `newTab` in `App`, and
+   * `TabManager.newTab()` raises Quick Launch rather than materializing
+   * anything.
+   */
+  readonly openTaskLauncher: () => void;
+  /**
+   * `TabManager.notifySurfacesChanged` — a store-signal transition is invisible
+   * to `syncViews` otherwise, so anything that changes which surface holds the
+   * stage has to say so.
+   */
+  readonly notifySurfacesChanged: () => void;
+  /** `TabManager.focusActive` — where the keyboard goes when the Board leaves. */
+  readonly focusActive: () => void;
+  /** Notice + in-flight state; `App` holds the signals, this writes them. */
+  readonly setNotice: (notice: string | null) => void;
+  readonly setSending: (sending: boolean) => void;
+  readonly isSending: () => boolean;
+  readonly clearSelection: () => void;
+  readonly selectedPaneId: () => number | null;
+}
+
+export function createBoardActions(deps: BoardActionDeps): BoardHostActions {
+  // Every member but `onNewAgent` and `onEscape` is a no-op here and is filled
+  // by the task that owns its seam: reply (11), Stop (12), Restart (13),
+  // stage/Close (14).
+  return {
+    onOpenInStage: () => {},
+    onStop: () => {},
+    onRestart: () => {},
+    onClose: () => {},
+    onReply: () => {},
+    onNewAgent: () => deps.openTaskLauncher(),
+    /**
+     * DL-34.9's second Escape: the Board leaves the stage and its chip stays.
+     *
+     * It is App's action rather than the surface's own, even though the store
+     * write is Board-local, because stepping off the stage changes WHICH
+     * surface holds it: `syncViews` cannot see that, and the Board's root held
+     * DOM focus, so leaving without both calls drops the caret on `<body>`.
+     * The chip's ✕ (`closeAgentBoardTab`) already pairs them; Escape not doing
+     * so is the same asymmetry class as the browser chip's.
+     */
+    onEscape: () => {
+      stepAgentBoardBack();
+      deps.notifySurfacesChanged();
+      deps.focusActive();
+    },
+  };
+}
+
+/**
+ * The panel's live state for the selected card (spec §7). Task 10 fills the
+ * snapshot, Task 11 the reply fields; a null card is the closed panel, which
+ * can have nothing in flight of its own.
+ */
+export function boardPanelState(deps: BoardActionDeps, card: BoardCard | null): BoardPanelState {
+  return {
+    snapshot: null,
+    replyEnabled: false,
+    replyNotice: null,
+    sending: card === null ? false : deps.isSending(),
+    paneExited: false,
+  };
+}

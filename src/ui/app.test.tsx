@@ -163,6 +163,7 @@ describe("settings load recovery layer", () => {
         promptsOpen: false,
         createEntryOpen: false,
         railCardMenuOpen: false,
+        agentBoardActive: false,
         persistErrorVisible: false,
         settingsLoadError: true,
       }),
@@ -182,6 +183,7 @@ describe("settings load recovery layer", () => {
         promptsOpen: false,
         createEntryOpen: false,
         railCardMenuOpen: false,
+        agentBoardActive: false,
         persistErrorVisible: false,
         settingsLoadError: false,
       }),
@@ -202,6 +204,7 @@ describe("settings load recovery layer", () => {
         promptsOpen: false,
         createEntryOpen: true,
         railCardMenuOpen: false,
+        agentBoardActive: false,
         persistErrorVisible: false,
         settingsLoadError: false,
       }),
@@ -218,6 +221,27 @@ describe("settings load recovery layer", () => {
         promptsOpen: false,
         createEntryOpen: false,
         railCardMenuOpen: false,
+        agentBoardActive: false,
+        persistErrorVisible: false,
+        settingsLoadError: false,
+      }),
+    ).toBe(true);
+  });
+
+  it("hides the native browser view while the Agent Board holds the stage", () => {
+    // A DOM surface cannot cover a native `WebContentsView`: with the Board on
+    // the stage the browser's view has to go, or the Board draws underneath
+    // the page it just replaced.
+    expect(
+      browserPanelObscured({
+        overlayCoversPane: false,
+        agentQuickPickerOpen: false,
+        quickLaunchOpen: false,
+        usageConsentOpen: false,
+        promptsOpen: false,
+        createEntryOpen: false,
+        railCardMenuOpen: false,
+        agentBoardActive: true,
         persistErrorVisible: false,
         settingsLoadError: false,
       }),

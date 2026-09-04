@@ -15,7 +15,11 @@ import {
   resetAgentBoardStore,
   stepAgentBoardBack,
 } from "./agent-board-store";
-import { composeSurfaceStrip, stageSurfaceDescriptors } from "./stage-surface-strip";
+import {
+  composeSurfaceStrip,
+  stageSurfaceDescriptors,
+  takeStageForSurface,
+} from "./stage-surface-strip";
 import { DEFAULT_SETTINGS } from "../settings/settings-schema";
 
 function state(overrides: Partial<BrowserState> = {}): BrowserState {
@@ -315,5 +319,74 @@ describe("the agent board slot", () => {
     expect(
       stageSurfaceDescriptors(fakeFiles({ count: vi.fn(() => 2) })).map((s) => s.kind),
     ).toEqual(["file", "file"]);
+  });
+});
+
+describe("a chip press keeps exactly one surface on the stage", () => {
+  // The hole Task 1 left: `selectAgentBoardTab` cleared the browser, but the
+  // browser's own chip did not clear the Board — so a press left BOTH flags
+  // true, and `composeSurfaceStrip` tests the board first in `activeIndex()`
+  // and `close()`. The strip then highlighted the Board's chip while the
+  // browser was on screen, and ⌘W closed the Board's chip while the user was
+  // looking at the browser.
+  it("steps the board back when the browser chip is pressed", () => {
+    browserOpen.value = true;
+    openAgentBoard();
+    const files = fakeFiles();
+
+    const changed = takeStageForSurface("browser", { files, client: fakeClient() });
+
+    expect(changed).toBe(true);
+    expect(browserSurfaceActive.value).toBe(true);
+    expect(agentBoardSurfaceActive.value).toBe(false);
+    expect(agentBoardOpen.value).toBe(true); // the chip survives losing the stage
+    expect(files.deactivate).toHaveBeenCalledTimes(1);
+  });
+
+  it("hides the browser's native view when the board chip is pressed", () => {
+    browserOpen.value = true;
+    browserSurfaceActive.value = true;
+    openAgentBoard();
+    stepAgentBoardBack();
+    const files = fakeFiles();
+    const client = fakeClient();
+
+    const changed = takeStageForSurface("agent-board", { files, client });
+
+    expect(changed).toBe(true);
+    expect(agentBoardSurfaceActive.value).toBe(true);
+    expect(browserSurfaceActive.value).toBe(false);
+    expect(client.setVisible).toHaveBeenCalledWith(false);
+    expect(browserOpen.value).toBe(true);
+  });
+
+  it("never leaves both flags true, whichever chip is pressed", () => {
+    for (const kind of ["browser", "agent-board"] as const) {
+      resetBrowserStore();
+      resetAgentBoardStore();
+      browserOpen.value = true;
+      openAgentBoard();
+      takeStageForSurface(kind, { files: fakeFiles(), client: fakeClient() });
+      expect(browserSurfaceActive.value && agentBoardSurfaceActive.value).toBe(false);
+    }
+  });
+
+  it("reports no transition when the pressed chip already holds the stage", () => {
+    browserOpen.value = true;
+    browserSurfaceActive.value = true;
+    const files = fakeFiles();
+
+    expect(takeStageForSurface("browser", { files, client: fakeClient() })).toBe(false);
+    expect(files.deactivate).not.toHaveBeenCalled();
+  });
+
+  it("reports no transition for a board chip that does not exist", () => {
+    // Unreachable from a chip — there is no chip while the board is closed —
+    // but the function must not claim a transition it did not make:
+    // `activateAgentBoard` is a no-op on a closed board, and the caller
+    // notifies TabManager on a `true`.
+    const files = fakeFiles();
+    expect(takeStageForSurface("agent-board", { files, client: fakeClient() })).toBe(false);
+    expect(files.deactivate).not.toHaveBeenCalled();
   });
 });

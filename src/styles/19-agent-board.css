@@ -4,6 +4,13 @@
    ladder only, hierarchy from weight, case and tone. Every colour is a token;
    every radius is `--radius-control` (DL-20.1). No blurred shadow (DL-1.3). */
 
+/* The Board's rectangle on the stage is `.stage__surface` itself (spec §4.1),
+   and that class has carried `padding: 0` since 2026-08-17 — so unlike
+   `.stage__surface--browser`, which zeroed a gutter that no longer exists, the
+   Board's modifier needs no declaration of its own. The class stays on the
+   element as the surface's name in the DOM; a rule that only restated the base
+   would be dead the day someone tried to change it. */
+
 .agent-board {
   /* DL-34.5 / DL-4.1: the one place chrome is monospace. */
   font-family: var(--board-font);

@@ -8,6 +8,12 @@ interface BrowserPanelObscuredState {
   readonly usageConsentOpen: boolean;
   /** A worktree card's segment or actions menu, both placed over the stage. */
   readonly railCardMenuOpen: boolean;
+  /**
+   * The Agent Board holds the stage. A DOM surface cannot cover a native
+   * `WebContentsView`, so with the Board on the stage the browser's view must
+   * go or the Board draws underneath the page it just replaced.
+   */
+  readonly agentBoardActive: boolean;
   readonly promptsOpen: boolean;
   readonly createEntryOpen: boolean;
   readonly persistErrorVisible: boolean;
@@ -22,6 +28,7 @@ export function browserPanelObscured(state: BrowserPanelObscuredState): boolean 
     state.quickLaunchOpen ||
     state.usageConsentOpen ||
     state.railCardMenuOpen ||
+    state.agentBoardActive ||
     state.promptsOpen ||
     state.createEntryOpen ||
     state.persistErrorVisible ||

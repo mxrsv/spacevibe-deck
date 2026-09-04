@@ -216,3 +216,49 @@ export function stageSurfaceDescriptors(
   }
   return slots;
 }
+
+/** What a chip press needs: the file side's step-back and the browser client. */
+export interface StageChipDeps {
+  readonly files: Pick<SurfaceStrip, "deactivate">;
+  readonly client: BrowserClient;
+}
+
+/**
+ * A chip press: `kind` takes the stage and every other surface steps back.
+ * Answers whether anything actually moved, so the caller notifies TabManager
+ * once and only for a real transition.
+ *
+ * ONE function rather than a closure per chip, because the defect this closes
+ * was exactly an asymmetry between two of them: `selectAgentBoardTab` cleared
+ * the browser while `selectBrowserTab` never cleared the Board, so a press on
+ * the browser chip left BOTH flags true. `composeSurfaceStrip` tests the board
+ * first in `activeIndex()` and `close()` — so the strip highlighted the Board's
+ * chip while the browser was on screen, and ⌘W closed the Board's chip while
+ * the user was looking at the browser. With one body there is no second place
+ * to forget.
+ *
+ * Chip presses are the paths that never speak this module's index space; the
+ * ones that do run the same rule inside `activate()` above.
+ */
+export function takeStageForSurface(kind: "browser" | "agent-board", deps: StageChipDeps): boolean {
+  if (kind === "browser" ? browserSurfaceActive.value : agentBoardSurfaceActive.value) {
+    return false; // already on the stage
+  }
+  if (kind === "agent-board" && !agentBoardOpen.value) {
+    // No chip exists, so this is unreachable from one — but `activateAgentBoard`
+    // is a no-op on a closed board, and reporting a transition that did not
+    // happen would have the caller poke TabManager over nothing.
+    return false;
+  }
+  deps.files.deactivate();
+  if (browserSurfaceActive.value) {
+    deactivateBrowserSurface(deps.client);
+  }
+  stepBoardOffStage();
+  if (kind === "browser") {
+    activateBrowserSurface();
+  } else {
+    activateAgentBoard();
+  }
+  return true;
+}

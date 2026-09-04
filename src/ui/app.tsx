@@ -130,15 +130,24 @@ import { PromptPopover } from "../prompts/prompt-popover";
 import { BrowserSurface } from "../browser/browser-surface";
 import { defaultBrowserClient } from "../browser/browser-client";
 import {
-  activateBrowserSurface,
   browserSurfaceActive,
   closeBrowser,
   deactivateBrowserSurface,
   initBrowserBridge,
 } from "../browser/browser-store";
 import { installSessionTailSync } from "../terminal/session-tail-store";
-import { composeSurfaceStrip } from "./stage-surface-strip";
-import { activateAgentBoard, agentBoardSurfaceActive, closeAgentBoard } from "./agent-board-store";
+import { composeSurfaceStrip, takeStageForSurface } from "./stage-surface-strip";
+import {
+  agentBoardOpen,
+  agentBoardSurfaceActive,
+  boardSelectedPaneId,
+  closeAgentBoard,
+  selectBoardCard,
+  stepAgentBoardBack,
+} from "./agent-board-store";
+import { useAgentBoardView } from "./agent-board-view";
+import { AgentBoardSurface } from "./agent-board-surface";
+import { boardPanelState, createBoardActions, type BoardActionDeps } from "./agent-board-actions";
 import { capturePromptTarget } from "../prompts/inject";
 import { defaultPromptAssetsClient } from "../prompts/prompt-assets-client";
 import { TabBar } from "./tab-bar";
@@ -1469,12 +1478,13 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
    * wiring: a store-signal transition is invisible to `syncViews` otherwise.
    */
   const selectBrowserTab = (): void => {
-    if (browserSurfaceActive.value) {
-      return;
+    // One body for both chips (`takeStageForSurface`), because the asymmetry
+    // is the defect: this one used to leave the Board on the stage, so a press
+    // left both flags true and ⌘W closed the Board's chip while the user was
+    // looking at the browser.
+    if (takeStageForSurface("browser", { files: fileController, client: defaultBrowserClient })) {
+      tabsRef.current?.notifySurfacesChanged();
     }
-    fileController.deactivate();
-    activateBrowserSurface();
-    tabsRef.current?.notifySurfacesChanged();
   };
   /** The browser chip's ✕: the chip leaves the strip, the page is kept. */
   const closeBrowserTab = (): void => {
@@ -1490,15 +1500,11 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
    * TabManager-initiated paths.
    */
   const selectAgentBoardTab = (): void => {
-    if (agentBoardSurfaceActive.value) {
-      return;
+    if (
+      takeStageForSurface("agent-board", { files: fileController, client: defaultBrowserClient })
+    ) {
+      tabsRef.current?.notifySurfacesChanged();
     }
-    fileController.deactivate();
-    if (browserSurfaceActive.value) {
-      deactivateBrowserSurface(defaultBrowserClient);
-    }
-    activateAgentBoard();
-    tabsRef.current?.notifySurfacesChanged();
   };
   /**
    * The Board chip's ✕: the chip leaves the strip and the Board's own state
@@ -1510,6 +1516,71 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
     tabsRef.current?.notifySurfacesChanged();
     tabsRef.current?.focusActive();
   };
+  /**
+   * The Board's notice line and its in-flight flag (spec §7). Window-scoped
+   * and unpersisted, like every other surface-local signal in this component:
+   * a reply that failed is a fact about this window's last press.
+   */
+  const boardNotice = useSignal<string | null>(null);
+  const boardSending = useSignal(false);
+  /**
+   * ONE call, shared with the panel state below, so the panel and the grid can
+   * never disagree about which card is selected. `useAgentBoardView` is named
+   * for its call site but is not a hook — it holds no state and calls none.
+   */
+  const boardView = useAgentBoardView();
+  const boardDeps: BoardActionDeps = {
+    // A per-render snapshot: `null` until the manager is constructed, which
+    // every member that uses it has to handle.
+    manager: tabsRef.current,
+    openTaskLauncher: () => openTaskLauncher(tabsRef.current?.activeWorkspacePath() ?? null),
+    notifySurfacesChanged: () => tabsRef.current?.notifySurfacesChanged(),
+    focusActive: () => tabsRef.current?.focusActive(),
+    setNotice: (notice) => {
+      boardNotice.value = notice;
+    },
+    setSending: (sending) => {
+      boardSending.value = sending;
+    },
+    isSending: () => boardSending.value,
+    clearSelection: () => selectBoardCard(null, []),
+    selectedPaneId: () => boardSelectedPaneId.value,
+  };
+  const boardActions = createBoardActions(boardDeps);
+  const boardPanel = boardPanelState(boardDeps, boardView.selected);
+  /**
+   * The Board's half of the stage's exclusion backstop, beside the file/browser
+   * one above. Same reason it exists: a click reaching one store directly — an
+   * explorer row, a chip — never goes through `composeSurfaceStrip`'s mutual
+   * exclusion.
+   *
+   * ONE effect, and the Board is the one that YIELDS. The winner is stated
+   * rather than left to whichever signal moved last: a document and the browser
+   * are opened by naming a THING (a file, a page), the Board by naming a VIEW.
+   * The mirror image would close the document the user just opened.
+   */
+  useSignalEffect(() => {
+    if (!agentBoardSurfaceActive.value) {
+      return;
+    }
+    if (browserSurfaceActive.value || activeFileTab.value !== null) {
+      stepAgentBoardBack();
+      tabsRef.current?.notifySurfacesChanged();
+    }
+  });
+  /**
+   * Zero tabs = no Board (spec §4.2). `disposeTab`'s empty branch activates
+   * surface 0 while `surfaces.total() > 0`, so a Board left open would take
+   * the stage where the Open board belongs — and its chord is `scope: "pane"`,
+   * so nothing could leave it. Closing the chip here keeps `total()` honest
+   * WITHOUT touching close coordination, which is a fork this work does not
+   * open.
+   */
+  useSignalEffect(() => {
+    if (tabViews.value.length === 0 && agentBoardOpen.value) {
+      closeAgentBoard();
+    }
+  });
   const updateAction = (
     <UpdateAction
       view={updatePreview ?? updater.view.value}
@@ -1609,6 +1680,10 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
       // rail, i.e. over the stage — so the native browser view must go or they
       // draw underneath it.
       railCardMenuOpen: railCardMenuOpen.value,
+      // A DOM surface cannot cover a native `WebContentsView`: with the Board
+      // on the stage the browser's view must go, or the Board draws underneath
+      // the page it just replaced.
+      agentBoardActive: agentBoardSurfaceActive.value,
       // `agentQuickPickerOpen` is deliberately here and NOT in
       // `overlayCoversPane()`: it is a modal on the same scrim as the other two
       // (`openOverlayRanks()` already ranks it as one), so it paints over the
@@ -2187,6 +2262,12 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
               popover is `right: 0` and 320px wide, so it opens INSIDE the
               surface and the user types into something they cannot see. */}
           <BrowserSurface hidden={panelObscured()} onClose={closeBrowserTab} />
+          {/* The Agent Board, on the stage the same way the other two are
+              (spec §4.1) — its own component owns the mount condition, so it
+              is testable without an `<App>` harness. `boardView` is built once
+              above and shared with `boardPanel`, so the grid and the panel
+              cannot disagree about the selected card. */}
+          <AgentBoardSurface view={boardView} actions={boardActions} panel={boardPanel} />
           {quickLaunchOpen.value ? (
             quickLaunchView.value === "workspace" ? (
               <QuickLaunchSubview
