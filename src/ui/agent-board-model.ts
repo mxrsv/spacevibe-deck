@@ -95,6 +95,17 @@ export const STATE_RANK: Readonly<Record<RailState, number>> = {
   idle: 4,
 };
 
+/**
+ * The word a card whose agent has LEFT prints in place of its state word
+ * (DL-34.2, amended 2026-09-04 from the eye pass). A departed pane's state is
+ * `idle` by construction, so before this a departed card and an idle one were
+ * identical in picture AND in accessible name while offering different actions
+ * — Restart against Stop. The word is the tell; nothing else moves. It is NOT
+ * a sixth state: filtering, sorting and the nav's counts still read `idle`,
+ * because a card the user can restart is still a quiet pane.
+ */
+export const DEPARTED_WORD = "ended";
+
 /** The word a card prints in its `.board-label` slot (DL-34.5). */
 export const STATE_WORD: Readonly<Record<RailState, string>> = {
   failed: "failed",
@@ -103,6 +114,11 @@ export const STATE_WORD: Readonly<Record<RailState, string>> = {
   done: "done",
   idle: "idle",
 };
+
+/** The word for one card: `ended` once its agent has left, its state otherwise. */
+export function stateWordFor(card: Pick<BoardCard, "state" | "departed">): string {
+  return card.departed ? DEPARTED_WORD : STATE_WORD[card.state];
+}
 
 /** `All` plus every rail state but `failed`, which is spliced in conditionally below. */
 const STATUS_ROWS: readonly { filter: RailState; label: string }[] = [

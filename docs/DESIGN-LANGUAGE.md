@@ -3010,6 +3010,14 @@ Numbered 34 because §33 was the previous highest rule.
 - **DL-34.2** **A card is a pane, and it outlives its agent.** One card per
   agent pane (the rail's own unit); a pane whose agent has left keeps its
   card as `idle` wearing the departed agent's name until the pane closes.
+  **Amended 2026-09-04, from the eye pass:** it prints the word **`ended`**
+  in the state slot instead of `idle`. The eye pass found a departed card
+  identical to an idle one in picture AND in accessible name while offering
+  a different action — Restart against Stop — so the glance disagreed with
+  the control. `ended` is a WORD, not a sixth state: the sort, the filters
+  and the nav's counts still read `idle`, since a card the user can restart
+  is still a quiet pane and a `Ended` nav row would claim a state Deck does
+  not track.
   Cards sort loudest-first (DL-27.3's fold), live, and the order is held
   while a panel is open; a card's number is its rank among live cards in
   pane-ordinal order, never its sort position. A card carries DL-21.7's

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "preact/hooks";
 import type { BoardCardActions } from "./agent-board-card";
-import { STATE_WORD, type BoardCard } from "./agent-board-model";
+import { stateWordFor, type BoardCard } from "./agent-board-model";
 
 /**
  * Tier 2 (spec §7, DL-34.6, DL-34.7): title, key-value rows, the scrollback
@@ -34,7 +34,7 @@ function rows(card: BoardCard): readonly Row[] {
   return [
     {
       key: "State",
-      value: STATE_WORD[card.state],
+      value: stateWordFor(card),
       faintSuffix: card.confidence === "inferred" ? " · inferred" : undefined,
     },
     { key: "Checkout", value: card.checkout },

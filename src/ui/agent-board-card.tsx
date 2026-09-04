@@ -5,7 +5,7 @@ import {
   Stop,
 } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { STATE_WORD, type BoardCard } from "./agent-board-model";
+import { stateWordFor, type BoardCard } from "./agent-board-model";
 import { AgentGlyph } from "./controls/agent-glyph";
 import { DeckIcon, ROW_ICON } from "./controls/deck-icon";
 import { RailStatusMark } from "./controls/rail-status-mark";
@@ -37,7 +37,7 @@ export function formatRank(rank: number): string {
 
 function accessibleName(card: BoardCard): string {
   const tier = card.confidence === "inferred" ? ", inferred" : "";
-  return `${card.name}, ${STATE_WORD[card.state]}${tier}, ${card.where}`;
+  return `${card.name}, ${stateWordFor(card)}${tier}, ${card.where}`;
 }
 
 export function AgentBoardCard({ card, actions, tabIndex, onFocusRequest }: AgentBoardCardProps) {
@@ -59,7 +59,7 @@ export function AgentBoardCard({ card, actions, tabIndex, onFocusRequest }: Agen
     return () => document.removeEventListener("pointerdown", onPointerDown);
   }, [menuOpen]);
 
-  const word = STATE_WORD[card.state];
+  const word = stateWordFor(card);
   const stopOrRestart = card.departed ? (
     <button
       type="button"

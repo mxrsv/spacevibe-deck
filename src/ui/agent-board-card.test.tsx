@@ -80,6 +80,18 @@ describe("AgentBoardCard", () => {
     expect(el.getAttribute("aria-current")).toBe("true");
     expect(el.hasAttribute("data-departed")).toBe(true);
   });
+  it("prints `ended` for a departed card, in the picture and in the accessible name", () => {
+    const gone = mount(card({ departed: true, state: "idle" }));
+    expect(gone.host.querySelector(".board-card__state")!.textContent).toBe("ended");
+    expect(gone.host.querySelector(".board-card__hit")!.getAttribute("aria-label")).toBe(
+      "Claude, ended, deck · main",
+    );
+    // Not a sixth state: the data attribute the sort, the filter and the nav
+    // counts read is still `idle`.
+    expect(gone.host.querySelector(".board-card")!.getAttribute("data-state")).toBe("idle");
+    const quiet = mount(card({ departed: false, state: "idle" }));
+    expect(quiet.host.querySelector(".board-card__state")!.textContent).toBe("idle");
+  });
   it("selects on click and opens in stage on double click", () => {
     const { host, a } = mount(card());
     const hit = host.querySelector<HTMLButtonElement>(".board-card__hit")!;

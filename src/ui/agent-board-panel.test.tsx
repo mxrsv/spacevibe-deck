@@ -110,6 +110,8 @@ describe("AgentBoardPanel", () => {
     const gone = mount(card({ departed: true, state: "idle" }));
     expect(gone.host.querySelector(".board-panel__actions [data-action='restart']")).not.toBeNull();
     expect(gone.host.querySelector(".board-panel__actions [data-action='stop']")).toBeNull();
+    // The State row says the same word the card does (DL-34.2 amended).
+    expect(gone.host.querySelector(".board-panel__value")!.textContent).toContain("ended");
     const dead = mount(card({ departed: true, state: "idle" }), {
       ...READY,
       paneExited: true,

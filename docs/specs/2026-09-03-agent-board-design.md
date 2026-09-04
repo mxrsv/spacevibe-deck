@@ -367,7 +367,18 @@ the name beside it disambiguates; no sixth state word (§8). **And that `idle`
 is forced, not read:** the tracker's agent→shell branch latches one inferred
 `completed`, which `paneState` folds to `asked`, so without a rule the card
 would take the yellow frame, rise to the top group and open a panel whose
-reply box §7 has just disabled — the opposite of what Stop means. The Board
+reply box §7 has just disabled — the opposite of what Stop means.
+
+> **Amended 2026-09-04, from the gate-1 eye pass (owner-decided).** "No sixth
+> state word" above held for the STATE; it left the card saying `idle` while
+> offering `Restart`, and the eye pass found a departed card identical to an
+> idle one in picture and in accessible name. The card and the panel's `State`
+> row now print **`ended`** (`DEPARTED_WORD`,
+> [`agent-board-model.ts`](../../src/ui/agent-board-model.ts) `building`) —
+> a word in the same `.board-label` treatment, not a state: the projection,
+> the sort, the filters and the nav's counts still read `idle`, so no `Ended`
+> nav row exists and §8's "the Board invents no state" is untouched.
+ The Board
 projection reads `agent === null && lastAgent !== null` as `idle` whatever the
 latch says (§11.9): the user pressed Stop or the agent left, and nothing needs
 their eyes. Cost, named: an agent that CRASHED reads the same, `idle` with a
