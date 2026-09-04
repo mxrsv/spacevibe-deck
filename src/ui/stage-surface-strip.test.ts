@@ -7,7 +7,15 @@ import {
   EMPTY_STATE,
   resetBrowserStore,
 } from "../browser/browser-store";
-import { composeSurfaceStrip } from "./stage-surface-strip";
+import {
+  agentBoardOpen,
+  agentBoardOpenedAt,
+  agentBoardSurfaceActive,
+  openAgentBoard,
+  resetAgentBoardStore,
+  stepAgentBoardBack,
+} from "./agent-board-store";
+import { composeSurfaceStrip, stageSurfaceDescriptors } from "./stage-surface-strip";
 import { DEFAULT_SETTINGS } from "../settings/settings-schema";
 
 function state(overrides: Partial<BrowserState> = {}): BrowserState {
@@ -49,6 +57,9 @@ function fakeFiles(overrides: Partial<SurfaceStrip> = {}): SurfaceStrip {
 
 beforeEach(() => {
   resetBrowserStore();
+  // Both surface stores are window-scoped singletons, so a board left open by
+  // one case would change every count in the next one.
+  resetAgentBoardStore();
 });
 
 describe("composeSurfaceStrip with the browser tab closed", () => {
@@ -222,5 +233,87 @@ describe("composeSurfaceStrip and the Edit-menu commands", () => {
     });
 
     expect(strip.runEditCommand?.("redo")).toBe(false);
+  });
+});
+
+describe("the agent board slot", () => {
+  it("counts after the browser and answers its own order key", () => {
+    browserOpen.value = true;
+    const strip = composeSurfaceStrip({
+      files: fakeFiles(),
+      client: fakeClient(),
+      onChanged: vi.fn(),
+    });
+    expect(strip.count()).toBe(3); // two file tabs plus the browser
+
+    openAgentBoard();
+    expect(strip.count()).toBe(4);
+    expect(strip.total()).toBe(5);
+    // Files, then the browser, then the board — the index space is
+    // bookkeeping, and the merged strip places the chip by this key instead.
+    expect(strip.orderKey?.(3)).toBe(agentBoardOpenedAt.value);
+  });
+
+  it("activates the board, and a terminal tab steps it back", () => {
+    const files = fakeFiles({ count: vi.fn(() => 1) });
+    const onChanged = vi.fn();
+    const strip = composeSurfaceStrip({ files, client: fakeClient(), onChanged });
+
+    openAgentBoard();
+    stepAgentBoardBack(); // the chip exists, but a terminal holds the stage
+    strip.activate(1);
+    expect(agentBoardSurfaceActive.value).toBe(true);
+    expect(strip.activeIndex()).toBe(1);
+    expect(files.deactivate).toHaveBeenCalledTimes(1);
+    expect(files.activate).not.toHaveBeenCalled();
+    expect(onChanged).toHaveBeenCalledTimes(1);
+
+    strip.deactivate();
+    expect(agentBoardSurfaceActive.value).toBe(false);
+    expect(agentBoardOpen.value).toBe(true); // the chip survives losing the stage
+    expect(onChanged).toHaveBeenCalledTimes(2);
+  });
+
+  it("closes the board tab, not just its stage turn", async () => {
+    const files = fakeFiles({ count: vi.fn(() => 0) });
+    const onChanged = vi.fn();
+    const strip = composeSurfaceStrip({ files, client: fakeClient(), onChanged });
+
+    openAgentBoard();
+    await strip.close();
+    expect(agentBoardOpen.value).toBe(false);
+    expect(agentBoardSurfaceActive.value).toBe(false);
+    expect(files.close).not.toHaveBeenCalled();
+    expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves and focuses nothing while the board holds the stage", async () => {
+    const files = fakeFiles();
+    const strip = composeSurfaceStrip({ files, client: fakeClient(), onChanged: vi.fn() });
+
+    openAgentBoard();
+    await strip.save();
+    strip.focus();
+    expect(files.save).not.toHaveBeenCalled();
+    expect(files.focus).not.toHaveBeenCalled();
+  });
+
+  it("describes every slot by kind, in SurfaceStrip index order", () => {
+    browserOpen.value = true;
+    openAgentBoard();
+    const descriptors = stageSurfaceDescriptors(
+      fakeFiles({ count: vi.fn(() => 1), orderKey: vi.fn(() => 7) }),
+    );
+
+    expect(descriptors.map((slot) => slot.kind)).toEqual(["file", "browser", "agent-board"]);
+    expect(descriptors.map((slot) => slot.index)).toEqual([0, 1, 2]);
+    expect(descriptors[0].openedAt).toBe(7);
+    expect(descriptors[2].openedAt).toBe(agentBoardOpenedAt.value);
+  });
+
+  it("describes only the files while neither the browser nor the board is open", () => {
+    expect(
+      stageSurfaceDescriptors(fakeFiles({ count: vi.fn(() => 2) })).map((s) => s.kind),
+    ).toEqual(["file", "file"]);
   });
 });

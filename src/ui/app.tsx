@@ -138,6 +138,7 @@ import {
 } from "../browser/browser-store";
 import { installSessionTailSync } from "../terminal/session-tail-store";
 import { composeSurfaceStrip } from "./stage-surface-strip";
+import { activateAgentBoard, agentBoardSurfaceActive, closeAgentBoard } from "./agent-board-store";
 import { capturePromptTarget } from "../prompts/inject";
 import { defaultPromptAssetsClient } from "../prompts/prompt-assets-client";
 import { TabBar } from "./tab-bar";
@@ -1481,6 +1482,34 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
     tabsRef.current?.notifySurfacesChanged();
     tabsRef.current?.focusActive();
   };
+  /**
+   * The Agent Board chip: it takes the stage from whichever surface has it.
+   * Same reason as `selectBrowserTab` for living here — App is the one module
+   * that sees all three surface stores, so "exactly one surface owns the
+   * stage" runs here for chip clicks and inside `composeSurfaceStrip` for
+   * TabManager-initiated paths.
+   */
+  const selectAgentBoardTab = (): void => {
+    if (agentBoardSurfaceActive.value) {
+      return;
+    }
+    fileController.deactivate();
+    if (browserSurfaceActive.value) {
+      deactivateBrowserSurface(defaultBrowserClient);
+    }
+    activateAgentBoard();
+    tabsRef.current?.notifySurfacesChanged();
+  };
+  /**
+   * The Board chip's ✕: the chip leaves the strip and the Board's own state
+   * resets (spec §4.4). Every pane it listed keeps running — the Board is a
+   * view of the agents, never their owner.
+   */
+  const closeAgentBoardTab = (): void => {
+    closeAgentBoard();
+    tabsRef.current?.notifySurfacesChanged();
+    tabsRef.current?.focusActive();
+  };
   const updateAction = (
     <UpdateAction
       view={updatePreview ?? updater.view.value}
@@ -2032,6 +2061,8 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
           fileController={fileController}
           onSelectBrowser={selectBrowserTab}
           onCloseBrowser={closeBrowserTab}
+          onSelectAgentBoard={selectAgentBoardTab}
+          onCloseAgentBoard={closeAgentBoardTab}
           trailing={
             // Only while the column is gone: an open panel carries its own
             // hide control at its outer edge (`DockPanel`), the way the
@@ -2097,6 +2128,8 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
                   fileController={fileController}
                   onSelectBrowser={selectBrowserTab}
                   onCloseBrowser={closeBrowserTab}
+                  onSelectAgentBoard={selectAgentBoardTab}
+                  onCloseAgentBoard={closeAgentBoardTab}
                   scopeToActiveRepository
                 />
               ) : null}
