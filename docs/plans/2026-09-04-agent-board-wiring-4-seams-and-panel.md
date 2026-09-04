@@ -354,9 +354,11 @@ one that genuinely does not exist: an explicit acknowledge.
   ```
 
   Tasks 11 and 14 call it. **No `selectPaneUnderSurface`, and no `setActivePane`.**
-- Also widen `BoardManagerSeams` in `src/ui/agent-board-actions.ts` by exactly this one
-  method (Task 5 declares it structurally rather than as `Pick<TabManager, …>`, so each
-  seam is added by the task that implements it).
+- **`BoardManagerSeams` is widened by Task 10, not here.** Task 9 ships the seam on
+  `TabManager`; the interface in `src/ui/agent-board-actions.ts` is held by another
+  implementer while Task 9 runs, so Task 10 adds all three of `acknowledgePane`,
+  `serializePane` and `paneAlive` in one edit. Nothing calls `acknowledgePane` until Task
+  11's `onReply`, and only on a `sent` outcome.
 
 - [ ] **Step 1: Prove a hidden tab's pane can still be read and written**
 
