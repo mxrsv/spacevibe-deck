@@ -47,6 +47,9 @@ function fakeDeps(overrides: Partial<BoardActionDeps> = {}): BoardActionDeps {
     isSending: vi.fn(() => false),
     clearSelection: vi.fn(),
     selectedPaneId: vi.fn(() => null),
+    // An absent `killForeground` is exactly what a host without the channel
+    // looks like, so the default bag is the one that proves the optional call.
+    pty: {},
     ...overrides,
   };
 }
@@ -85,6 +88,34 @@ describe("createBoardActions", () => {
     // Escape is DL-34.9's second press, not ⌘W: the surface leaves the stage
     // and the chip stays in the strip.
     expect(agentBoardSurfaceActive.value).toBe(false);
+  });
+});
+
+describe("onStop", () => {
+  it("stops the agent without killing the pane", () => {
+    const killForeground = vi.fn().mockResolvedValue(undefined);
+    const closePaneAt = vi.fn();
+    const deps = fakeDeps({
+      pty: { killForeground },
+      manager: {
+        activateForAttention: vi.fn(),
+        closePaneAt,
+        injectIntoPane: vi.fn(),
+      },
+    });
+
+    createBoardActions(deps).onStop(card(11));
+
+    // Spec §5.6: the agent ends and the pane stays. A Stop that closed the pane
+    // would take away the card it was pressed from.
+    expect(killForeground).toHaveBeenCalledWith(11);
+    expect(closePaneAt).not.toHaveBeenCalled();
+  });
+
+  it("does nothing, loudly or otherwise, on a host with no kill channel", () => {
+    // The member is optional; the optional call is how "this host cannot do it"
+    // is said, and it must not throw on the way past.
+    expect(() => createBoardActions(fakeDeps()).onStop(card(11))).not.toThrow();
   });
 });
 

@@ -1553,6 +1553,9 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
    */
   const boardView = useAgentBoardView();
   const boardDeps: BoardActionDeps = {
+    // The one production client, for Stop. Its `killForeground` is optional
+    // because the channel is Electron-only; the action calls it with `?.()`.
+    pty: defaultPtyClient,
     // A per-render snapshot: `null` until the manager is constructed, which
     // every member that uses it has to handle.
     manager: tabsRef.current,

@@ -8,6 +8,7 @@
  * written inline in `App` is behaviour no test can reach.
  */
 import type { InjectOutcome } from "../prompts/inject";
+import type { PtyClient } from "../terminal/pty-client";
 import { stepAgentBoardBack } from "./agent-board-store";
 import type { BoardCard } from "./agent-board-model";
 import type { BoardPanelState } from "./agent-board-panel";
@@ -40,15 +41,14 @@ export interface BoardManagerSeams {
 /**
  * The narrowest slice of each seam the Board actually reaches, so a test hands
  * in a handful of functions instead of a TabManager.
- *
- * `PtyClient` is deliberately absent: Stop needs `killForeground`, which Task
- * 12 adds to that interface. Naming it here would be either `Pick<PtyClient,
- * "killForeground">` (TS2344 — not a key of `PtyClient` yet) or an all-optional
- * structural type, which TypeScript's weak-type check rejects the real client
- * against. Same rule as `BoardManagerSeams`: the task that implements the seam
- * declares it.
  */
 export interface BoardActionDeps {
+  /**
+   * Stop's one seam. `Pick` compiles now that `killForeground` is a member of
+   * `PtyClient`, and the real client satisfies the weak type for the same
+   * reason: it declares that property, optional or not.
+   */
+  readonly pty: Pick<PtyClient, "killForeground">;
   /**
    * A per-render snapshot of `tabsRef.current`, so it is `null` on the very
    * first render and on any render before the manager is constructed. Every
@@ -79,12 +79,21 @@ export interface BoardActionDeps {
 }
 
 export function createBoardActions(deps: BoardActionDeps): BoardHostActions {
-  // Every member but `onNewAgent` and `onEscape` is a no-op here and is filled
-  // by the task that owns its seam: reply (11), Stop (12), Restart (13),
-  // stage/Close (14).
+  // Every member still a no-op here is filled by the task that owns its seam:
+  // reply (11), Restart (13), stage/Close (14).
   return {
     onOpenInStage: () => {},
-    onStop: () => {},
+    /**
+     * Spec §5.6: Stop ends the AGENT and leaves the pane. The card stays, turns
+     * `idle` wearing the agent's name (`lastAgent`), and offers Restart once
+     * the classifier's poll has seen the shell — which is why nothing here
+     * touches the card, the pane or the tab.
+     */
+    onStop: (card) => {
+      // `?.()` because the member is optional: a host without the channel
+      // simply has nothing there, and the Board does not render on one anyway.
+      void deps.pty.killForeground?.(card.paneId);
+    },
     onRestart: () => {},
     onClose: () => {},
     onReply: () => {},
