@@ -3070,7 +3070,17 @@ Numbered 34 because §33 was the previous highest rule.
 - **DL-34.10** **Stop leaves the shell and the card; Restart resumes the
   conversation and exists only once the agent has left; Close lives in
   `More`.** The hover column carries at most Stop-or-Restart, `Open in
-  stage` and `More`; `More` carries all four rows.
+  stage` and `More`; `More` carries all four rows. **Amended 2026-09-04, from
+  the eye pass, twice.** `More` carries **every row the card's state admits**
+  — three, not four: Stop and Restart are mutually exclusive by state, and a
+  disabled fourth row would name an act the card forbids. And the hover
+  column is **out of the Tab order**: at three buttons a card it put 27 stops
+  between the grid and the panel, so the keyboard reaches the actions through
+  `More` alone, opened on the card with the context-menu key (Shift+F10),
+  with Escape returning focus to the card rather than to `<body>`. The
+  column also reserves its own track on the card's first row — an
+  `opacity: 0` overlay drew over the rank digit, which is the handle the
+  digit keys use.
 
 ## Chưa khớp thực tế
 

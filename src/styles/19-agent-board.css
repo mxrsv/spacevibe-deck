@@ -200,6 +200,18 @@
   min-width: 0;
 }
 
+/* The hover column's own track, reserved on row 1 at ALL times. The eye pass
+   measured `.board-card__actions` (x 663–739) drawn straight over
+   `.board-card__num` (x 721–735) at full opacity, both unreadable — and the
+   number is the digit the keyboard shortcut uses, so hiding it on reveal
+   would delete the hint exactly when a focused card wants it. Reserving is
+   the alternative the report named. The value is the column's own width plus
+   its inset: three 24px `.iconbtn` (DL-14.2's box) + two 2px gaps + the 8px
+   right inset, less the card's 12px padding, rounded up by 2px of air. */
+.board-card__row--head {
+  padding-inline-end: 74px;
+}
+
 .board-card__state {
   flex: 1 1 auto;
 }
@@ -290,7 +302,11 @@
   display: flex;
   gap: 2px;
   opacity: 0;
-  pointer-events: auto;
+  /* An `opacity: 0` element still takes the pointer, so at rest the column
+     was three invisible buttons over the card's top-right corner. A mouse
+     hovers before it clicks, which is why nothing was ever reported — a
+     touch or a pen press does not. */
+  pointer-events: none;
   transition: opacity var(--duration) var(--ease);
 }
 
@@ -298,6 +314,7 @@
 .board-card:focus-within .board-card__actions,
 .board-card[data-menu="open"] .board-card__actions {
   opacity: 1;
+  pointer-events: auto;
 }
 
 .board-card__menu {

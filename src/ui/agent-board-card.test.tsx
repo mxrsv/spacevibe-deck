@@ -66,7 +66,8 @@ describe("AgentBoardCard", () => {
     expect(host.querySelector(".board-card__glyph")).not.toBeNull();
     expect(host.querySelector(".board-card__name")!.textContent).toBe("Claude");
     expect(host.querySelector(".board-card__where")!.textContent).toBe("deck · main");
-    expect(host.querySelector(".board-card__what")!.textContent).toBe("TaskRefactor the rail");
+    // A real space, so assistive tech does not announce "TaskRefactor".
+    expect(host.querySelector(".board-card__what")!.textContent).toBe("Task Refactor the rail");
     expect(host.querySelector(".board-card__meta")!.textContent).toBe("up 12m · 2m");
   });
   it("prints -- for an unknown uptime and nothing on row 4 when there is nothing", () => {
@@ -118,6 +119,29 @@ describe("AgentBoardCard", () => {
     const gone = mount(card({ departed: true, state: "idle" }));
     expect(gone.host.querySelector("[data-action='restart']")).not.toBeNull();
     expect(gone.host.querySelector("[data-action='stop']")).toBeNull();
+  });
+  it("keeps the hover column out of the Tab order and opens More from the card", () => {
+    const { host } = mount(card());
+    const column = [...host.querySelectorAll<HTMLButtonElement>(".board-card__actions .iconbtn")];
+    expect(column.length).toBe(3);
+    expect(column.map((button) => button.tabIndex)).toEqual([-1, -1, -1]);
+    // The keyboard route §5.6 designed: the card answers the context-menu key.
+    const hit = host.querySelector<HTMLButtonElement>(".board-card__hit")!;
+    act(() => hit.focus());
+    act(() => {
+      hit.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "F10", shiftKey: true, bubbles: true }),
+      );
+    });
+    expect(host.querySelector(".board-card__menu")).not.toBeNull();
+    act(() => {
+      host
+        .querySelector(".board-card__menu")!
+        .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(host.querySelector(".board-card__menu")).toBeNull();
+    // Escape used to drop focus to <body>; it returns to the card now.
+    expect(document.activeElement).toBe(hit);
   });
   it("focuses the first menu row on open and dismisses on an outside press", () => {
     const { host } = mount(card());

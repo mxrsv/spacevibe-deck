@@ -43,7 +43,26 @@ function accessibleName(card: BoardCard): string {
 export function AgentBoardCard({ card, actions, tabIndex, onFocusRequest }: AgentBoardCardProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const articleRef = useRef<HTMLElement>(null);
+  const hitRef = useRef<HTMLButtonElement>(null);
   const firstMenuItemRef = useRef<HTMLButtonElement>(null);
+
+  // The keyboard reaches the actions through `More` alone (spec §5.6): the
+  // hover column left the Tab order after the eye pass counted 27 stops
+  // between the grid and the panel, three per card. `More` is therefore
+  // opened the way a context menu is — Shift+F10 or the ContextMenu key, on
+  // the card itself — and closing it hands focus back to the card, never to
+  // <body> as it did before.
+  const closeMenu = (): void => {
+    setMenuOpen(false);
+    hitRef.current?.focus();
+  };
+  const onCardKey = (event: KeyboardEvent): void => {
+    const contextMenu = event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey);
+    if (!contextMenu || menuOpen) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setMenuOpen(true);
+  };
 
   // Reachable only after tabbing in otherwise (review finding #6): focus the
   // menu's first row on open, and let a press outside the card dismiss it —
@@ -64,6 +83,7 @@ export function AgentBoardCard({ card, actions, tabIndex, onFocusRequest }: Agen
     <button
       type="button"
       class="iconbtn"
+      tabIndex={-1}
       data-action="restart"
       aria-label={`Restart ${card.name}`}
       onClick={(event) => {
@@ -77,6 +97,7 @@ export function AgentBoardCard({ card, actions, tabIndex, onFocusRequest }: Agen
     <button
       type="button"
       class="iconbtn"
+      tabIndex={-1}
       data-action="stop"
       aria-label={`Stop ${card.name}`}
       onClick={(event) => {
@@ -97,8 +118,10 @@ export function AgentBoardCard({ card, actions, tabIndex, onFocusRequest }: Agen
       data-departed={card.departed ? "" : undefined}
       data-menu={menuOpen ? "open" : undefined}
       aria-current={card.selected ? "true" : undefined}
+      onKeyDown={onCardKey}
     >
       <button
+        ref={hitRef}
         type="button"
         class="board-card__hit"
         tabIndex={tabIndex}
@@ -107,7 +130,7 @@ export function AgentBoardCard({ card, actions, tabIndex, onFocusRequest }: Agen
         onDblClick={() => actions.onOpenInStage(card)}
         onFocus={() => onFocusRequest(card)}
       />
-      <div class="board-card__row">
+      <div class="board-card__row board-card__row--head">
         <RailStatusMark state={card.state} />
         <span class="board-label board-card__state">{word}</span>
         <span class="board-card__num">{formatRank(card.rank)}</span>
@@ -118,7 +141,11 @@ export function AgentBoardCard({ card, actions, tabIndex, onFocusRequest }: Agen
       </div>
       <div class="board-card__where">{card.where}</div>
       <div class="board-card__what" data-kind={card.what.kind}>
-        {card.what.kind === "task" && <span class="board-card__what-prefix">Task</span>}
+        {card.what.kind === "task" && (
+          <>
+            <span class="board-card__what-prefix">Task</span>{" "}
+          </>
+        )}
         {card.what.text}
       </div>
       <div class="board-card__meta">{`up ${card.up === "" ? "--" : card.up} · ${card.changed === "" ? "--" : card.changed}`}</div>
@@ -127,6 +154,7 @@ export function AgentBoardCard({ card, actions, tabIndex, onFocusRequest }: Agen
         <button
           type="button"
           class="iconbtn"
+          tabIndex={-1}
           data-action="open"
           aria-label={`Open ${card.name} in stage`}
           onClick={(event) => {
@@ -139,6 +167,7 @@ export function AgentBoardCard({ card, actions, tabIndex, onFocusRequest }: Agen
         <button
           type="button"
           class="iconbtn"
+          tabIndex={-1}
           data-action="more"
           aria-label={`More actions for ${card.name}`}
           aria-haspopup="menu"
@@ -159,7 +188,7 @@ export function AgentBoardCard({ card, actions, tabIndex, onFocusRequest }: Agen
             if (event.key === "Escape") {
               // The Board's own Escape (panel, then step back) must not fire too.
               event.stopPropagation();
-              setMenuOpen(false);
+              closeMenu();
             }
           }}
         >
