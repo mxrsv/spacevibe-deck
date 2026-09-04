@@ -289,6 +289,16 @@ ends the whole session. **PTY ownership AND an R6 contract — a fork, resolved 
 
 Append to `electron/pty/manager.test.ts`:
 
+**The two fixtures below replace the ones an earlier draft carried, which tested the wrong
+thing.** `foregroundProcess` returns the SHELL's own row when nothing else holds the tty
+(`tpgid` is the shell's pgid, so the leader IS the shell), which means "bare shell" is
+`group === shellPid`, not `null` — `null` means the tty was missing from the table
+altogether. The old "signals" case used `{ pid: 4242, group: 4242 }`, which equals the fake
+pty's pid and would have hit the implementation's own shell-is-foreground guard; the old
+"bare shell" case used `null` and never exercised that guard at all. Use a group DIFFERENT
+from the pty's pid for the signal case, `group === pty.pid` for bare shell, and add a
+third case for a reaped leader (`group: null`).
+
 **`PtyManagerDeps` has no `platform` seam** — `electron/pty/manager.ts:49-57` is
 `emitToOwner` / `register` / `unregister` / `assertOwner`, and `platform()` is a private
 function at `:24-26`. Adding a seam there is a PTY-ownership fork this plan does not
@@ -319,18 +329,42 @@ let foreground: { pid: number; group: number; name: string } | null = {
 
 describe("killForeground", () => {
   it("signals the foreground GROUP and spares the shell's own", async () => {
-    foreground = { pid: 4242, group: 4242, name: "claude" };
+    // A group DIFFERENT from the pty's own pid: a real foreground job.
+    foreground = { pid: 5150, group: 5150, name: "claude" };
     const manager = /* this suite's own construction — see the top of the file */;
     const id = manager.spawn("main", { cols: 80, rows: 24, cwd: null });
     await manager.killForeground("main", id);
     // The pgid is resolved in MAIN: a pgid never crosses IPC, and signalling a
     // group MEMBER's pid would hit nothing. `null` is the shell's own group,
     // deliberately spared — that is the whole difference from `kill`.
-    expect(terminateSpy).toHaveBeenCalledWith(4242, null);
+    expect(terminateSpy).toHaveBeenCalledWith(5150, null);
+  });
+
+  it("leaves the pane itself alive — Stop is not close", async () => {
+    // Without this, an implementation that copy-pasted `terminate()` passes on
+    // the `null` second argument alone: it would signal the right group AND
+    // kill the pty.
+    foreground = { pid: 5150, group: 5150, name: "claude" };
+    const manager = /* … */;
+    const id = manager.spawn("main", { cols: 80, rows: 24, cwd: null });
+    await manager.killForeground("main", id);
+    expect(fakePty.kill).not.toHaveBeenCalled();
+  });
+
+  it("signals nothing when the leader was reaped and members still hold the tty", async () => {
+    // `group: null` is NOT a bare shell — it is an unresolvable group, and a
+    // member's pid is not a group id.
+    foreground = { pid: 5150, group: null, name: "claude" };
+    const manager = /* … */;
+    const id = manager.spawn("main", { cols: 80, rows: 24, cwd: null });
+    await manager.killForeground("main", id);
+    expect(terminateSpy).not.toHaveBeenCalled();
   });
 
   it("does nothing when the pane is already a bare shell", async () => {
-    foreground = null;
+    // The shell IS the foreground group — that is what a bare shell looks
+    // like, not a null group.
+    foreground = { pid: FAKE_PTY_PID, group: FAKE_PTY_PID, name: "zsh" };
     const manager = /* … */;
     const id = manager.spawn("main", { cols: 80, rows: 24, cwd: null });
     await manager.killForeground("main", id);
@@ -645,7 +679,11 @@ Create `src/terminal/pane-restart.ts`:
 ```ts
 import { buildResumeCommand } from "../lib/agent-resume";
 import { applyResumeFlags } from "../lib/launch-command";
-import type { CustomAgent } from "../settings/settings-schema";
+// `CustomAgent` lives in `lib/agent-catalog`. `settings-schema.ts` IMPORTS it
+// (`:7`) and never re-exports it, so the obvious-looking path does not compile;
+// `lib/agent-resume.ts:7` — the module right beside this one — takes it from
+// the catalog for the same reason.
+import type { CustomAgent } from "../lib/agent-catalog";
 
 export interface RestartInput {
   /** The agent that was running — `PaneView.lastAgent`, not the live one. */
