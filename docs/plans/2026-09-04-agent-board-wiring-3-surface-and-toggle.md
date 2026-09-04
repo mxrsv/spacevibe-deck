@@ -382,15 +382,17 @@ The surface takes `view` as a prop from here rather than calling the hook itself
 panel state and the rendered grid can never disagree about which card is selected. Adjust
 `AgentBoardSurfaceProps` accordingly: `{ view, actions, panel }`.
 
-Add the exclusion effect beside the file/browser one (`app.tsx:902` is the existing
-`activeFileTab.value !== null && browserSurfaceActive.value` guard). **It must run in
-BOTH directions**: the existing file↔browser effect exists precisely because a click that
-reaches one store directly — an explorer row, a chip — never goes through
-`composeSurfaceStrip`'s mutual exclusion.
+Add the exclusion effect beside the file/browser one (`App`'s existing
+`activeFileTab.value !== null && browserSurfaceActive.value` guard — find it by that
+expression, not by line number). That effect exists because a click reaching one store
+directly — an explorer row, a chip — never goes through `composeSurfaceStrip`'s mutual
+exclusion, and the Board needs the same backstop.
 
-**The Board yields.** One effect, with the winner stated rather than left to whichever
-signal moved last — a document and the browser are opened by naming a THING (a file, a
-page) and the Board by naming a VIEW, so the Board is the one that steps back:
+**One effect, and the Board yields.** The winner is stated rather than left to whichever
+signal moved last: a document and the browser are opened by naming a THING (a file, a
+page) and the Board by naming a VIEW, so the Board is the one that steps back. Do not
+write the mirror image — a Board that won here would close the document the user just
+opened.
 
 
 
