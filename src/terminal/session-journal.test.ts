@@ -20,6 +20,7 @@ import {
   type FileSurfaceState,
 } from "../files/file-surface-store";
 import { persistError } from "../chrome/events";
+import { agentBoardOpen, openAgentBoard, resetAgentBoardStore } from "../ui/agent-board-store";
 
 const LEAF = { type: "leaf" } as const;
 const DEBOUNCE_MS = 1000;
@@ -28,7 +29,7 @@ function tab(workspacePath: string | null): SessionTab {
   return {
     workspacePath,
     layout: LEAF,
-    panes: [{ cwd: "/w/a", agent: "claude", launchCommand: null }],
+    panes: [{ cwd: "/w/a", agent: "claude", launchCommand: null, taskPrompt: null }],
     name: null,
     dotColor: null,
   };
@@ -85,6 +86,9 @@ describe("session journal", () => {
 
   afterEach(() => {
     resetSessionJournal();
+    // The Board store is a window-scoped singleton, so a case that opened it
+    // would leave every later `toMatchObject` in this file reading `true`.
+    resetAgentBoardStore();
     vi.useRealTimers();
   });
 
@@ -317,6 +321,40 @@ describe("session journal", () => {
     await clearWindowRecord("secondary");
     records = await readWindowRecords();
     expect(records.has("secondary")).toBe(false);
+  });
+
+  describe("agentBoardOpen", () => {
+    it("writes the board's open state while the window holds tabs", async () => {
+      const { store, data } = createFakeStore();
+      await initSessionJournal(deps({ isMain: true, store, capture: () => [tab("/w")] }));
+      openAgentBoard();
+      await flushSessionJournal();
+      expect((data.get("window:main") as { agentBoardOpen: boolean }).agentBoardOpen).toBe(true);
+    });
+
+    it("rewrites it false with no tabs", async () => {
+      const { store, data } = createFakeStore();
+      await initSessionJournal(deps({ isMain: true, store, capture: () => [] }));
+      openAgentBoard();
+      await flushSessionJournal();
+      // Zero tabs = no Board: the chip cannot render and the action is scope
+      // "pane", so a remembered `true` would restore a surface with no way out.
+      expect((data.get("window:main") as { agentBoardOpen: boolean }).agentBoardOpen).toBe(false);
+    });
+
+    it("re-runs the write effect when only the board's state moved", async () => {
+      const { store, data } = createFakeStore();
+      await initSessionJournal(deps({ isMain: true, store, capture: () => [tab("/w")] }));
+      // The first debounced write lands with the board closed...
+      await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
+      expect((data.get("window:main") as { agentBoardOpen: boolean }).agentBoardOpen).toBe(false);
+      // ...and opening the chip is the ONLY signal that moves before the next
+      // one, so this fails unless the effect reads `agentBoardOpen`.
+      openAgentBoard();
+      await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
+      expect((data.get("window:main") as { agentBoardOpen: boolean }).agentBoardOpen).toBe(true);
+      expect(agentBoardOpen.value).toBe(true);
+    });
   });
 
   describe("sessionRestoreMarker", () => {

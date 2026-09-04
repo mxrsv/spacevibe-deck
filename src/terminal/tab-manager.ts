@@ -9,7 +9,7 @@ import {
   type PaneAgent,
   type PaneProcessInfo,
 } from "../lib/process-info";
-import type { SessionTab } from "../lib/session-schema";
+import { capTaskPrompt, type SessionTab } from "../lib/session-schema";
 import type { DetachTarget } from "./pane-detach";
 import { defaultTransferClient } from "./transfer-client";
 import { normalizeWorkspacePath, workspaceLabel } from "../lib/workspace-label";
@@ -52,7 +52,7 @@ import { confirmClose } from "./close-guard";
 import { createCloseCoordinator } from "./close-coordinator";
 import { activeAfterClose } from "./tab-close";
 import { freshCwd, freshPaneInfo } from "./pane-info";
-import { forgetTaskPrompt, noteTaskPrompt } from "./board-task-prompts";
+import { forgetTaskPrompt, noteTaskPrompt, paneTaskPrompts } from "./board-task-prompts";
 import {
   launchClearsDraft,
   promptReadyToSend,
@@ -954,6 +954,17 @@ export function createTabManager(
         launchCommandByPane.set(id, launchCommand);
       }
     }
+    // Spec §11.2: a restored pane keeps the task its card was started with.
+    // The intent carries the prompts because session restore knows leaves, not
+    // pane ids; this is the one place the two meet. Safe against `syncViews`'s
+    // generation forget — a fresh pane's FIRST agent is not a replacement, so
+    // nothing clears what is recorded here.
+    paneIds.forEach((id, index) => {
+      const prompt = intent.panePrompts?.[index];
+      if (prompt != null) {
+        noteTaskPrompt(id, prompt);
+      }
+    });
     launcher.arm(
       paneIds.map((id, index) => ({
         id,
@@ -1281,6 +1292,12 @@ export function createTabManager(
     return launchCommandByPane.get(paneId) ?? null;
   }
 
+  /** This pane's task prompt as the session schema will accept it back. */
+  function capturedTaskPrompt(paneId: number): string | null {
+    const prompt = paneTaskPrompts.value.get(paneId);
+    return prompt === undefined ? null : capTaskPrompt(prompt);
+  }
+
   /**
    * The `New` row dropped onto a pane: a pane docked INTO the active tab,
    * not a new tab. Every other agent launch materializes a tab, so this is
@@ -1383,6 +1400,12 @@ export function createTabManager(
           // falls back to the bare resume command. Cross-window transfer is a
           // `transfer-client.ts` change and a separate decision.
           launchCommand: launchCommandFor(id),
+          // Capped here rather than at the store: the cap is the SCHEMA's
+          // bound on what a journal write may cost, and the live map has no
+          // reason to hold a shortened copy of what the pane was actually
+          // sent. Same limit as `launchCommand` above — a detached pane's
+          // prompt does not travel with it.
+          taskPrompt: capturedTaskPrompt(id),
         };
       });
       return [

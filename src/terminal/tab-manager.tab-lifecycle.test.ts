@@ -10,6 +10,8 @@ import { DEFAULT_SETTINGS } from "../settings/settings-schema";
 import { sendAgentNotification } from "../lib/native-notification";
 import { initializeDesktopEnvironment, resetDesktopEnvironmentForTests } from "../lib/platform";
 import { flush, freshWindowFocusController, processInfo, setup } from "./tab-manager.fixtures";
+import { noteTaskPrompt, resetTaskPrompts } from "./board-task-prompts";
+import { MAX_TASK_PROMPT_BYTES, TASK_PROMPT_CUT_MARK } from "../lib/session-schema";
 
 // Task 23: the production-default notifier sends through this adapter. Mock
 // it at the module boundary so NO test can ever reach the real Tauri
@@ -335,7 +337,7 @@ describe("createTabManager captureSession (session journal)", () => {
       {
         workspacePath: "/w/a",
         layout: { type: "leaf" },
-        panes: [{ cwd: "/w/a", agent: "claude", launchCommand: null }],
+        panes: [{ cwd: "/w/a", agent: "claude", launchCommand: null, taskPrompt: null }],
         // Always null since 2026-08-16: `renameTab` went with `TabPopover`,
         // so nothing can set a name any more. The FIELD stays because the
         // snapshot shape is shared with the transfer payload.
@@ -345,11 +347,32 @@ describe("createTabManager captureSession (session journal)", () => {
       {
         workspacePath: null,
         layout: { type: "leaf" },
-        panes: [{ cwd: null, agent: null, launchCommand: null }],
+        panes: [{ cwd: null, agent: null, launchCommand: null, taskPrompt: null }],
         name: null,
         dotColor: null,
       },
     ]);
+  });
+
+  it("captures the pane's task prompt, capped at the schema's byte bound", async () => {
+    resetTaskPrompts();
+    const infos = new Map<number, PaneProcessInfo>([
+      [1, processInfo(1, "/w/a", "claude", "agent", "claude")],
+    ]);
+    const { tm } = setup({ infos });
+    await tm.openFromPreset({ type: "leaf" }, ["/w/a"], { workspacePath: "/w/a" });
+    await flush();
+    const paneId = tabViews.value[0].panes?.[0].paneId ?? -1;
+    // Past the cap on purpose: the journal is rewritten on a debounce, so an
+    // uncapped field would let one paste dominate every write.
+    noteTaskPrompt(paneId, "z".repeat(MAX_TASK_PROMPT_BYTES + 10));
+    const prompt = tm.captureSession()[0].panes[0].taskPrompt ?? "";
+    expect(prompt.endsWith(TASK_PROMPT_CUT_MARK)).toBe(true);
+    expect(new TextEncoder().encode(prompt).length).toBeLessThanOrEqual(
+      MAX_TASK_PROMPT_BYTES + new TextEncoder().encode(TASK_PROMPT_CUT_MARK).length,
+    );
+    tm.dispose();
+    resetTaskPrompts();
   });
 });
 

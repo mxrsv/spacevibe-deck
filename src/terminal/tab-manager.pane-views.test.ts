@@ -69,6 +69,7 @@ beforeEach(() => {
 // null unless `kind === "agent"` (`process-info.ts:108-110`), so a fixture
 // missing it can never produce a `lastAgent`.
 const CWD = "/Users/deck/deck";
+const LEAF = { type: "leaf" } as const;
 const agentInfo = (id: number, agent: string): PaneProcessInfo =>
   processInfo(id, CWD, agent, "agent", agent);
 const shellInfo = (id: number): PaneProcessInfo => processInfo(id, CWD, "zsh", "idle-shell", null);
@@ -185,6 +186,25 @@ describe("PaneView ordinals, start time and last agent", () => {
       tm.dispose();
       vi.useRealTimers();
     }
+  });
+
+  it("takes a restored pane's task prompt from the intent, zipped to leaves", async () => {
+    // The other half of session restore's round trip: `restoreSession` has no
+    // pane ids (`materialize` answers a boolean), so it hands the prompts in
+    // zipped to leaves the way `paneCommands` already travels, and THIS layer
+    // is where a leaf index becomes a pane id.
+    const { tm } = setup({});
+    await tm.materialize({
+      layout: { type: "split", direction: "row", ratio: 0.5, first: LEAF, second: LEAF },
+      cwds: [CWD, CWD],
+      panePrompts: ["Ship the rail", null],
+    });
+    await flush();
+    const ids = (tabViews.value[0].panes ?? []).map((pane) => pane.paneId);
+    expect(ids).toHaveLength(2);
+    expect(paneTaskPrompts.value.get(ids[0])).toBe("Ship the rail");
+    expect(paneTaskPrompts.value.has(ids[1])).toBe(false);
+    tm.dispose();
   });
 
   it("carries the tracker's own confidence, never a guess", async () => {
