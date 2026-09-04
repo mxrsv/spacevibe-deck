@@ -198,6 +198,18 @@ session in the test PTY. After the run, prove the isolation held by checking tha
 real `~/Library/Application Support/Electron/workspaces.json` mtime did not change, and
 paste that check.
 
+**The three steps most likely to fail, in order** — everything up to here rests on suites
+and typechecks, and this walk is the first evidence of a different class:
+
+- **Step 6, Restart resuming the RIGHT conversation.** Check the id in the agent's own
+  session list, not in Deck. This is where `lastSessionId` either works or silently
+  degrades to "latest", and a wrong-but-plausible conversation looks like success.
+- **Step 5, Stop leaving the pane alive.** The card must stay, turn `ended`, and only
+  offer Restart once the classifier's poll has seen the shell — not immediately.
+- **Step 2, leaving the Board restoring the sidebar the user actually had.** Test it with
+  the sidebar already collapsed BEFORE opening the Board: the surface must give back that
+  state, not an expanded one.
+
 Walk, and record each result with a screenshot:
 
 1. **⌘⇧O opens the Board.** The chip appears in the strip in open order; the surface

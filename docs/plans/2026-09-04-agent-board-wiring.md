@@ -88,6 +88,25 @@ edits:
   the feature on the only host that has it. Host absence is expressed by an **optional**
   member (`sessionCwds?` at `:30` is the precedent) and an optional call at the call site.
 
+## Reviewing a task's diff — the one heuristic that would have caught these
+
+Gate 2 blocked three defects in this plan. **Only one of them was a type error.** The
+other two compiled, would have passed their own tests, and were wrong at runtime:
+
+- Restart read `paneSessionIds`, a map another module **empties** at the exact transition
+  after which Restart is offered.
+- `autoSend: true` would have pressed Enter on a security dialog, because the gate it
+  trusted has no `hasRun` input.
+
+Both were invisible in the diff alone. They only appear when the diff is read against the
+runtime state of a module it does not touch. So, for every task review:
+
+> **When a diff READS a map, store or signal owned by another module, go find that
+> module's write site AND its delete/clear site before accepting the read.** Ask when the
+> value is populated relative to when this code runs, and who removes it.
+
+That is the rule that finds this class. A reviewer who only reads the diff will not.
+
 ## The test harness — the real one
 
 A plan review (2026-09-04) found the first draft citing helpers that do not exist. These
