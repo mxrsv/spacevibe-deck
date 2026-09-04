@@ -75,6 +75,13 @@ export interface PaneView {
    */
   readonly lastAgent?: PaneAgent;
   /**
+   * The session id this pane's agent was running when it LEFT (spec §11.11).
+   * Restart resumes THAT conversation, and it cannot be read off the live
+   * pairing: `session-tail-store` drops that one at the very transition —
+   * agent → shell — after which Restart starts being offered.
+   */
+  readonly lastSessionId?: string;
+  /**
    * Whether the pane's current state was ANNOUNCED by the agent or inferred by
    * Deck (spec §11.8) — the trust audit's own bit, reaching one pixel: the
    * panel's `State` row (`WORKING · inferred`).

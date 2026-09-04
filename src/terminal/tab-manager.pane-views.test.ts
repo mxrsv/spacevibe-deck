@@ -13,6 +13,12 @@ import {
   setupControllable,
 } from "./tab-manager.fixtures";
 import { noteTaskPrompt, paneTaskPrompts, resetTaskPrompts } from "./board-task-prompts";
+import {
+  installSessionTailSync,
+  noteResumedPane,
+  paneSessionIds,
+  resetSessionTailStore,
+} from "./session-tail-store";
 import { activeTabIndex, tabViews } from "./tabs-store";
 
 // The production-default notifier sends through this adapter, and an
@@ -21,6 +27,26 @@ import { activeTabIndex, tabViews } from "./tabs-store";
 // real Tauri notification API, whatever the `agentNotifications` setting says.
 vi.mock("../lib/native-notification", () => ({
   sendAgentNotification: vi.fn(),
+}));
+
+// `lastSessionId` is the one projected field this layer does not compute: it
+// is read off the session tail store, which only runs on a host that HAS the
+// `session_tail` channel. Both facades are mocked exactly as
+// `session-tail-store.test.ts` mocks them — `available` is read at call time
+// inside `installSessionTailSync`, and `sessionTails` has to answer a pairing
+// without touching the bridge. `addWorktree` is stubbed alongside it because
+// other modules import it from the same facade.
+const tailHost = vi.hoisted(() => ({
+  sessionTails: vi.fn(async () => [{ id: "sess-abc", tail: "what claude said", model: null }]),
+}));
+
+vi.mock("../host/worktree-host", () => ({
+  available: true,
+  addWorktree: async () => ({ ok: false, error: "unknown" }),
+}));
+
+vi.mock("../host/session-tail-host", () => ({
+  sessionTails: () => tailHost.sessionTails(),
 }));
 
 // `init()` installs the file-drop listener and reads window focus, both of
@@ -59,6 +85,9 @@ beforeEach(() => {
   // Pane ids restart at 1 in every case, so a prompt left by an earlier one
   // would satisfy this file's assertions for free.
   resetTaskPrompts();
+  // Same reason, one store over: a `lastSessionId` left by an earlier case
+  // would satisfy this file's assertion for free.
+  resetSessionTailStore();
   windowFocus = freshWindowFocusController();
   settings.value = DEFAULT_SETTINGS;
   vi.mocked(sendAgentNotification).mockClear();
@@ -205,6 +234,54 @@ describe("PaneView ordinals, start time and last agent", () => {
     expect(paneTaskPrompts.value.get(ids[0])).toBe("Ship the rail");
     expect(paneTaskPrompts.value.has(ids[1])).toBe(false);
     tm.dispose();
+  });
+
+  it("carries the session id the agent was running when it left", async () => {
+    // Spec §11.11. The tail store deletes a pane's LIVE pairing at the
+    // agent → shell transition, which is exactly when the Board starts
+    // offering Restart — so the projection reads the id the store kept on its
+    // way out, never `paneSessionIds`.
+    vi.useFakeTimers();
+    const infos = new Map<number, PaneProcessInfo>();
+    const { tm } = setupControllable(infos);
+    let stopTails: (() => void) | null = null;
+    try {
+      await tm.materialize({ layout: null, cwds: [CWD] });
+      await tm.init();
+      await vi.advanceTimersByTimeAsync(0);
+      const paneId = tabViews.value[0].panes?.[0].paneId ?? -1;
+      stopTails = installSessionTailSync();
+
+      infos.set(paneId, agentInfo(paneId, "claude"));
+      // A pane that has never reached `working` has `hasRun: false`, and the
+      // store asks nothing about one — unless a restore path has said it
+      // continues an existing conversation. That mark is what earns this pane
+      // its one question, and the workspace path is read back rather than
+      // guessed, because the mark is keyed on the TAB's own spelling of it.
+      noteResumedPane(tabViews.value[0].workspacePath, "claude");
+      // TWO polls for every step, because the two layers are not in step: the
+      // poll publishes `tabViews` synchronously, and only then does the tail
+      // store's own 300ms debounce start. The first advance lands the pane's
+      // new process, the second lets the store answer for it.
+      await vi.advanceTimersByTimeAsync(2000);
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(paneSessionIds.value.get(paneId)).toBe("sess-abc");
+
+      infos.set(paneId, shellInfo(paneId)); // the agent left; the shell is back
+      // Same two-step, one layer further: the first poll publishes
+      // `agent: null` while the field is still empty, the store forgets on its
+      // debounce, and the next poll's `syncViews` projects what it kept.
+      await vi.advanceTimersByTimeAsync(2000);
+      await vi.advanceTimersByTimeAsync(2000);
+      const gone = tabViews.value[0].panes?.[0];
+      expect(gone?.agent).toBeNull();
+      expect(paneSessionIds.value.get(paneId)).toBeUndefined();
+      expect(gone?.lastSessionId).toBe("sess-abc");
+    } finally {
+      stopTails?.();
+      tm.dispose();
+      vi.useRealTimers();
+    }
   });
 
   it("carries the tracker's own confidence, never a guess", async () => {

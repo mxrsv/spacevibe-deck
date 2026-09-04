@@ -54,6 +54,7 @@ import { createCloseCoordinator } from "./close-coordinator";
 import { activeAfterClose } from "./tab-close";
 import { freshCwd, freshPaneInfo } from "./pane-info";
 import { forgetTaskPrompt, noteTaskPrompt, paneTaskPrompts } from "./board-task-prompts";
+import { lastSessionIdFor } from "./session-tail-store";
 import {
   launchClearsDraft,
   promptReadyToSend,
@@ -374,6 +375,11 @@ export function createTabManager(
           ordinal: paneOrdinalById.get(id),
           startedAt: generation?.startedAt,
           lastAgent: generation?.agent,
+          // Read from the tail store rather than tracked here: it is the only
+          // module that knows which conversation a pane was in, and the only
+          // one that sees the moment that knowledge is about to be dropped
+          // (spec §11.11).
+          lastSessionId: lastSessionIdFor(id),
           // The tracker's own trust bit, projected rather than re-derived —
           // `snap` is the same snapshot `attention` and `phase` come from, so
           // this costs no second lookup.
