@@ -15,6 +15,7 @@ import { defaultTransferClient } from "./transfer-client";
 import { normalizeWorkspacePath, workspaceLabel } from "../lib/workspace-label";
 import { nextOpenSequence, UNSEQUENCED } from "../lib/open-sequence";
 import { mergeStripOrder, type StripSlot } from "../lib/strip-order";
+import { lastRows, stripAnsiSequences } from "../lib/strip-ansi-sequences";
 import { sendAgentNotification } from "../lib/native-notification";
 import { getDesktopEnvironment } from "../lib/platform";
 import { BUILT_IN_PRESET } from "../lib/preset-schema";
@@ -1466,6 +1467,37 @@ export function createTabManager(
   }
 
   /**
+   * The Agent Board panel's snapshot of one pane (spec §11.5, DL-34.6).
+   *
+   * Resolved by pane id through `ownerOf`, never through the active tab: a
+   * hidden tab is `display: none` and its xterm instances are all still alive,
+   * which is what lets selecting a card leave the tab and the active pane
+   * where they are (spec §5.4).
+   *
+   * The shaping happens HERE rather than in the terminal layer, so
+   * `serializeScrollback` keeps answering what the buffer holds —
+   * `pane-detach.ts` replays those escapes when a pane travels. `lines` is
+   * both the addon's scrollback depth and the row cap: the addon always adds
+   * the whole viewport on top of the rows it was asked for, so the raw string
+   * runs past `lines` and usually ends in blank rows (spec §7.3).
+   */
+  function serializePane(paneId: number, lines: number): string | null {
+    const raw = ownerOf(paneId)?.manager.serializePane(paneId, lines) ?? null;
+    return raw === null ? null : lastRows(stripAnsiSequences(raw), lines);
+  }
+
+  /**
+   * Whether this window still has that pane, with a PTY that is running.
+   *
+   * Two facts in one answer on purpose: a caller asking "can this pane still
+   * be acted on" needs both, and a pane the window never held is not alive in
+   * any sense.
+   */
+  function paneAlive(paneId: number): boolean {
+    return ownerOf(paneId)?.manager.paneAlive(paneId) ?? false;
+  }
+
+  /**
    * The tracker's read side (gate 2). One function, used by `injectIntoPane`
    * below AND returned on the interface, so the gate and any future reader can
    * never disagree about where a pane's attention comes from.
@@ -2759,6 +2791,8 @@ export function createTabManager(
     },
     paneAttention,
     acknowledgePane,
+    serializePane,
+    paneAlive,
     injectIntoPane,
     newTab,
     movePaneToNewWindow,

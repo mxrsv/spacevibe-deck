@@ -49,6 +49,15 @@ function rows(card: BoardCard): readonly Row[] {
 
 const REPLY_MAX_ROWS = 4;
 
+/**
+ * Rows of scrollback the snapshot carries (spec §7.3, DL-34.6). Forty reads as
+ * activity without becoming a second terminal, and `.board-panel__snapshot`'s
+ * own `max-height: 40vh` scrolls whatever does not fit. It lives here rather
+ * than beside the seam because it is a fact about this treatment: the number
+ * and the CSS that bounds it have to move together.
+ */
+export const BOARD_SNAPSHOT_LINES = 40;
+
 export function AgentBoardPanel({
   card,
   state,

@@ -11,7 +11,7 @@ import type { InjectOutcome } from "../prompts/inject";
 import type { PtyClient } from "../terminal/pty-client";
 import { stepAgentBoardBack } from "./agent-board-store";
 import type { BoardCard } from "./agent-board-model";
-import type { BoardPanelState } from "./agent-board-panel";
+import { BOARD_SNAPSHOT_LINES, type BoardPanelState } from "./agent-board-panel";
 import type { BoardHostActions } from "./agent-board-surface";
 
 /**
@@ -19,13 +19,11 @@ import type { BoardHostActions } from "./agent-board-surface";
  * `Pick<TabManager, …>`.
  *
  * `Pick<T, K>` requires `K extends keyof T`, and the seams the later tasks add
- * do not exist on `TabManager` yet — `acknowledgePane` arrives in Task 9,
- * `serializePane` and `paneAlive` in Task 10, `restartPane` in Task 13. A
- * `Pick` naming them would not compile today. Declared structurally,
- * `TabManager` satisfies this as each seam lands and `App` keeps passing
- * `tabsRef.current`.
+ * do not exist on `TabManager` yet — `restartPane` is still to come. A `Pick`
+ * naming it would not compile today. Declared structurally, `TabManager`
+ * satisfies this as each seam lands and `App` keeps passing `tabsRef.current`.
  *
- * Only the three that exist today are declared. Every later task adds exactly
+ * Only the ones that exist today are declared. Every later task adds exactly
  * the method it implements, so `tsc` proves the seam arrived.
  */
 export interface BoardManagerSeams {
@@ -36,6 +34,14 @@ export interface BoardManagerSeams {
     text: string,
     opts: { readonly autoSend: boolean; readonly expectedAgent: string | null },
   ): Promise<InjectOutcome>;
+  /**
+   * Shipped on `TabManager` by Task 9 and declared here now, because this file
+   * was held by another implementer while that task ran. Nothing calls it
+   * until Task 11's `onReply`, and only on a `sent` outcome.
+   */
+  acknowledgePane(paneId: number): void;
+  serializePane(paneId: number, lines: number): string | null;
+  paneAlive(paneId: number): boolean;
 }
 
 /**
@@ -122,18 +128,29 @@ export function createBoardActions(deps: BoardActionDeps): BoardHostActions {
      * one — `closePaneAt`'s own contract, decided from `paneCount()`, never
      * from the Board's card count.
      *
-     * The selection is cleared only when it NAMED this pane: a panel about a
-     * pane that is gone is a panel about nothing, while clearing it
-     * unconditionally would shut a panel the user is reading about another
-     * card. It is read after the close resolves rather than captured before,
-     * since the busy dialog `closePaneAt` may raise gives the user time to
-     * select something else.
+     * The selection is cleared only when it NAMED this pane AND the pane
+     * actually went: a panel about a pane that is gone is a panel about
+     * nothing, while clearing it unconditionally would shut a panel the user
+     * is reading about another card — or one they just kept. Both facts are
+     * read after the close resolves rather than captured before, since the
+     * busy dialog `closePaneAt` may raise gives the user time to select
+     * something else.
      */
     onClose: (card) => {
       void deps.manager?.closePaneAt(card.tabIndex, card.paneId).then(() => {
-        if (deps.selectedPaneId() === card.paneId) {
-          deps.clearSelection();
+        if (deps.selectedPaneId() !== card.paneId) {
+          return;
         }
+        // `closePaneAt` cannot say whether it closed anything: a completed
+        // close, a DECLINED busy dialog, a stale index and a pane that is not
+        // a member of that tab all resolve `void` (`close-coordinator.ts`,
+        // three early returns). Ask the pane instead — clearing a panel about
+        // a card the user just chose to KEEP is the failure this guards, and
+        // it is exactly what a cancelled close produced.
+        if (deps.manager?.paneAlive(card.paneId) === true) {
+          return;
+        }
+        deps.clearSelection();
       });
     },
     onReply: () => {},
@@ -157,16 +174,36 @@ export function createBoardActions(deps: BoardActionDeps): BoardHostActions {
 }
 
 /**
- * The panel's live state for the selected card (spec §7). Task 10 fills the
- * snapshot, Task 11 the reply fields; a null card is the closed panel, which
- * can have nothing in flight of its own.
+ * The panel's live state for the selected card (spec §7). Task 11 fills the
+ * reply fields; a null card is the closed panel, which can have nothing in
+ * flight of its own and reads no buffer.
+ *
+ * Recomputed each render rather than cached: the snapshot is the pane's own
+ * live scrollback, and a card whose agent is mid-turn has to show that.
  */
 export function boardPanelState(deps: BoardActionDeps, card: BoardCard | null): BoardPanelState {
+  if (card === null) {
+    return {
+      snapshot: null,
+      replyEnabled: false,
+      replyNotice: null,
+      sending: false,
+      paneExited: false,
+    };
+  }
   return {
-    snapshot: null,
-    replyEnabled: false,
+    // Read by pane id, from whichever tab holds it — the pane does NOT have to
+    // be the manager's active one, and selecting a card deliberately does not
+    // make it so (spec §5.4). A hidden tab is `display: none`, so its xterm
+    // instances are all still alive and still answering.
+    snapshot: deps.manager?.serializePane(card.paneId, BOARD_SNAPSHOT_LINES) ?? null,
+    replyEnabled: false, // Task 11
     replyNotice: null,
-    sending: card === null ? false : deps.isSending(),
-    paneExited: false,
+    sending: deps.isSending(),
+    // NOT `snapshot === null`: an exited pane still holds its buffer and still
+    // answers, which is the point — the panel shows what the agent last said.
+    // `paneAlive` is the separate question. A manager that does not exist yet
+    // answers neither, so this stays false rather than claiming a death.
+    paneExited: deps.manager?.paneAlive(card.paneId) === false,
   };
 }

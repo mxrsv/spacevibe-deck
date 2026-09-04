@@ -91,9 +91,10 @@ function agentInfos(...ids: readonly number[]): Map<number, PaneProcessInfo> {
  * A pane factory that records what the manager did to each pane, over the
  * fixture's own `fakePane`.
  *
- * Deliberately built here rather than by widening `tab-manager.fixtures.ts`:
- * Task 10 owns the fixture's accumulating scrollback change, and a second
- * writer to that file would collide with it mid-plan.
+ * The `writes` map is what the cases below assert on, which is why the
+ * override stays even though the fixture's own pane now accumulates a real
+ * buffer: the buffer answers `serializeScrollback`, it does not report per-id
+ * what was written.
  */
 function recordingPanes(): {
   createPane: CreatePaneFn;
@@ -109,8 +110,8 @@ function recordingPanes(): {
       write(data) {
         writes.set(id, (writes.get(id) ?? "") + data);
       },
-      // What `serializeScrollback` would read from: the fixture's own pane
-      // returns "" (Task 10 makes it real), so the buffer is kept here.
+      // Kept in step with `write` above, so a pane built here answers its own
+      // recorded output rather than the base fake's separate buffer.
       serializeScrollback() {
         return writes.get(id) ?? "";
       },
@@ -154,6 +155,10 @@ describe("a pane in a tab that is not on the stage", () => {
     // pane, so its buffer is current when the panel reads it.
     pty.emitOutput(hidden, "from the hidden tab\r\n");
     expect(writes.get(hidden)).toContain("from the hidden tab");
+    // And the panel can READ it from there, which is the other half of the
+    // experiment: no selection seam is needed because the snapshot resolves by
+    // pane id, not through whichever tab holds the stage.
+    expect(tm.serializePane(hidden, 20)).toContain("from the hidden tab");
 
     tm.dispose();
   });
@@ -267,6 +272,85 @@ describe("acknowledgePane", () => {
     // manager's active pane.
     expect(activeTabIndex.value).toBe(1);
     expect(paneAt(0, 0).attention).toBe("none");
+
+    tm.dispose();
+  });
+});
+
+describe("serializePane and paneAlive", () => {
+  it("strips colour out of the snapshot", async () => {
+    const { tm, pty } = setup({ infos: agentInfos(1) });
+    await tm.materialize({ layout: null, cwds: ["/repo"] });
+    await tm.init();
+    await flush();
+    const id = paneAt(0, 0).paneId;
+
+    // A red word followed by a plain one. The escape is written as a JS
+    // escape on purpose — a literal control byte in a test file is invisible
+    // in a diff and unsearchable.
+    pty.emitOutput(id, "\x1b[31mred\x1b[0m plain\r\n");
+
+    const snapshot = tm.serializePane(id, 10);
+    expect(snapshot).not.toBeNull();
+    expect(snapshot).toContain("red plain");
+    expect(snapshot).not.toContain("\x1b");
+
+    tm.dispose();
+  });
+
+  it("keeps only the last rows, trailing blank ones trimmed", async () => {
+    const { tm, pty } = setup({ infos: agentInfos(1) });
+    await tm.materialize({ layout: null, cwds: ["/repo"] });
+    await tm.init();
+    await flush();
+    const id = paneAt(0, 0).paneId;
+
+    // The serialize addon answers the requested scrollback PLUS the whole
+    // viewport, so the raw string runs past `lines` and usually ends in blank
+    // rows. Spec §7.3: the panel shows the last N rows, trimmed.
+    pty.emitOutput(id, "one\r\ntwo\r\nthree\r\nfour\r\n\r\n\r\n");
+
+    expect(tm.serializePane(id, 2)).toBe("three\nfour");
+
+    tm.dispose();
+  });
+
+  it("answers null for a pane no tab holds", async () => {
+    const { tm } = setup({ infos: agentInfos(1) });
+    await tm.materialize({ layout: null, cwds: ["/repo"] });
+    await tm.init();
+    await flush();
+
+    expect(tm.serializePane(9999, 10)).toBeNull();
+    expect(tm.paneAlive(9999)).toBe(false);
+
+    tm.dispose();
+  });
+
+  it("still answers for a pane whose PTY exited, and paneAlive says it is gone", async () => {
+    const { tm, pty } = setup({ infos: agentInfos(1) });
+    await tm.materialize({ layout: null, cwds: ["/repo"] });
+    await tm.init();
+    await flush();
+    const id = paneAt(0, 0).paneId;
+    pty.emitOutput(id, "last words\r\n");
+    // The before-check is the discriminator: without it, "an exited pane still
+    // answers" passes trivially for a pane whose exit path never ran.
+    expect(tm.paneAlive(id)).toBe(true);
+
+    pty.emitExit(id);
+    await flush();
+
+    // The panel's whole job is showing what the agent last said — an exited
+    // pane keeps its buffer, so `serializePane` is NOT gated on the exit.
+    const snapshot = tm.serializePane(id, 40);
+    expect(snapshot).toContain("last words");
+    // `handleExit` writes its banner with a yellow SGR pair; the tab layer
+    // strips it, which proves the exit path ran AND that stripping reaches
+    // output the manager itself produced.
+    expect(snapshot).toContain("[Session ended");
+    expect(snapshot).not.toContain("\x1b");
+    expect(tm.paneAlive(id)).toBe(false);
 
     tm.dispose();
   });

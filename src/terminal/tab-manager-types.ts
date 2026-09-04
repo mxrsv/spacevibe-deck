@@ -190,6 +190,24 @@ export interface TabManager {
    */
   acknowledgePane(paneId: number): void;
   /**
+   * The Agent Board panel's snapshot of one pane (spec §11.5, DL-34.6): the
+   * newest `lines` rows of its scrollback as PLAIN text, trailing blank rows
+   * trimmed. Null for a pane no tab in this window holds.
+   *
+   * Resolved by pane id, never through the active tab — a hidden tab is
+   * `display: none` and its panes are all still alive, which is what lets
+   * selecting a card leave the tab and the active pane alone (spec §5.4). An
+   * EXITED pane still answers: the panel exists to show what the agent last
+   * said. `paneAlive` is the separate question.
+   */
+  serializePane(paneId: number, lines: number): string | null;
+  /**
+   * Whether this window still holds that pane AND its PTY is running (spec
+   * §7's disabled actions). False for an unknown pane, so a caller never has
+   * to ask both questions.
+   */
+  paneAlive(paneId: number): boolean;
+  /**
    * Paste `text` into `paneId`, then submit only when the triple gate still
    * holds (spec §7). Never throws: a failed gate degrades to `"pasted"`, a
    * failed paste to `"failed"`, an overlapping attempt to `"busy"`, and an

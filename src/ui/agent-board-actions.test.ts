@@ -13,6 +13,7 @@ import {
   type BoardManagerSeams,
 } from "./agent-board-actions";
 import type { BoardCard } from "./agent-board-model";
+import { BOARD_SNAPSHOT_LINES } from "./agent-board-panel";
 
 /** The one card these cases select; every field is a placeholder but `paneId`. */
 function card(paneId: number): BoardCard {
@@ -108,11 +109,7 @@ describe("onStop", () => {
     const closePaneAt = vi.fn();
     const deps = fakeDeps({
       pty: { killForeground },
-      manager: {
-        activateForAttention: vi.fn(),
-        closePaneAt,
-        injectIntoPane: vi.fn(),
-      },
+      manager: fakeManager({ closePaneAt }),
     });
 
     createBoardActions(deps).onStop(card(11));
@@ -149,12 +146,19 @@ describe("boardPanelState", () => {
  */
 const flushMicrotasks = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
-/** The three seams `BoardManagerSeams` declares, all spies, overridable one at a time. */
+/** Every seam `BoardManagerSeams` declares, all spies, overridable one at a time. */
 function fakeManager(overrides: Partial<BoardManagerSeams> = {}): BoardManagerSeams {
   return {
     activateForAttention: vi.fn(),
     closePaneAt: vi.fn().mockResolvedValue(undefined),
     injectIntoPane: vi.fn(),
+    acknowledgePane: vi.fn(),
+    serializePane: vi.fn(() => null),
+    // False by default because the default `closePaneAt` above models a
+    // COMPLETED close, after which the pane is gone. A default of `true` would
+    // make the "clears a selection that named it" case fail for a reason that
+    // has nothing to do with what it asserts.
+    paneAlive: vi.fn(() => false),
     ...overrides,
   };
 }
@@ -219,5 +223,82 @@ describe("tier 3 and Close", () => {
     const actions = createBoardActions(fakeDeps());
     expect(() => actions.onOpenInStage(card(11))).not.toThrow();
     expect(() => actions.onClose(card(11))).not.toThrow();
+  });
+});
+
+describe("the panel's snapshot (spec §7.3, DL-34.6)", () => {
+  it("reads the selected card's own scrollback", () => {
+    const serializePane = vi.fn(() => "one\ntwo");
+    const deps = fakeDeps({ manager: fakeManager({ serializePane }) });
+
+    expect(boardPanelState(deps, card(11)).snapshot).toBe("one\ntwo");
+    // The pane is named by id — the panel never asks for "the active pane",
+    // which is what lets a selection leave the tab where it is (spec §5.4).
+    expect(serializePane).toHaveBeenCalledWith(11, BOARD_SNAPSHOT_LINES);
+  });
+
+  it("asks for nothing while no card is selected", () => {
+    const serializePane = vi.fn(() => "one\ntwo");
+    const deps = fakeDeps({ manager: fakeManager({ serializePane }) });
+
+    const state = boardPanelState(deps, null);
+
+    expect(state.snapshot).toBeNull();
+    expect(state.paneExited).toBe(false);
+    // A closed panel reads no buffer: the call is per render, and a Board with
+    // nothing selected renders as often as one with a card.
+    expect(serializePane).not.toHaveBeenCalled();
+  });
+
+  it("still shows the snapshot of a pane whose PTY has gone, and says it exited", () => {
+    const deps = fakeDeps({
+      manager: fakeManager({
+        serializePane: vi.fn(() => "last words"),
+        paneAlive: vi.fn(() => false),
+      }),
+    });
+
+    const state = boardPanelState(deps, card(11));
+
+    // NOT `snapshot === null`: an exited pane still holds its buffer and still
+    // answers, which is the point — the panel shows what the agent last said.
+    expect(state.snapshot).toBe("last words");
+    expect(state.paneExited).toBe(true);
+  });
+
+  it("does not call a live pane exited", () => {
+    const deps = fakeDeps({ manager: fakeManager({ paneAlive: vi.fn(() => true) }) });
+    expect(boardPanelState(deps, card(11)).paneExited).toBe(false);
+  });
+
+  it("claims nothing before the manager exists", () => {
+    const state = boardPanelState(fakeDeps(), card(11));
+    expect(state.snapshot).toBeNull();
+    // An absent manager is "not known yet", not "the pane died" — disabling
+    // the panel's actions on a render before the manager is constructed would
+    // be a claim this deps bag cannot support.
+    expect(state.paneExited).toBe(false);
+  });
+});
+
+describe("Close when the user declined the busy dialog", () => {
+  it("keeps the selection while the pane is still alive", async () => {
+    // `closePaneAt` resolves void for a completed close, a DECLINED busy
+    // dialog, a stale index and a non-member pane alike
+    // (`close-coordinator.ts`, three early returns). Asking the pane is what
+    // tells them apart without touching close coordination.
+    const paneAlive = vi.fn(() => true);
+    const deps = fakeDeps({
+      manager: fakeManager({ paneAlive }),
+      selectedPaneId: vi.fn(() => 11),
+    });
+
+    createBoardActions(deps).onClose(card(11));
+    await flushMicrotasks();
+
+    expect(paneAlive).toHaveBeenCalledWith(11);
+    // Clearing here would shut the panel and release the held sort under a
+    // card the user just chose to KEEP.
+    expect(deps.clearSelection).not.toHaveBeenCalled();
   });
 });
