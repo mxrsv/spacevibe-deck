@@ -12,6 +12,7 @@ import {
   setup,
   setupControllable,
 } from "./tab-manager.fixtures";
+import { noteTaskPrompt, paneTaskPrompts, resetTaskPrompts } from "./board-task-prompts";
 import { activeTabIndex, tabViews } from "./tabs-store";
 
 // The production-default notifier sends through this adapter, and an
@@ -55,6 +56,9 @@ beforeEach(() => {
   document.body.innerHTML = "";
   tabViews.value = [];
   activeTabIndex.value = 0;
+  // Pane ids restart at 1 in every case, so a prompt left by an earlier one
+  // would satisfy this file's assertions for free.
+  resetTaskPrompts();
   windowFocus = freshWindowFocusController();
   settings.value = DEFAULT_SETTINGS;
   vi.mocked(sendAgentNotification).mockClear();
@@ -141,6 +145,42 @@ describe("PaneView ordinals, start time and last agent", () => {
       const next = tabViews.value[0].panes?.[0];
       expect(next?.lastAgent).toBe("codex");
       expect(next?.startedAt).toBeGreaterThan(born!);
+    } finally {
+      tm.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  it("drops the task prompt when a DIFFERENT agent takes the pane", async () => {
+    // Spec §11.2: the prompt is dropped on pane close "or generation change".
+    // Without the second half, a pane launched with a task for claude prints
+    // claude's task on the card of whatever agent replaces it — the same
+    // stale-pin failure as the 2026-08-22 rail bug, one store over.
+    vi.useFakeTimers();
+    const infos = new Map<number, PaneProcessInfo>();
+    const { tm } = setupControllable(infos);
+    try {
+      await tm.materialize({ layout: null, cwds: [CWD] });
+      await tm.init();
+      await vi.advanceTimersByTimeAsync(0);
+      const paneId = tabViews.value[0].panes?.[0].paneId ?? -1;
+
+      infos.set(paneId, agentInfo(paneId, "claude"));
+      await vi.advanceTimersByTimeAsync(2000);
+      // Recorded the way `launchTask` records it, once the pane is claude's.
+      noteTaskPrompt(paneId, "Refactor the rail model");
+      expect(paneTaskPrompts.value.get(paneId)).toBe("Refactor the rail model");
+
+      // The agent LEAVING is not a generation change: Restart resumes this
+      // same conversation, and its card must keep saying what it was for.
+      infos.set(paneId, shellInfo(paneId));
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(paneTaskPrompts.value.get(paneId)).toBe("Refactor the rail model");
+
+      // A different agent IS one.
+      infos.set(paneId, agentInfo(paneId, "codex"));
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(paneTaskPrompts.value.has(paneId)).toBe(false);
     } finally {
       tm.dispose();
       vi.useRealTimers();

@@ -339,7 +339,19 @@ export function createTabManager(
           // A different agent in the same pane is a new generation; the FIRST
           // agent in a fresh pane is one too. An agent LEAVING is not: the
           // card keeps counting from when the agent started (spec §11.11).
+          const replacing = paneGenerations.get(id) !== undefined;
           paneGenerations.set(id, { agent, startedAt: now() });
+          if (replacing) {
+            // Spec §11.2: the task prompt is dropped on pane close "or
+            // generation change". Only the SECOND agent onward — the first
+            // agent in a pane is the one `launchTask` just recorded the
+            // prompt FOR, and clearing it here would erase the launch that
+            // caused this very transition. Without this, claude launched with
+            // a task, then replaced by codex in the same pane, would print
+            // claude's task on codex's card: the same stale-pin failure the
+            // 2026-08-22 rail bug was, one store over.
+            forgetTaskPrompt(id);
+          }
         }
         const generation = paneGenerations.get(id);
         return {
