@@ -1094,6 +1094,55 @@ Stated now so the build cannot claim less. In order:
 4. The owner's eye pass on the running app. Green suites are not the gate
    (2026-09-02).
 
+### 14.5 Measured on the specimen — 2026-09-04
+
+Gate 1's eye pass ran on 2026-09-03
+([report](../review/2026-09-03-experience-localhost-5187-agent-board-c9sv5l.md),
+verdict `FIX FIRST`), and the figures below are the re-measurement after its
+findings were fixed. Driver: `playwright-core` from this worktree against the
+gallery specimen, transitions frozen (Chromium interpolates
+`background-color` in oklab, so a mid-transition read is a colour neither end
+of the animation has).
+
+**§14.1's contrast row, closed.** The state word composited over the card's
+own effective background, both themes, resting and selected:
+
+| Theme | Word | Resting | Selected |
+| --- | --- | --- | --- |
+| dark | `FAILED` | 5.51 | 5.56 |
+| dark | `ASKED` | 9.54 | 8.27 |
+| dark | neutral | 5.79 | 5.99 |
+| light | `FAILED` | 5.69 | 5.85 |
+| light | `ASKED` | 4.54 | 4.75 |
+| light | neutral | 6.09 | 5.81 |
+
+Every cell clears DL-3.5's 4.5 floor; the worst is light `ASKED` at rest,
+4.54, which is the palette's own yellow on the 3% wash and is unchanged by
+this work. The three selected cells that failed before (4.32 / 4.30 / 3.43)
+took DL-34.4's second ink.
+
+**§5.7's fold width, closed.** Driven on the board's own width, since the
+fold is a container query:
+
+| Board | Nav | Panel | Grid | Card | Grid overflow |
+| --- | --- | --- | --- | --- | --- |
+| 1150 | 200 | static 360 | 558 | 274 | 0 |
+| 840 | 200 | static 360 | 248 | 248 | 0 |
+| 830 | 200 | **absolute** 360 | 598 | 294 | 0 |
+| 610 | 200 | absolute 360 | 378 | 378 | 0 |
+| 470 | **44** | absolute 360 | 394 | 394 | 0 |
+| 420 | 44 | absolute 360 | 344 | 344 | 0 |
+
+**The rest of §14.1, re-measured the same run.** The hover column and the
+rank no longer share pixels (rank x 727.4–741, column x 743–819, a 2px gap)
+and the column is `pointer-events: none` while invisible. Tab stops across
+the whole surface are **seven** — two nav groups, one grid, the reply box and
+three panel actions — where the eye pass counted 27 in the grid alone.
+ArrowDown from the nav's `All` row lands on `Failed 1`.
+
+**Still owed:** everything that needs the wired app (§14.3), and the owner's
+eye pass on it (§14.4).
+
 ## 15. Open questions
 
 Every question the first draft held for veto or measurement was answered in
@@ -1101,9 +1150,10 @@ the grilling (§17). What remains is empirical, decided by an eye or a
 specimen, not by this document:
 
 1. **The strip's doubled sentence** (§4.3) — eye review on the specimen.
-2. **The specimen's own figures** (§5.7, §14.1): the card's minimum width,
-   the fold width at which the panel covers the grid, the snapshot's line
-   count.
+2. **The specimen's own figures** (§5.7, §14.1) — the fold width and the
+   contrast table are **answered** in §14.5 (2026-09-04); the card's minimum
+   width stands at the 240px the treatment ships with, and the snapshot's
+   line count is still an eye call on a real buffer.
 
 ## 16. Out of scope
 
