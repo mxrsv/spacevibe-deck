@@ -5,10 +5,12 @@ import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { boardOpen, editorRequest, saveDialogOpen, settingsOpen } from "../chrome/events";
 import {
+  agentBoardClosesWithLastTab,
   archivedWorkspaceResumeAvailable,
   boardClosesAfterResume,
   bootOpensTheBoard,
   browserPanelObscured,
+  startSurfaceFollowsBoardClose,
   closeSettingsPanel,
   dockPaintedOpen,
   dockToggleOnStage,
@@ -424,6 +426,43 @@ describe("full-window surfaces leave the stage strip's row alone", () => {
 // controls do; a list of tab chips does not — the surface replaced the tabs.
 // A modal is deliberately absent: it floats on a scrim with the strip legible
 // underneath it, and hiding the chips there would be a second, silent change.
+describe("the Agent Board and the window's last tab", () => {
+  // Spec §4.2: zero tabs = no Board. The chip has to go, but closing it is not
+  // the whole rule — see the second case, which is the trap.
+  it("takes the chip when the last tab goes", () => {
+    expect(
+      agentBoardClosesWithLastTab({ liveTabCount: 0, agentBoardOpen: true, otherSurfaces: 0 }),
+    ).toBe(true);
+    expect(
+      agentBoardClosesWithLastTab({ liveTabCount: 1, agentBoardOpen: true, otherSurfaces: 0 }),
+    ).toBe(false);
+    expect(
+      agentBoardClosesWithLastTab({ liveTabCount: 0, agentBoardOpen: false, otherSurfaces: 0 }),
+    ).toBe(false);
+  });
+
+  it("raises the start surface when the Board was the only surface left", () => {
+    // `disposeTab`'s empty branch reads `surfaces.total()` SYNCHRONOUSLY
+    // (tab-manager.ts, the `tabs.length === 0` arm): the Board's own chip
+    // makes that total 1, so it takes `surfaces.activate(0)` — the Board — and
+    // never reaches `boardOpen.value = true`. Closing the chip a frame later
+    // would then leave a window with no tab, no surface and no start screen,
+    // with the rail hidden because `liveRailAvailable(0)` is false.
+    expect(
+      startSurfaceFollowsBoardClose({ liveTabCount: 0, agentBoardOpen: true, otherSurfaces: 0 }),
+    ).toBe(true);
+  });
+
+  it("leaves a surviving file tab or browser chip holding the stage", () => {
+    // With another surface open, `activate(0)` landed on IT rather than on the
+    // Board, so the stage is already occupied and the Open board would cover
+    // a document the user still has open.
+    expect(
+      startSurfaceFollowsBoardClose({ liveTabCount: 0, agentBoardOpen: true, otherSurfaces: 1 }),
+    ).toBe(false);
+  });
+});
+
 describe("stripShowsTabs", () => {
   it("keeps the chips while only the terminal grid is on the stage", () => {
     expect(stripShowsTabs({ boardOpen: false, settingsOpen: false })).toBe(true);

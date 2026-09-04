@@ -110,6 +110,41 @@ export function toggleSettingsPanel(focusActive: () => void): void {
   settingsOpen.value = true;
 }
 
+interface ZeroTabBoardState {
+  readonly liveTabCount: number;
+  readonly agentBoardOpen: boolean;
+  /** Every surface that is NOT the Board: the file tabs plus the browser chip. */
+  readonly otherSurfaces: number;
+}
+
+/**
+ * Whether the Agent Board's chip must leave the strip (spec §4.2): zero tabs =
+ * no Board. Its chord is `scope: "pane"`, so a Board left standing over an
+ * empty window could not be dismissed by the keyboard.
+ */
+export function agentBoardClosesWithLastTab(state: ZeroTabBoardState): boolean {
+  return state.liveTabCount === 0 && state.agentBoardOpen;
+}
+
+/**
+ * Whether closing that chip has to raise the start surface itself.
+ *
+ * `disposeTab`'s empty branch (tab-manager.ts, the `tabs.length === 0` arm)
+ * reads `surfaces.total()` SYNCHRONOUSLY, one frame before the renderer can
+ * react — and the Board's own chip makes that total 1. So it takes
+ * `surfaces.activate(0)`, which with no file tab and no browser IS the Board,
+ * and never reaches its own `boardOpen.value = true`. Closing the chip
+ * afterwards would leave a window with no tab, no surface and no start screen,
+ * its rail hidden because `liveRailAvailable(0)` is false.
+ *
+ * Only when the Board was the ONLY surface: with a file tab or the browser
+ * still open, `activate(0)` landed on one of those, and raising the Open board
+ * over it would cover a document the user still has open.
+ */
+export function startSurfaceFollowsBoardClose(state: ZeroTabBoardState): boolean {
+  return agentBoardClosesWithLastTab(state) && state.otherSurfaces === 0;
+}
+
 interface StripSurfaceState {
   readonly boardOpen: boolean;
   readonly settingsOpen: boolean;

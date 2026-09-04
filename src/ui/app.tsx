@@ -130,6 +130,7 @@ import { PromptPopover } from "../prompts/prompt-popover";
 import { BrowserSurface } from "../browser/browser-surface";
 import { defaultBrowserClient } from "../browser/browser-client";
 import {
+  browserOpen,
   browserSurfaceActive,
   closeBrowser,
   deactivateBrowserSurface,
@@ -223,7 +224,9 @@ import {
   archivedWorkspaceResumeAvailable,
   boardClosesAfterResume,
   bootOpensTheBoard,
+  agentBoardClosesWithLastTab,
   browserPanelObscured,
+  startSurfaceFollowsBoardClose,
   closeSettingsPanel,
   dockPaintedOpen,
   dockToggleOnStage,
@@ -1575,10 +1578,29 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
    * so nothing could leave it. Closing the chip here keeps `total()` honest
    * WITHOUT touching close coordination, which is a fork this work does not
    * open.
+   *
+   * The second half is what makes that safe. `disposeTab` reads
+   * `surfaces.total()` SYNCHRONOUSLY, a frame before this runs, and the
+   * Board's chip is what makes that total 1 — so it activated the BOARD and
+   * never reached its own `boardOpen.value = true`. Closing the chip here and
+   * stopping would leave a window with no tab, no surface and no start
+   * screen. `startSurfaceFollowsBoardClose` raises exactly what that branch
+   * would have raised, and only when the Board was the last surface standing.
    */
   useSignalEffect(() => {
-    if (tabViews.value.length === 0 && agentBoardOpen.value) {
-      closeAgentBoard();
+    const zeroTabs = {
+      liveTabCount: tabViews.value.length,
+      agentBoardOpen: agentBoardOpen.value,
+      otherSurfaces: fileController.total() + (browserOpen.value ? 1 : 0),
+    };
+    if (!agentBoardClosesWithLastTab(zeroTabs)) {
+      return;
+    }
+    closeAgentBoard();
+    if (startSurfaceFollowsBoardClose(zeroTabs)) {
+      // `boardOpen` is the OPEN board's signal (chrome/events), never the
+      // Agent Board's — the same write `disposeTab`'s else arm makes.
+      boardOpen.value = true;
     }
   });
   const updateAction = (
