@@ -80,9 +80,30 @@ export interface BoardActionDeps {
 
 export function createBoardActions(deps: BoardActionDeps): BoardHostActions {
   // Every member still a no-op here is filled by the task that owns its seam:
-  // reply (11), Restart (13), stage/Close (14).
+  // reply (11), Restart (13).
   return {
-    onOpenInStage: () => {},
+    /**
+     * Tier 3 (spec §5.5): `activateForAttention` is the whole act — it
+     * deactivates the surface, activates the tab, focuses the pane and
+     * acknowledges it. The ack is the one this path is supposed to make,
+     * because the user is now looking at the pane.
+     *
+     * The chip STAYS open: only the surface's turn on the stage ended, which
+     * is what lets ⌘⇧O bring the Board straight back.
+     */
+    onOpenInStage: (card) => {
+      deps.manager?.activateForAttention(card.tabIndex, card.paneId);
+      // The same pair `onEscape` takes below, for the same two reasons:
+      // `activateForAttention` calls `surfaces.deactivate()`, which steps the
+      // Board off the stage — but the tab layer's derived views cannot see a
+      // store-signal transition on their own, and the Board's root held DOM
+      // focus, so without these the strip is stale and the caret lands on
+      // `<body>`. Both are idempotent here: `notifySurfacesChanged` is
+      // `syncViews`, and `focusActive` reaches the pane `focusPane` just made
+      // active, which already holds DOM focus.
+      deps.notifySurfacesChanged();
+      deps.focusActive();
+    },
     /**
      * Spec §5.6: Stop ends the AGENT and leaves the pane. The card stays, turns
      * `idle` wearing the agent's name (`lastAgent`), and offers Restart once
@@ -95,7 +116,26 @@ export function createBoardActions(deps: BoardActionDeps): BoardHostActions {
       void deps.pty.killForeground?.(card.paneId);
     },
     onRestart: () => {},
-    onClose: () => {},
+    /**
+     * Close (spec §5.6, DL-27.21): the control closes the thing its row names,
+     * so this closes the PANE. Its tab follows only when the pane was the last
+     * one — `closePaneAt`'s own contract, decided from `paneCount()`, never
+     * from the Board's card count.
+     *
+     * The selection is cleared only when it NAMED this pane: a panel about a
+     * pane that is gone is a panel about nothing, while clearing it
+     * unconditionally would shut a panel the user is reading about another
+     * card. It is read after the close resolves rather than captured before,
+     * since the busy dialog `closePaneAt` may raise gives the user time to
+     * select something else.
+     */
+    onClose: (card) => {
+      void deps.manager?.closePaneAt(card.tabIndex, card.paneId).then(() => {
+        if (deps.selectedPaneId() === card.paneId) {
+          deps.clearSelection();
+        }
+      });
+    },
     onReply: () => {},
     onNewAgent: () => deps.openTaskLauncher(),
     /**

@@ -1,6 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { agentBoardSurfaceActive, openAgentBoard, resetAgentBoardStore } from "./agent-board-store";
-import { boardPanelState, createBoardActions, type BoardActionDeps } from "./agent-board-actions";
+import {
+  agentBoardOpen,
+  agentBoardSurfaceActive,
+  openAgentBoard,
+  resetAgentBoardStore,
+  stepAgentBoardBack,
+} from "./agent-board-store";
+import {
+  boardPanelState,
+  createBoardActions,
+  type BoardActionDeps,
+  type BoardManagerSeams,
+} from "./agent-board-actions";
 import type { BoardCard } from "./agent-board-model";
 
 /** The one card these cases select; every field is a placeholder but `paneId`. */
@@ -128,5 +139,85 @@ describe("boardPanelState", () => {
   it("mirrors the in-flight flag for the selected card", () => {
     const deps = fakeDeps({ isSending: vi.fn(() => true) });
     expect(boardPanelState(deps, card(11)).sending).toBe(true);
+  });
+});
+
+/**
+ * The tail of a `Promise<void>` seam. Every other suite in this repo that has
+ * to wait on one declares this locally (`reset-section.test.tsx:42`,
+ * `notifications-section.test.tsx:41`) — there is no shared helper to import.
+ */
+const flushMicrotasks = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
+
+/** The three seams `BoardManagerSeams` declares, all spies, overridable one at a time. */
+function fakeManager(overrides: Partial<BoardManagerSeams> = {}): BoardManagerSeams {
+  return {
+    activateForAttention: vi.fn(),
+    closePaneAt: vi.fn().mockResolvedValue(undefined),
+    injectIntoPane: vi.fn(),
+    ...overrides,
+  };
+}
+
+describe("tier 3 and Close", () => {
+  it("hands the stage to the pane, and the chip survives", () => {
+    openAgentBoard();
+    // The real `activateForAttention` calls `surfaces.deactivate()`, which is
+    // what steps the Board off the stage — modelled here so the two assertions
+    // below can be made together: the SURFACE gives up its turn, the CHIP does
+    // not. A fake that did nothing would let "the chip survives" pass for the
+    // trivial reason that nothing ever closed it.
+    const activateForAttention = vi.fn(() => {
+      stepAgentBoardBack();
+    });
+    const deps = fakeDeps({ manager: fakeManager({ activateForAttention }) });
+
+    createBoardActions(deps).onOpenInStage(card(11));
+
+    expect(activateForAttention).toHaveBeenCalledWith(0, 11);
+    // Without these two the strip goes stale and the caret drops to <body> —
+    // exactly what `onEscape` pairs them for.
+    expect(deps.notifySurfacesChanged).toHaveBeenCalledTimes(1);
+    expect(deps.focusActive).toHaveBeenCalledTimes(1);
+    expect(agentBoardSurfaceActive.value).toBe(false);
+    // The chip is untouched, so ⌘⇧O brings the Board straight back.
+    expect(agentBoardOpen.value).toBe(true);
+  });
+
+  it("closes the pane and clears a selection that named it", async () => {
+    const closePaneAt = vi.fn().mockResolvedValue(undefined);
+    const deps = fakeDeps({
+      manager: fakeManager({ closePaneAt }),
+      selectedPaneId: vi.fn(() => 11),
+    });
+
+    createBoardActions(deps).onClose(card(11));
+    await flushMicrotasks();
+
+    expect(closePaneAt).toHaveBeenCalledWith(0, 11);
+    // A panel about a pane that is gone is a panel about nothing.
+    expect(deps.clearSelection).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves a selection alone when a DIFFERENT card is closed", async () => {
+    const closePaneAt = vi.fn().mockResolvedValue(undefined);
+    const deps = fakeDeps({
+      manager: fakeManager({ closePaneAt }),
+      selectedPaneId: vi.fn(() => 11),
+    });
+
+    createBoardActions(deps).onClose(card(12));
+    await flushMicrotasks();
+
+    expect(closePaneAt).toHaveBeenCalledWith(0, 12);
+    // Clearing unconditionally would shut a panel the user is reading about
+    // another card.
+    expect(deps.clearSelection).not.toHaveBeenCalled();
+  });
+
+  it("does not throw before the manager exists", () => {
+    const actions = createBoardActions(fakeDeps());
+    expect(() => actions.onOpenInStage(card(11))).not.toThrow();
+    expect(() => actions.onClose(card(11))).not.toThrow();
   });
 });
