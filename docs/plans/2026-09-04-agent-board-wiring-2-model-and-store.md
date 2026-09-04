@@ -685,6 +685,14 @@ export interface BoardViewSources {
    */
   readonly ordinals: ReadonlyMap<number, number>;
   readonly railOrder: readonly string[];
+  /**
+   * The user's home directory, so `tildePath` can shorten a checkout to `~/…`
+   * (`agent-board-model.ts:131-137`). READ PER RENDER from
+   * `getDesktopEnvironment().homeDir` — the environment is initialized
+   * asynchronously from the backend, so a module-level read would capture the
+   * fallback. The unsupported fallback is `""`, which `tildePath` already
+   * declines to match, so no extra guard is needed.
+   */
   readonly home?: string;
   readonly selectedPaneId: number | null;
   readonly statusFilter: BoardStatusFilter;
