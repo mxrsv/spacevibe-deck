@@ -52,6 +52,7 @@ import { confirmClose } from "./close-guard";
 import { createCloseCoordinator } from "./close-coordinator";
 import { activeAfterClose } from "./tab-close";
 import { freshCwd, freshPaneInfo } from "./pane-info";
+import { forgetTaskPrompt, noteTaskPrompt } from "./board-task-prompts";
 import {
   launchClearsDraft,
   promptReadyToSend,
@@ -393,14 +394,17 @@ export function createTabManager(
       paneCount: surfaces.activeIndex() >= 0 ? null : (manager?.paneCount() ?? 0),
       home,
     };
-    // One prune for both per-pane maps. `syncViews` runs after every path that
-    // can retire a pane — close, detach, tab dispose — so this is the single
-    // place that has to know, and an ordinal is never handed back (a reopened
-    // pane is a new pane, exactly as a reopened chip is).
+    // One prune for every per-pane store. `syncViews` runs after every path
+    // that can retire a pane — close, detach, tab dispose — so this is the
+    // single place that has to know, and an ordinal is never handed back (a
+    // reopened pane is a new pane, exactly as a reopened chip is). The task
+    // prompt lives in its own module store rather than in this closure, and
+    // is dropped here for the same reason and at the same moment.
     for (const id of [...paneOrdinalById.keys()]) {
       if (!live.includes(id)) {
         paneOrdinalById.delete(id);
         paneGenerations.delete(id);
+        forgetTaskPrompt(id);
       }
     }
   }
@@ -1106,6 +1110,17 @@ export function createTabManager(
       return { outcome: "prompt-not-sent", tabKey: entry.key };
     }
     const delivery = await deliverTaskPrompt(paneId, text, expectedAgent);
+    // Spec §11.2: the Board is the only surface that can say what a pane was
+    // opened for, and this is the one moment the text exists in this layer.
+    // BOTH successful outcomes record, because `TASK_PROMPT_AUTOSEND` is false
+    // and `prompt-pending` is therefore the NORMAL result — a store that only
+    // knew `sent` would be empty for almost every launch. The outcome check is
+    // what keeps a readiness FAILURE out: that path still answers with a
+    // target, so a target-only condition would record a prompt the pane never
+    // received.
+    if (delivery.outcome === "sent" || delivery.outcome === "prompt-pending") {
+      noteTaskPrompt(paneId, text);
+    }
     if (!launchClearsDraft(delivery.outcome) && delivery.target !== null) {
       taskPromptTargetByTab.set(entry.key, delivery.target);
     } else {
@@ -1212,6 +1227,12 @@ export function createTabManager(
       return "prompt-not-sent";
     }
     const delivery = await deliverTaskPrompt(paneId, text, expectedAgent, target);
+    // A retry that lands is the same fact as a launch that landed — without
+    // this, a pane whose FIRST paste failed would print no Task line for the
+    // rest of its life.
+    if (delivery.outcome === "sent" || delivery.outcome === "prompt-pending") {
+      noteTaskPrompt(paneId, text);
+    }
     if (launchClearsDraft(delivery.outcome) || delivery.target === null) {
       taskPromptTargetByTab.delete(tabKey);
     } else {
