@@ -600,11 +600,17 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
       paneCount: () => tabViews.value.reduce((total, tab) => total + (tab.panes?.length ?? 0), 0),
       browserVisible: () => browserSurfaceActive.value,
       explorerVisible: () =>
-        dockVisible({ dockOpen: settings.value.dockOpen, boardOpen: boardOpen.value }) &&
-        resolveDockTab(settings.value.dockTab, sessionsSupported.value) === "explorer",
+        dockVisible({
+          dockOpen: settings.value.dockOpen,
+          boardOpen: boardOpen.value,
+          agentBoardActive: agentBoardSurfaceActive.value,
+        }) && resolveDockTab(settings.value.dockTab, sessionsSupported.value) === "explorer",
       usageVisible: () =>
-        dockVisible({ dockOpen: settings.value.dockOpen, boardOpen: boardOpen.value }) &&
-        resolveDockTab(settings.value.dockTab, sessionsSupported.value) === "usage",
+        dockVisible({
+          dockOpen: settings.value.dockOpen,
+          boardOpen: boardOpen.value,
+          agentBoardActive: agentBoardSurfaceActive.value,
+        }) && resolveDockTab(settings.value.dockTab, sessionsSupported.value) === "usage",
     });
     if (updatePreview === null) {
       // Read the previous run's breadcrumb before starting a new check: if the
@@ -1377,12 +1383,26 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
       liveTabCount: tabViews.value.length,
       savedCollapsed: settings.value.sidebarCollapsed,
       dragCollapsed: sidebarWidthLive.value === null ? null : sidebarCollapseArmed.value,
+      agentBoardActive: agentBoardSurfaceActive.value,
     });
-  const sidebarPaintWidth = (): number =>
-    liveRailAvailable(tabViews.value.length)
+  const sidebarPaintWidth = (): number => {
+    // DL-34.1: the Board's hiding is the SURFACE's, never written to
+    // `sidebarCollapsed`. Reading it as a branch here rather than as a
+    // settings write is the whole difference between "the Board hid it" and
+    // "the user collapsed it" — leaving the Board has to give back the width
+    // the user chose, and a write would have destroyed it.
+    //
+    // Its own early return because this function does NOT go through
+    // `sidebarEffectivelyCollapsed`: it reads `settings.value.sidebarCollapsed`
+    // directly, so the predicate's new branch does not reach it.
+    if (agentBoardSurfaceActive.value) {
+      return SIDEBAR_HIDDEN_WIDTH;
+    }
+    return liveRailAvailable(tabViews.value.length)
       ? (sidebarWidthLive.value ??
-        (settings.value.sidebarCollapsed ? SIDEBAR_HIDDEN_WIDTH : settings.value.sidebarWidth))
+          (settings.value.sidebarCollapsed ? SIDEBAR_HIDDEN_WIDTH : settings.value.sidebarWidth))
       : SIDEBAR_HIDDEN_WIDTH;
+  };
   // Written to `:root`, not handed to the shell as props — see
   // `sidebar-shell.ts` for the defect that forces it and the evidence behind
   // it. Reading the signals INSIDE the effect is what subscribes it, so a
@@ -1898,6 +1918,10 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
   const dockState = {
     boardOpen: boardOpen.value,
     dockOpen: settings.value.dockOpen,
+    // DL-34.1: read, never written. It reaches `dockPaintedOpen` (what paints)
+    // and `dockToggleOnStage` (whether the strip carries the way back in) at
+    // once, so the column and its control leave together.
+    agentBoardActive: agentBoardSurfaceActive.value,
   };
   // A drag past the floor closes the column UNDER THE POINTER, the way the
   // navigation sidebar's seam always has (2026-08-19): while a drag is in
@@ -2206,7 +2230,15 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
                   no frame row, so the control moves here — first in the strip,
                   after the inset that keeps it clear of the OS buttons — and
                   is the way back out. */}
-              {railAvailable && effectiveSidebarCollapsed() ? (
+              {/* DL-34.1 omits this control while the Board holds the stage.
+                  The guard is needed BECAUSE of the predicate change above:
+                  `effectiveSidebarCollapsed()` now answers true for the
+                  Board, which would turn this branch on and draw the one
+                  control that un-hides a column the Board hid — one click
+                  would produce a state neither the user nor the Board asked
+                  for. The other arm (`!effectiveSidebarCollapsed()`, the
+                  frame row's `SidebarFrameActions`) goes false on its own. */}
+              {railAvailable && effectiveSidebarCollapsed() && !agentBoardSurfaceActive.value ? (
                 <SidebarToggle collapsed onToggle={toggleSidebarCollapsed} />
               ) : null}
               {/* The window's controls survive a full-window surface; the

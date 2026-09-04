@@ -488,6 +488,7 @@ describe("Open Board shell visibility", () => {
         liveTabCount: 0,
         savedCollapsed: false,
         dragCollapsed: false,
+        agentBoardActive: false,
       }),
     ).toBe(true);
     expect(
@@ -495,42 +496,66 @@ describe("Open Board shell visibility", () => {
         liveTabCount: 1,
         savedCollapsed: false,
         dragCollapsed: false,
+        agentBoardActive: false,
       }),
     ).toBe(false);
   });
 
   it("suppresses the dock while the board is open without changing dockOpen", () => {
-    expect(dockVisible({ boardOpen: true, dockOpen: true })).toBe(false);
-    expect(dockVisible({ boardOpen: false, dockOpen: true })).toBe(true);
-    expect(dockVisible({ boardOpen: false, dockOpen: false })).toBe(false);
+    expect(dockVisible({ boardOpen: true, dockOpen: true, agentBoardActive: false })).toBe(false);
+    expect(dockVisible({ boardOpen: false, dockOpen: true, agentBoardActive: false })).toBe(true);
+    expect(dockVisible({ boardOpen: false, dockOpen: false, agentBoardActive: false })).toBe(false);
   });
 
   // DL-19.4, amended 2026-08-19: mid-drag the gesture answers, not the setting
   // — the same way the navigation sidebar's seam has always behaved.
   it("lets an armed drag close the dock before the pointer is released", () => {
     // No drag in flight: the setting is the whole answer.
-    expect(dockPaintedOpen({ boardOpen: false, dockOpen: true, dragCollapsed: null })).toBe(true);
+    expect(
+      dockPaintedOpen({
+        boardOpen: false,
+        dockOpen: true,
+        dragCollapsed: null,
+        agentBoardActive: false,
+      }),
+    ).toBe(true);
     expect(
       dockPaintedOpen({
         boardOpen: false,
         dockOpen: false,
         dragCollapsed: null,
+        agentBoardActive: false,
       }),
     ).toBe(false);
 
     // Dragging past the floor hides it at once; dragging back out brings it
     // back, still without having written anything.
-    expect(dockPaintedOpen({ boardOpen: false, dockOpen: true, dragCollapsed: true })).toBe(false);
+    expect(
+      dockPaintedOpen({
+        boardOpen: false,
+        dockOpen: true,
+        dragCollapsed: true,
+        agentBoardActive: false,
+      }),
+    ).toBe(false);
     expect(
       dockPaintedOpen({
         boardOpen: false,
         dockOpen: false,
         dragCollapsed: false,
+        agentBoardActive: false,
       }),
     ).toBe(true);
 
     // The board still wins over both: it owns the stage.
-    expect(dockPaintedOpen({ boardOpen: true, dockOpen: true, dragCollapsed: false })).toBe(false);
+    expect(
+      dockPaintedOpen({
+        boardOpen: true,
+        dockOpen: true,
+        dragCollapsed: false,
+        agentBoardActive: false,
+      }),
+    ).toBe(false);
   });
 
   it("closes the board only after a session actually resumes", () => {
@@ -542,13 +567,113 @@ describe("Open Board shell visibility", () => {
   // one is ever on screen. An open column carries its own at its outer edge,
   // so the chrome must NOT also carry one.
   it("hands the dock's hide control to the chrome only while the column is gone", () => {
-    expect(dockToggleOnStage({ boardOpen: false, dockOpen: false })).toBe(true);
-    expect(dockToggleOnStage({ boardOpen: false, dockOpen: true })).toBe(false);
+    expect(dockToggleOnStage({ boardOpen: false, dockOpen: false, agentBoardActive: false })).toBe(
+      true,
+    );
+    expect(dockToggleOnStage({ boardOpen: false, dockOpen: true, agentBoardActive: false })).toBe(
+      false,
+    );
     // Board open: the column is suppressed, but the setting still says open
     // and the board covers the stage — a "show the side panel" button there
     // would promise something the click cannot deliver.
-    expect(dockToggleOnStage({ boardOpen: true, dockOpen: true })).toBe(false);
-    expect(dockToggleOnStage({ boardOpen: true, dockOpen: false })).toBe(false);
+    expect(dockToggleOnStage({ boardOpen: true, dockOpen: true, agentBoardActive: false })).toBe(
+      false,
+    );
+    expect(dockToggleOnStage({ boardOpen: true, dockOpen: false, agentBoardActive: false })).toBe(
+      false,
+    );
+  });
+});
+
+// DL-34.1: the Board hides the sidebar and leaves the dock unpainted while it
+// holds the stage. The whole point of these cases is the SECOND half of each —
+// the state the user chose comes straight back the moment the Board leaves,
+// because the Board reads `sidebarCollapsed`/`dockOpen` and never writes them.
+describe("the sidebar under the agent board", () => {
+  it("collapses while the board holds the stage, whatever the user's own state", () => {
+    expect(
+      sidebarEffectivelyCollapsed({
+        liveTabCount: 3,
+        savedCollapsed: false,
+        dragCollapsed: null,
+        agentBoardActive: true,
+      }),
+    ).toBe(true);
+  });
+
+  it("gives the user's own state straight back when the board leaves", () => {
+    expect(
+      sidebarEffectivelyCollapsed({
+        liveTabCount: 3,
+        savedCollapsed: false,
+        dragCollapsed: null,
+        agentBoardActive: false,
+      }),
+    ).toBe(false);
+  });
+
+  it("hides the board's own collapse from the user's saved choice", () => {
+    // The discriminating pair: one `savedCollapsed` value, two answers, and
+    // the answer for `agentBoardActive: false` is the user's own. A branch
+    // that wrote the setting instead of reading it would make both `true`.
+    const user = { liveTabCount: 3, savedCollapsed: false, dragCollapsed: null } as const;
+    expect(sidebarEffectivelyCollapsed({ ...user, agentBoardActive: true })).toBe(true);
+    expect(sidebarEffectivelyCollapsed({ ...user, agentBoardActive: false })).toBe(false);
+  });
+
+  it("lets the board's hiding outrank an in-flight drag", () => {
+    // A drag in flight is the user's hand on the seam; the Board is not on the
+    // stage during one, but the ordering is stated rather than left to luck.
+    expect(
+      sidebarEffectivelyCollapsed({
+        liveTabCount: 3,
+        savedCollapsed: false,
+        dragCollapsed: false,
+        agentBoardActive: true,
+      }),
+    ).toBe(true);
+  });
+});
+
+describe("the dock under the agent board", () => {
+  it("leaves the dock unpainted while the agent board holds the stage", () => {
+    const base = { dockOpen: true, boardOpen: false, dragCollapsed: null } as const;
+    expect(dockPaintedOpen({ ...base, agentBoardActive: true })).toBe(false);
+    expect(dockPaintedOpen({ ...base, agentBoardActive: false })).toBe(true);
+    expect(dockVisible({ dockOpen: true, boardOpen: false, agentBoardActive: true })).toBe(false);
+    expect(dockVisible({ dockOpen: true, boardOpen: false, agentBoardActive: false })).toBe(true);
+  });
+
+  it("outranks an armed drag, the way the Open Board already does", () => {
+    expect(
+      dockPaintedOpen({
+        dockOpen: false,
+        boardOpen: false,
+        dragCollapsed: false,
+        agentBoardActive: true,
+      }),
+    ).toBe(false);
+  });
+
+  // NOT in the plan, and the plan's own step 4 is what creates the problem:
+  // `dockToggleOnStage` is `!boardOpen && !dockVisible(state)`, so suppressing
+  // the column through `dockVisible` alone turns the strip's "show the side
+  // panel" control ON while the Board covers the stage. Pressing it runs
+  // `toggle-dock`, which WRITES `dockOpen` for a column the user cannot see —
+  // a settings write caused by a surface state, which is the one thing
+  // DL-34.1's transient hiding exists to prevent. Same argument the function's
+  // own docblock already makes for `boardOpen`.
+  it("keeps the strip's dock control off the stage while the board is up", () => {
+    expect(dockToggleOnStage({ boardOpen: false, dockOpen: true, agentBoardActive: true })).toBe(
+      false,
+    );
+    expect(dockToggleOnStage({ boardOpen: false, dockOpen: false, agentBoardActive: true })).toBe(
+      false,
+    );
+    // And it comes straight back when the Board leaves a closed column behind.
+    expect(dockToggleOnStage({ boardOpen: false, dockOpen: false, agentBoardActive: false })).toBe(
+      true,
+    );
   });
 });
 

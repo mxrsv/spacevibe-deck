@@ -154,11 +154,20 @@ interface SidebarVisibilityState {
   readonly liveTabCount: number;
   readonly savedCollapsed: boolean;
   readonly dragCollapsed: boolean | null;
+  /**
+   * The Agent Board holds the stage (DL-34.1). A SURFACE's doing, never the
+   * user's — which is why it is read here and never written to
+   * `sidebarCollapsed`: the hiding must not survive the surface, and leaving
+   * the Board has to give back whatever the user had.
+   */
+  readonly agentBoardActive: boolean;
 }
 
 interface DockVisibilityState {
   readonly boardOpen: boolean;
   readonly dockOpen: boolean;
+  /** The Agent Board holds the stage (DL-34.1) — same argument as `boardOpen`. */
+  readonly agentBoardActive: boolean;
 }
 
 /** The Agent Rail is a projection of live work, never persisted history. */
@@ -174,12 +183,16 @@ export function sidebarEffectivelyCollapsed(state: SidebarVisibilityState): bool
   if (!liveRailAvailable(state.liveTabCount)) {
     return true;
   }
+  // DL-34.1, and it outranks the drag: the column is not on screen to drag.
+  if (state.agentBoardActive) {
+    return true;
+  }
   return state.dragCollapsed ?? state.savedCollapsed;
 }
 
 /** The Open Board owns the stage, so the dock waits without losing its state. */
 export function dockVisible(state: DockVisibilityState): boolean {
-  return state.dockOpen && !state.boardOpen;
+  return state.dockOpen && !state.boardOpen && !state.agentBoardActive;
 }
 
 /**
@@ -198,7 +211,10 @@ export function dockVisible(state: DockVisibilityState): boolean {
  * gets the setting back.
  */
 export function dockPaintedOpen(state: DockPaintState): boolean {
-  if (state.boardOpen) {
+  // DL-34.1: the Agent Board leaves the dock unpainted exactly as the Open
+  // Board does — both cover the stage, and a docked column beside a covering
+  // surface is a column about a thing nobody can see.
+  if (state.boardOpen || state.agentBoardActive) {
     return false;
   }
   return state.dragCollapsed === null ? state.dockOpen : !state.dragCollapsed;
@@ -236,9 +252,16 @@ export function archivedWorkspaceResumeAvailable(inFlight: ReadonlySet<string>):
  * the board covers the stage, `dockVisible` already suppresses the column
  * without touching the setting, and offering a way to "show" a panel the board
  * is standing on top of promises something the click cannot deliver.
+ *
+ * The Agent Board needs its OWN term rather than riding `dockVisible` (DL-34.1,
+ * 2026-09-04). Suppressing the column there makes `!dockVisible(state)` true,
+ * which would turn this control ON while the Board covers the stage — and its
+ * press runs `toggle-dock`, WRITING `dockOpen` for a column nobody can see. A
+ * settings write caused by a surface state is the one thing the Board's
+ * transient hiding exists to prevent.
  */
 export function dockToggleOnStage(state: DockVisibilityState): boolean {
-  return !state.boardOpen && !dockVisible(state);
+  return !state.boardOpen && !state.agentBoardActive && !dockVisible(state);
 }
 
 /**
