@@ -73,6 +73,11 @@ import {
   deactivateBrowserSurface,
   openBrowser,
 } from "../browser/browser-store";
+import {
+  agentBoardSurfaceActive,
+  openAgentBoard,
+  stepAgentBoardBack,
+} from "../ui/agent-board-store";
 import { createAgentLauncher } from "./agent-launch";
 import {
   buildClosedTabSnapshot,
@@ -1951,6 +1956,40 @@ export function createTabManager(
       }
       syncViews();
     },
+    // The Board is the browser's twin as a stage surface, and its toggle walks
+    // the same take-the-stage / step-back path — never through close, since
+    // the chip's own ✕ (and ⌘W) are what close the tab (spec §4.4).
+    "toggle-agent-board": () => {
+      if (agentBoardSurfaceActive.value) {
+        stepAgentBoardBack();
+        // `syncViews()` because TabManager's derived views cannot see a
+        // store-signal transition on their own; `focusActive()` because the
+        // keyboard has to land somewhere and the terminal is where it came
+        // from — this path unmounts the surface without going through a close
+        // callback of the Board's own, so nothing else would hand focus back
+        // and the caret would land on <body>. Both copied from
+        // `toggle-browser`'s close branch above.
+        syncViews();
+        activeManager()?.focusActive();
+        return;
+      }
+      // Exactly one surface owns the stage, and this is a synchronous path
+      // that keeps it so: the chord reaches the store directly rather than
+      // going through `composeSurfaceStrip.activate`, so it must clear the
+      // others itself. `takeStageForSurface` (stage-surface-strip.ts) is the
+      // chip's version of the same rule; it cannot serve here because it
+      // requires the chip to already EXIST, and the chord is what creates it.
+      //
+      // `surfaces.deactivate()` alone — it already steps the browser back
+      // through the client the strip was INJECTED with, and calling
+      // `deactivateBrowserSurface(defaultBrowserClient)` here as well would
+      // reach past that injection to the real client, which a test cannot
+      // stand in for. Order matters: deactivate first, THEN open, or the
+      // deactivate takes down what was just raised.
+      surfaces.deactivate();
+      openAgentBoard();
+      syncViews();
+    },
     // Plain setting flips, unlike toggle-browser above: the dock is pure DOM
     // content, so there is no host view to create or tear down. Focus still
     // returns to the pane on close, same reasoning as toggle-browser and
@@ -2116,6 +2155,13 @@ export function createTabManager(
       // (every fake written before 2026-08-23, and `INERT_SURFACES`) answers
       // "no second view", so the chord is never consumed on its behalf.
       surfaceCanToggleView: surfaces.canToggleView?.() ?? false,
+      // `__deckHost` presence — the same one-line tell five modules in
+      // `src/host/` already use (e.g. `worktree-host.ts`'s `available`).
+      // Read here rather than imported from `electron-updater-adapter.ts`,
+      // whose `hasDeckHost()` is private. An unanswered host is a third
+      // state, and here it means "no Board", which is the direction that does
+      // not consume the chord.
+      hostHasAgentBoard: (globalThis as { __deckHost?: unknown }).__deckHost !== undefined,
     };
   }
 
@@ -2173,10 +2219,14 @@ export function createTabManager(
    * three in the `commands` table below),
    * `move-pane-to-new-window`, which refuses with its own chrome message
    * (`movePane` above) rather than acting on `activeManager()`, and
-   * `toggle-browser`, whose command IS a surface transition — blocking it
-   * while an editor holds the stage would make the chord a no-op exactly
-   * when it is most useful. `overlayBlocksAction` exempts exactly these five
-   * from the surface block so that surface-aware behavior still runs.
+   * `toggle-browser`/`toggle-agent-board`, whose commands ARE surface
+   * transitions — blocking one while an editor holds the stage would make the
+   * chord a no-op exactly when it is most useful. The Board's is load-bearing
+   * in a second way the browser's is not: `composeSurfaceStrip.activeIndex()`
+   * answers the BOARD's own slot while the Board holds the stage, so without
+   * this exemption ⌘⇧O could open the Board and never close it again.
+   * `overlayBlocksAction` exempts exactly these six from the surface block so
+   * that surface-aware behavior still runs.
    */
   function isSurfaceRoutedAction(action: ShortcutAction): boolean {
     return (
@@ -2184,6 +2234,7 @@ export function createTabManager(
       action === "save-file" ||
       action === "toggle-markdown-view" ||
       action === "toggle-browser" ||
+      action === "toggle-agent-board" ||
       action === "move-pane-to-new-window"
     );
   }
