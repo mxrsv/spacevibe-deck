@@ -414,6 +414,21 @@ export function dockPaintedOpen(state: DockPaintState): boolean {
 }
 ```
 
+**`dockToggleOnStage` needs its own term too** — this plan omitted it, and Task 7's
+implementer found why it matters. The function is
+`!state.boardOpen && !dockVisible(state)`, so suppressing the column through `dockVisible`
+alone flips `!dockVisible` TRUE, which raises `stripDockToggle` the moment
+`dockPresence.mounted` drops: a live `DockToggle` in a strip that is still visible over
+`.stage__surface`. Pressing it runs `toggle-dock`, which **writes `dockOpen`** — a settings
+write caused by a surface state, the one thing this task exists to forbid. Its own docblock
+already makes that argument for `boardOpen`; extend it rather than adding a second one:
+
+```ts
+export function dockToggleOnStage(state: DockVisibilityState): boolean {
+  return !state.boardOpen && !state.agentBoardActive && !dockVisible(state);
+}
+```
+
 Then add `agentBoardActive: agentBoardSurfaceActive.value` to the `dockState` literal in
 `App` that feeds `dockPaintedOpen` and `dockToggleOnStage`, and to the two `dockVisible`
 calls. `tsc` finds every one. Assertions in `src/ui/app.test.tsx`, which already imports
