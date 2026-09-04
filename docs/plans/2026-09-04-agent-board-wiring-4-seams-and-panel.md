@@ -729,6 +729,35 @@ and in `src/ui/app.tsx`, replace Task 5's placeholder `boardPanel`:
 Run: `npx vitest run src/terminal/terminal-manager.test.ts src/terminal/tab-manager.board-seams.test.ts src/ui/agent-board-panel.test.tsx src/ui/app.test.tsx`
 Expected: PASS.
 
+- [ ] **Step 5b: Close the hole Task 14 had to leave open**
+
+Task 14 shipped `onClose` as the plan wrote it, and reported the gap honestly:
+`closePaneAt` answers `Promise<void>` and resolves IDENTICALLY for a completed close, a
+DECLINED busy dialog, a stale index, and a pane that is not a member of that tab
+(`close-coordinator.ts:99-113` — three early `return`s, none distinguishable). So
+`.then(clearSelection)` fires even when the user cancelled: the panel shuts and the held
+sort releases under a card that is still on screen.
+
+`paneAlive` — which this task adds — closes it without touching close coordination, which
+is a fork this plan does not own. In `src/ui/agent-board-actions.ts`:
+
+```ts
+    onClose: (card) => {
+      void deps.manager?.closePaneAt(card.tabIndex, card.paneId).then(() => {
+        // `closePaneAt` cannot say whether it closed anything — a declined
+        // busy dialog and a completed close both resolve void. Ask the pane
+        // instead: clearing a panel about a card the user just KEPT is the
+        // failure this guards, and it is the one a cancelled close produces.
+        if (deps.selectedPaneId() !== card.paneId) return;
+        if (deps.manager?.paneAlive(card.paneId) === true) return;
+        deps.clearSelection();
+      });
+    },
+```
+
+with a case in `agent-board-actions.test.ts` where `paneAlive` answers `true` after the
+close and `clearSelection` is NOT called.
+
 - [ ] **Step 6: Typecheck, format, commit**
 
 ```bash
@@ -736,7 +765,8 @@ npx tsc --noEmit && npx prettier --check src/terminal/terminal-manager.ts src/te
 git add src/terminal/terminal-manager.ts src/terminal/terminal-manager-types.ts \
         src/terminal/terminal-manager.test.ts src/terminal/tab-manager.ts \
         src/terminal/tab-manager-types.ts src/terminal/tab-manager.board-seams.test.ts \
-        src/ui/app.tsx src/ui/agent-board-panel.tsx
+        src/ui/app.tsx src/ui/agent-board-panel.tsx \
+        src/ui/agent-board-actions.ts src/ui/agent-board-actions.test.ts
 git commit -m "feat(board): show the pane's own scrollback in the panel
 
 Spec §7.3, DL-34.6. A read-only passthrough to the pane's serializeScrollback

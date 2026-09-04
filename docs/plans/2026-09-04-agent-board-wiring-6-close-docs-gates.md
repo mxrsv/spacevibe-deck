@@ -169,6 +169,11 @@ npm run generate:menu:check
 npx prettier --check $(git diff --name-only 4d8159a..HEAD -- '*.ts' '*.tsx' '*.css')
 ```
 
+**Before believing a red typecheck, check the PATHS.** An untracked or in-flight test file
+from another task in this plan can make `npx tsc --noEmit` non-clean for a reason that
+belongs to no committed diff. Run it, read every path it names, and only then decide whose
+it is.
+
 **Attribution rules.** Known-not-yours at this base: the design-language citation gate
 (**19 passed / 1 failed**, that one listing exactly nine citations from `main`'s
 uncommitted DESIGN-LANGUAGE) and three `marketing/landing-prototype` suites that fail at
