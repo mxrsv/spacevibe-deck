@@ -158,6 +158,7 @@ each with the seam it moves and **widens the list by nothing**.
 | Session/tail store | `lastSessionId` kept through `forget` — the id Restart needs | 10b |
 | PTY ownership + IPC | `pty_kill_foreground` — a new flat channel, main resolves the pgid | 12 |
 | Session schema | `agentBoardOpen` on `WindowRecord` **and `taskPrompt` on `SessionPane`** — both named in spec §12, both decided | 8 |
+| Tab materialization, **widened during execution** | `MaterializeIntent.panePrompts` — see the note below | 8 |
 | Layout | the sidebar goes to width 0 and the dock unpainted while the Board holds the stage, without writing `sidebarCollapsed` | 7 |
 | A rule in `docs/DESIGN-LANGUAGE.md` | DL-34.1's sidebar clause becomes true rather than declared; no NEW rule is added by this plan | 7, 15 |
 | Keymap | `toggle-agent-board`, ⌘⇧O / Ctrl+Shift+O, plus a `PerformableContext` field | 6 |
@@ -166,6 +167,18 @@ each with the seam it moves and **widens the list by nothing**.
 mounting/layout geometry, close/quit coordination (not even `disposeTab`'s empty branch —
 Task 5's zero-tab effect keeps `surfaces.total()` honest from the renderer instead), the
 settings schema, release/updater configuration, any sibling repo.
+
+**One seam this plan did not foresee, added in Task 8 and recorded here rather than
+quietly.** Spec §11.2 requires the task prompt to survive a restart, and a restored
+prompt has to reach a PANE. `session-restore.ts` cannot do it: `materialize` answers
+`Promise<boolean>` and pane ids never leave `TabManager`. So `MaterializeIntent` gained
+`panePrompts?: readonly (string | null)[]`, zipped to leaves left-to-right — **the exact
+shape and the exact caller as `paneCommands`**, which was itself widened for session
+restore (`AGENTS.md`, 2026-08-15). The alternative, a `(workspace, agent)` mark like
+`noteResumedPane`, is the one `AGENTS.md` records as BUILT AND WITHDRAWN on 2026-08-22,
+because a mark has no causal link to a pane and the wrong pane claims it. This is a
+tab-materialization fork the plan's own table did not list; it is written into
+`AGENTS.md`'s open queue by Task 15.
 
 **A seam this plan deliberately does NOT add:** a tab-level selection seam. Spec §5.4
 says selecting a card moves neither the tab nor the manager's active pane, and Task 9

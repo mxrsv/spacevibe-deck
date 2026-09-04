@@ -234,7 +234,20 @@ Walk, and record each result with a screenshot:
 
 `AGENTS.md` — replace the Agent Board bullet's "Not built: every seam" list with what now
 exists, keep the verification state honest, and add one line to the open fork queue
-naming this plan's seams. `docs/CONTEXT.md` — a new dated section, `## The agent board is
+naming this plan's seams. **`MaterializeIntent.panePrompts` must be named there
+explicitly**: it is a tab-materialization widening the plan's own fork table did not
+foresee, taken in Task 8 because spec §11.2's persisted prompt has to reach a pane and
+`session-restore.ts` never learns a pane id. Say that it mirrors `paneCommands` exactly,
+and that the `(workspace, agent)` mark alternative is the one withdrawn on 2026-08-22.
+
+Three things Task 8 left for this step to state honestly:
+- **`agentBoardSurfaceActive` is not persisted**, so the schema cannot express "the Board
+  was ON the stage" — a boot restores the chip, not the surface. Confirm against spec
+  §4.2's "opens itself at boot" during the native pass and record which reading shipped.
+- **`resumeWorkspace` restores prompts too**, because the archive carries `SessionTab`.
+  Wider than "boot restore"; benign, but say it.
+- **The archive's size bound moved**: 24 workspaces × 32 tabs × panes × up to 4 KiB of
+  prompt. Nobody has measured a real `session.json` against it. `docs/CONTEXT.md` — a new dated section, `## The agent board is
 wired — 2026-09-04`, linking the spec and both plans. `docs/DESIGN-LANGUAGE.md` — update
 §34's drift row from `gallery-only`. The spec header — replace "nothing is wired" with
 the built state and the evidence class.
