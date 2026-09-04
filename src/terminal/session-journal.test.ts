@@ -21,6 +21,7 @@ import {
 } from "../files/file-surface-store";
 import { persistError } from "../chrome/events";
 import { agentBoardOpen, openAgentBoard, resetAgentBoardStore } from "../ui/agent-board-store";
+import { noteTaskPrompt, paneTaskPrompts, resetTaskPrompts } from "./board-task-prompts";
 
 const LEAF = { type: "leaf" } as const;
 const DEBOUNCE_MS = 1000;
@@ -89,6 +90,7 @@ describe("session journal", () => {
     // The Board store is a window-scoped singleton, so a case that opened it
     // would leave every later `toMatchObject` in this file reading `true`.
     resetAgentBoardStore();
+    resetTaskPrompts();
     vi.useRealTimers();
   });
 
@@ -355,6 +357,40 @@ describe("session journal", () => {
       expect((data.get("window:main") as { agentBoardOpen: boolean }).agentBoardOpen).toBe(true);
       expect(agentBoardOpen.value).toBe(true);
     });
+  });
+
+  it("re-runs the write effect when only a pane's task prompt was noted", async () => {
+    // `TASK_PROMPT_AUTOSEND` is false, so the prompt is normally recorded
+    // AFTER the agent appeared and `tabViews` already moved: nothing else
+    // changes while it sits unsent in the composer, and without this
+    // dependency a crash in that window loses the one field the Board's card
+    // is for.
+    const { store, data } = createFakeStore();
+    const capture = (): SessionTab[] => [
+      {
+        workspacePath: "/w",
+        layout: LEAF,
+        panes: [
+          {
+            cwd: "/w/a",
+            agent: "claude",
+            launchCommand: null,
+            taskPrompt: paneTaskPrompts.value.get(1) ?? null,
+          },
+        ],
+        name: null,
+        dotColor: null,
+      },
+    ];
+    await initSessionJournal(deps({ isMain: true, store, capture }));
+    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
+    const written = () =>
+      (data.get("window:main") as { tabs: SessionTab[] }).tabs[0].panes[0].taskPrompt;
+    expect(written()).toBeNull();
+
+    noteTaskPrompt(1, "Ship the rail");
+    await vi.advanceTimersByTimeAsync(DEBOUNCE_MS);
+    expect(written()).toBe("Ship the rail");
   });
 
   describe("sessionRestoreMarker", () => {

@@ -20,6 +20,7 @@ import { reportPersistError } from "../chrome/events";
 import { tabViews, activeTabIndex } from "./tabs-store";
 import { fileSurfaces, activeFileTab } from "../files/file-surface-store";
 import { agentBoardOpen } from "../ui/agent-board-store";
+import { paneTaskPrompts } from "./board-task-prompts";
 import {
   MAX_JOURNAL_TABS,
   pushArchiveEntry,
@@ -294,6 +295,12 @@ export async function initSessionJournal(deps: SessionJournalDeps): Promise<void
     // this read the effect never re-runs for it, and the state is saved only
     // when something else happens to move.
     void agentBoardOpen.value;
+    // Same reason, and it bites harder: `TASK_PROMPT_AUTOSEND` is false, so a
+    // launch's prompt is normally recorded AFTER the agent appeared and
+    // `tabViews` already moved. Nothing else changes while the text sits
+    // unsent in the composer, so without this read the field a Board card
+    // exists to print is the one thing a crash loses.
+    void paneTaskPrompts.value;
     schedule(deps);
   });
 }
