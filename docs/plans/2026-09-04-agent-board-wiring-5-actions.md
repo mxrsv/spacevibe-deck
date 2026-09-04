@@ -523,6 +523,21 @@ Spec §5.6 and §11.10: Restart **resumes** the conversation the pane was having
 piece exists; none of them is composed. `pane-lifecycle.ts`'s respawn is a bare shell and
 is **not** this.
 
+**One decision this task owns, surfaced by Task 2's implementer.** `PaneView.startedAt`
+moves on agent IDENTITY only (`agent !== null && paneGenerations.get(id)?.agent !== agent`),
+so claude → shell → **claude** keeps the FIRST `startedAt`. Restart resumes the SAME
+agent, so a restarted card counts uptime from the original launch rather than from the
+restart.
+
+**Default: leave it.** Restart RESUMES a conversation — §17 Q4 refused a fresh relaunch,
+and §17 Q18 keeps the ordinal, the selection and the task line for the same reason. An
+uptime that continues across a resume describes the conversation, which is what the card
+is about; resetting it would make Restart look like a new agent, which is precisely the
+reading the grilling rejected. **If the owner's eye pass reads it the other way**, the
+change is to add `hasRun` going true→false as a second boundary tell in Task 2's
+generation check — the shape `session-tail-store.ts`'s own `isNewGeneration` already uses
+(`:247-251`). Do not make that change on a hunch; note it and move on.
+
 **Files:**
 
 - Create: `src/terminal/pane-restart.ts`

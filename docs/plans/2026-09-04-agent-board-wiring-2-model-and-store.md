@@ -459,9 +459,11 @@ that `delivery` line:
 `retryTaskPrompt` (`:1125`) delivers too, and a retry that lands is the same fact — add
 the same two lines after its own `deliverTaskPrompt` call.
 
-and drop it where the pane's ordinal is dropped — Task 2's prune at the bottom of
-`syncViews` already calls `forgetTaskPrompt(id)`; if Task 3 runs first, add the prune
-loop there and Task 2 extends it.
+and drop it where the pane's ordinal is dropped. **Task 2 shipped that loop and
+deliberately left this call out** (it is this task's): at the bottom of `syncViews` there
+is already a walk over `paneOrdinalById.keys()` filtered against `live`. Add
+`forgetTaskPrompt(id)` INSIDE that existing loop — do not build a second walk over the
+same set.
 
 - [ ] **Step 5: Run the tests**
 
@@ -603,7 +605,11 @@ describe("boardInputFrom", () => {
     expect(explicit.confidence?.get(11)).toBe("explicit");
     const inferred = boardInputFrom({ ...base(), tabs: [tab([pane({ confidence: "inferred" })])] });
     expect(inferred.confidence?.get(11)).toBe("inferred");
-    // A fixture pane predating the field claims nothing rather than "explicit".
+    // `undefined` is a REAL case, not just a fixture one: `tracker.snapshot(id)`
+    // answers null until a poll has classified the pane, so an unclassified
+    // pane has no tier. It must stay OUT of the map — the model reads
+    // `input.confidence?.get(id) ?? null` (`agent-board-model.ts:303`), so
+    // absence becomes `null`, which is "claims nothing".
     const silent = boardInputFrom({ ...base(), tabs: [tab([pane({ confidence: undefined })])] });
     expect(silent.confidence?.has(11)).toBe(false);
   });
@@ -761,7 +767,10 @@ export function useAgentBoardView(): AgentBoardView {
       tails: paneTails.value,
       tasks: paneTaskPrompts.value,
       // Task 2 retired the store's map: every ordinal reaches the model on
-      // `PaneView` now, and `boardInputFrom` prefers the field anyway.
+      // `PaneView` now, and `boardInputFrom` fills `ordinals` FROM that field.
+      // The empty map is the seed, not the answer — passing it straight to
+      // `buildAgentBoard` without going through `boardInputFrom` would rank
+      // every card at `UNSEQUENCED` (`agent-board-model.ts:255-256`).
       ordinals: EMPTY_ORDINALS,
       railOrder: settings.value.railOrder,
       selectedPaneId: boardSelectedPaneId.value,
