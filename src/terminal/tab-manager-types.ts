@@ -182,9 +182,9 @@ export interface TabManager {
    * write side, without focusing the pane.
    *
    * `tracker.acknowledge` is reached only from `onPaneFocus` otherwise, so
-   * clearing a latch meant FOCUSING the pane. The Agent Board acknowledges on
-   * two events that are not a focus: a sent reply, and a step to the full
-   * stage. Selecting a card is deliberately not one of them.
+   * clearing a latch meant FOCUSING the pane, and `onPaneFocus` acks only
+   * while the window is foreground. The Agent Board's sent reply clears a
+   * latch without focusing anything. Selecting a card deliberately does not.
    *
    * A pane this window does not hold is a complete no-op — no view sync.
    */

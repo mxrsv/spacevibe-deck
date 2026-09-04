@@ -638,9 +638,12 @@ export function createTabManager(
    * Acknowledge one pane explicitly (spec §11.4).
    *
    * `tracker.acknowledge` lives inside `onPaneFocus` today, so the only way
-   * to clear a latch was to FOCUS the pane. The Board acknowledges on two
-   * events that are not a focus — a `sent` reply (§7.4) and a step to the
-   * full stage — so the call needs a door of its own.
+   * to clear a latch was to FOCUS the pane. The Board's `sent` reply (§7.4)
+   * clears one without focusing anything, so the call needs a door of its
+   * own. (The plan named a second caller, the step to the full stage; that
+   * one goes through `activateForAttention`, which focuses the pane and so
+   * already acks — but only while the window is foreground, which is
+   * `onPaneFocus`'s own gate and this door's is not.)
    *
    * Selection is deliberately NOT one of them: an ack on select would drop
    * an `asked` card out of the top group the moment the user opened its
