@@ -18,7 +18,9 @@ the routing and the two decisions that go with it.
 **Interfaces:**
 
 - Consumes: `TabManager.activateForAttention(index, paneId)` (exists — it deactivates the
-  surface, activates the tab, focuses the pane and acks, which is exactly tier 3);
+  surface, activates the tab, focuses the pane and acks, which is exactly tier 3), plus
+  `deps.notifySurfacesChanged` and `deps.focusActive`, which `onEscape` already uses for
+  the same reason;
   `TabManager.closePaneAt(index, paneId): Promise<void>` (exists, DL-27.21);
   `BoardCard.tabIndex` (the model already carries it).
 - Produces: nothing new.
@@ -38,6 +40,10 @@ describe("tier 3 and Close", () => {
     const activateForAttention = vi.fn();
     createBoardActions(fakeDeps({ manager: { activateForAttention } })).onOpenInStage(card());
     expect(activateForAttention).toHaveBeenCalledWith(0, 11);
+    // Without these two the strip goes stale and the caret drops to <body> —
+    // exactly what `onEscape` pairs them for.
+    expect(deps.notifySurfacesChanged).toHaveBeenCalled();
+    expect(deps.focusActive).toHaveBeenCalled();
     // `activateForAttention` calls `surfaces.deactivate()`, which is what steps
     // the Board off the stage; the CHIP is untouched, so ⌘⇧O brings it back.
     expect(agentBoardOpen.value).toBe(true);
@@ -84,6 +90,14 @@ In `src/ui/agent-board-actions.ts`:
      */
     onOpenInStage: (card) => {
       deps.manager?.activateForAttention(card.tabIndex, card.paneId);
+      // The same three steps `onEscape` takes (Task 5 shipped it at
+      // `agent-board-actions.ts`): `activateForAttention` calls
+      // `surfaces.deactivate()`, which steps the Board off the stage — but the
+      // TAB layer's derived views cannot see a store-signal transition on their
+      // own, and the Board's root held DOM focus, so without these two the
+      // strip is stale and the caret lands on <body>.
+      deps.notifySurfacesChanged();
+      deps.focusActive();
     },
     /**
      * Close (spec §5.6, DL-27.21): the pane goes, and its tab follows only
