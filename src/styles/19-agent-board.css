@@ -10,17 +10,30 @@
   font-size: var(--type-body);
   color: var(--text-primary);
   background: var(--bg); /* DL-18.7: the stage is the deepest plane. */
+  /* The three figures the fold below is derived from, in one place. */
+  --board-nav-w: 200px;
+  --board-panel-w: 360px;
+  --board-nav-folded-w: 44px;
   display: grid;
-  grid-template-columns: 200px minmax(0, 1fr);
+  /* `auto` rather than the widths themselves: each column carries its own
+     width, so a column that leaves the flow (the folded panel) collapses its
+     track instead of holding 360px of empty grid. */
+  grid-template-columns: auto minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   width: 100%;
   height: 100%;
   box-sizing: border-box;
   overflow: clip;
+  position: relative; /* the folded panel's containing block */
+  /* Spec §5.7's fold measures the BOARD, never the viewport: the Board hides
+     the sidebar (DL-34.1) in the app but stands inside a 290px rail in the
+     gallery, and a viewport rule would fold at two different widths in the
+     two places. */
+  container-type: inline-size;
 }
 
 .agent-board[data-panel="open"] {
-  grid-template-columns: 200px minmax(0, 1fr) 360px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
 }
 
 /* DL-4.3's third exception: two nav headings and the state word. */
@@ -34,6 +47,7 @@
 
 /* ── nav ── */
 .agent-board__nav {
+  width: var(--board-nav-w);
   background: var(--sidebar-bg); /* DL-29.6: the chrome plane. */
   border-right: 1px solid var(--seam-recessed);
   padding: 12px 8px;
@@ -352,6 +366,7 @@
 
 /* ── panel (DL-34.6, DL-34.7) ── */
 .agent-board__panel {
+  width: var(--board-panel-w);
   background: var(--sidebar-bg);
   border-left: 1px solid var(--seam-recessed);
   padding: 12px 14px;
@@ -461,4 +476,47 @@
 .board-panel__action:disabled {
   color: var(--text-faint);
   background: transparent;
+}
+
+/* ── the fold (spec §5.7, DL-34.1 amended) ───────────────────────────────
+   Two thresholds, each derived from what stops fitting, not chosen:
+
+   832px — nav 200 + panel 360 + `.agent-board__main`'s 32 of padding + one
+   240px card. Below it a shared row squeezes the grid until cards are sliced
+   (the eye pass measured a grid of 218px against 240px cards at an 810px
+   board, and 18px at 610px), so the panel leaves the flow and COVERS the
+   grid instead. Only while a panel is open — that is the only arrangement
+   that ever collapsed.
+
+   472px — nav 200 + that same 32 + one card. Below it the nav itself is what
+   the grid cannot afford, so it folds to its counts (DL-11.7's shape, not
+   its rule); every row keeps an `aria-label` of label + count, so a hidden
+   label still announces. */
+@container (max-width: 832px) {
+  .agent-board[data-panel="open"] .agent-board__panel {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    width: min(var(--board-panel-w), 100%);
+    z-index: 3; /* over the card menu's 2 */
+  }
+}
+
+@container (max-width: 472px) {
+  .agent-board__nav {
+    width: var(--board-nav-folded-w);
+    padding-inline: 6px;
+    align-items: center;
+  }
+
+  .agent-board__nav .board-label,
+  .agent-board__nav .board-nav__label {
+    display: none;
+  }
+
+  .agent-board__nav .board-nav__row {
+    grid-template-columns: auto;
+    justify-items: center;
+    padding: 0 4px;
+  }
 }

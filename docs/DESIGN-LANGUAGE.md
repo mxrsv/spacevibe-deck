@@ -3007,6 +3007,15 @@ Numbered 34 because §33 was the previous highest rule.
   hidden sidebar transiently — never writing `sidebarCollapsed`, omitting the
   strip-mounted `SidebarToggle` meanwhile, and leaving the dock unpainted as
   the Open Board does. Leaving the Board restores whatever the user had.
+  **Amended 2026-09-04, from the eye pass:** the surface FOLDS on its own
+  width, measured with a container query rather than a viewport one — the
+  Board is the window in the app and a column inside the rail in the gallery,
+  and a viewport rule would fold at two different widths in the two. Below
+  832px of board (nav + panel + the grid's padding + one card) an open panel
+  leaves the flow and covers the grid instead of squeezing it to slivers;
+  below 472px (nav + padding + one card) the nav folds to its counts,
+  DL-11.7's shape, each row keeping an `aria-label` of label and count so a
+  hidden label still announces.
 - **DL-34.2** **A card is a pane, and it outlives its agent.** One card per
   agent pane (the rail's own unit); a pane whose agent has left keeps its
   card as `idle` wearing the departed agent's name until the pane closes.

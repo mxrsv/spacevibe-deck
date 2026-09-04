@@ -554,6 +554,20 @@ describe("DL-34 agent board", () => {
         ),
       );
     }
+    // DL-34.1 (amended 2026-09-04) / spec §5.7: the fold measures the BOARD
+    // through a container query, and both thresholds are derived from the
+    // three widths declared above them — never a viewport media query, which
+    // would fold at one width in the app and another in the gallery.
+    for (const token of ["--board-nav-w", "--board-panel-w", "--board-nav-folded-w"]) {
+      expect([...css.matchAll(new RegExp(`${token}\\s*:`, "g"))].length).toBe(1);
+    }
+    expect(css).toMatch(/\.agent-board\s*\{[^}]*container-type:\s*inline-size/s);
+    expect(css).toMatch(
+      /@container \(max-width: 832px\)\s*\{\s*\.agent-board\[data-panel="open"\] \.agent-board__panel\s*\{[^}]*position:\s*absolute/s,
+    );
+    expect(css).toMatch(
+      /@container \(max-width: 472px\)\s*\{\s*\.agent-board__nav\s*\{[^}]*width:\s*var\(--board-nav-folded-w\)/s,
+    );
     // DL-34.3: the frame carries state; the rail's ripple is off on the Board.
     expect(css).toMatch(/\.board-card\[data-state="asked"\]\s*\{[^}]*var\(--status-unread\)/s);
     expect(css).toMatch(
