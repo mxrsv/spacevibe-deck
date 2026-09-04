@@ -194,8 +194,25 @@ three closing lines exactly — **the chord must return focus to the terminal** 
       // through the client the strip was INJECTED with, and calling
       // `deactivateBrowserSurface(defaultBrowserClient)` here as well would
       // reach past that injection to the real client, which a test cannot
-      // stand in for. Order matters: deactivate first, THEN open, or the
-      // deactivate takes down what was just raised.
+      // stand in for.
+      //
+      // Two separate reasons the order is deactivate-THEN-open, and they are
+      // not the same reason (proven by mutation, Task 6):
+      //
+      // 1. The deactivate cannot be OMITTED. Without it a document keeps
+      //    `activeFileTab`, two surfaces read active, and App's "the Board
+      //    yields" backstop steps the Board straight off again.
+      // 2. The deactivate cannot come SECOND — but not because of that
+      //    effect. `useSignalEffect` defers to an animation frame
+      //    (`app.tsx`'s own comment says so), and `files.deactivate()` clears
+      //    `activeFileTab` synchronously, so by the time the effect runs its
+      //    guard is false either way and the order is invisible to it. What
+      //    the order breaks is `composeSurfaceStrip.deactivate()` itself: it
+      //    runs `stepBoardBack()` FIRST, so open-then-deactivate raises the
+      //    Board and takes it down again inside this one dispatch.
+      //
+      // A test against a bare `FileSurfaceController` catches (1) only; one
+      // through the composed strip catches (2). Both are needed.
       surfaces.deactivate();
       openAgentBoard();
       syncViews();
