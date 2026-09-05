@@ -208,6 +208,20 @@ export interface TabManager {
    */
   paneAlive(paneId: number): boolean;
   /**
+   * Restart the agent a pane was running, resuming its conversation
+   * (spec §5.6, §11.10). The pane, its ordinal, its selection and its task
+   * line all stay — only the agent process is started again, and the task
+   * prompt is deliberately NOT re-sent.
+   *
+   * Resolves false without writing anything when the pane is unknown, its PTY
+   * has exited, an agent is still running in it, it never ran one, or that
+   * agent has no resume form. A pane whose session id was never confirmed
+   * asks the CLI for its LATEST session rather than relaunching bare — a
+   * Restart that quietly started a new conversation would be a destructive
+   * act wearing a soft label.
+   */
+  restartPane(paneId: number): Promise<boolean>;
+  /**
    * Paste `text` into `paneId`, then submit only when the triple gate still
    * holds (spec §7). Never throws: a failed gate degrades to `"pasted"`, a
    * failed paste to `"failed"`, an overlapping attempt to `"busy"`, and an

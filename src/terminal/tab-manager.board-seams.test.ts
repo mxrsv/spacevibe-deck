@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PaneProcessInfo } from "../lib/process-info";
 import type { Pane } from "./pane";
 import type { CreatePaneFn } from "./pane-lifecycle";
@@ -14,7 +14,13 @@ import {
   freshWindowFocusController,
   processInfo,
   setup,
+  setupControllable,
 } from "./tab-manager.fixtures";
+import {
+  installSessionTailSync,
+  noteResumedPane,
+  resetSessionTailStore,
+} from "./session-tail-store";
 
 // Task 23: the production-default notifier sends through this adapter. Mock
 // it at the module boundary so NO test can ever reach the real Tauri
@@ -22,6 +28,26 @@ import {
 // `agentNotifications` setting's value at the time.
 vi.mock("../lib/native-notification", () => ({
   sendAgentNotification: vi.fn(),
+}));
+
+// `restartPane` resumes the session the tail store kept on the agent's way
+// out, so the Restart cases below have to drive that store for real. Both
+// facades are mocked exactly as `tab-manager.pane-views.test.ts` mocks them —
+// `available` is read at call time inside `installSessionTailSync`, and
+// `sessionTails` has to answer a pairing without touching the bridge.
+// `addWorktree` is stubbed alongside it because other modules import it from
+// the same facade.
+const tailHost = vi.hoisted(() => ({
+  sessionTails: vi.fn(async () => [{ id: "sess-abc", tail: "what claude said", model: null }]),
+}));
+
+vi.mock("../host/worktree-host", () => ({
+  available: true,
+  addWorktree: async () => ({ ok: false, error: "unknown" }),
+}));
+
+vi.mock("../host/session-tail-host", () => ({
+  sessionTails: () => tailHost.sessionTails(),
 }));
 
 // init() installs the file-drop listener, which reaches into the Tauri window
@@ -66,6 +92,9 @@ beforeEach(() => {
   activeTabIndex.value = 0;
   windowFocus = freshWindowFocusController();
   settings.value = DEFAULT_SETTINGS;
+  // Pane ids restart at 1 in every case, so a `lastSessionId` left behind by
+  // an earlier one would satisfy a Restart assertion for free.
+  resetSessionTailStore();
   vi.mocked(sendAgentNotification).mockClear();
 });
 
@@ -353,5 +382,199 @@ describe("serializePane and paneAlive", () => {
     expect(tm.paneAlive(id)).toBe(false);
 
     tm.dispose();
+  });
+});
+
+/**
+ * `processInfo(id, cwd, process, kind, agent)` is the fixtures file's own
+ * builder. Do NOT hand-write the literal: `explicitAgent` returns null unless
+ * `kind === "agent"` (`process-info.ts:108-110`), so a fixture missing it can
+ * never produce a `lastAgent` and Restart would refuse for the wrong reason.
+ */
+const agentInfo = (id: number, agent: string): PaneProcessInfo =>
+  processInfo(id, "/repo", agent, "agent", agent);
+const shellInfo = (id: number): PaneProcessInfo =>
+  processInfo(id, "/repo", "zsh", "idle-shell", null);
+
+/** Everything written into one pane, in order. */
+function writesTo(pty: { writes: readonly { id: number; data: string }[] }, id: number): string[] {
+  return pty.writes.filter((write) => write.id === id).map((write) => write.data);
+}
+
+/**
+ * A pane whose `claude` has left and whose shell is back — the only state in
+ * which Restart is offered.
+ *
+ * `setupControllable` reads each pane's process live from the map on every
+ * poll, which is how a case moves a pane from claude → shell; only `init()`
+ * starts the recurring poller, so the idiom is fake timers plus
+ * `advanceTimersByTimeAsync`, exactly as `tab-manager.pane-views.test.ts`
+ * does it. `withTail` drives the REAL session tail store, because
+ * `lastSessionId` is the one input `restartPane` cannot be handed: there is no
+ * setter, and the store only keeps an id it saw on the pairing's way out.
+ */
+async function departedAgentPane(options: { withTail: boolean; launchCommand?: string }): Promise<{
+  tm: ReturnType<typeof setupControllable>["tm"];
+  pty: ReturnType<typeof setupControllable>["pty"];
+  paneId: number;
+  stop: () => void;
+}> {
+  const infos = new Map<number, PaneProcessInfo>();
+  const { tm, pty } = setupControllable(infos);
+  await tm.materialize({
+    layout: null,
+    cwds: ["/repo"],
+    ...(options.launchCommand === undefined ? {} : { launchCommand: options.launchCommand }),
+  });
+  await tm.init();
+  await vi.advanceTimersByTimeAsync(0);
+  const paneId = paneAt(0, 0).paneId;
+  const stopTails = options.withTail ? installSessionTailSync() : null;
+
+  infos.set(paneId, agentInfo(paneId, "claude"));
+  if (options.withTail) {
+    // A pane that has never reached `working` has `hasRun: false`, and the
+    // store asks nothing about one unless a restore path has said it continues
+    // an existing conversation. That mark is what earns this pane its one
+    // question.
+    noteResumedPane(tabViews.value[0].workspacePath, "claude");
+  }
+  // TWO polls per step, because the two layers are not in step: the poll
+  // publishes `tabViews` synchronously, and only then does the tail store's
+  // own 300ms debounce start.
+  await vi.advanceTimersByTimeAsync(2000);
+  await vi.advanceTimersByTimeAsync(2000);
+
+  infos.set(paneId, shellInfo(paneId)); // the agent left; the shell is back
+  await vi.advanceTimersByTimeAsync(2000);
+  await vi.advanceTimersByTimeAsync(2000);
+
+  return {
+    tm,
+    pty,
+    paneId,
+    stop: () => {
+      stopTails?.();
+      tm.dispose();
+    },
+  };
+}
+
+describe("restartPane", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("resumes the exact session the departed agent was running", async () => {
+    // Spec §11.10. The discriminating assertion of this whole task: the id
+    // comes from what the tail store KEPT on the agent's way out, never from
+    // the live pairing, which `forget` empties at this exact transition.
+    // Reading that map instead would silently degrade every Restart to
+    // `--continue` and resume whatever conversation the CLI touched last.
+    const { tm, pty, paneId, stop } = await departedAgentPane({ withTail: true });
+    try {
+      expect(paneAt(0, 0).lastSessionId).toBe("sess-abc");
+      await expect(tm.restartPane(paneId)).resolves.toBe(true);
+      expect(writesTo(pty, paneId)).toContain("claude --resume sess-abc\r");
+    } finally {
+      stop();
+    }
+  });
+
+  it("asks for the LATEST session when no id was kept — never a bare relaunch", async () => {
+    // No tail sync ran, so the store never saw a pairing. `--continue` is the
+    // honest ask; a bare `claude` would start a new conversation under a label
+    // that says it resumes one.
+    const { tm, pty, paneId, stop } = await departedAgentPane({ withTail: false });
+    try {
+      await expect(tm.restartPane(paneId)).resolves.toBe(true);
+      expect(writesTo(pty, paneId)).toContain("claude --continue\r");
+    } finally {
+      stop();
+    }
+  });
+
+  it("folds the pane's own launch flags back in", async () => {
+    const { tm, pty, paneId, stop } = await departedAgentPane({
+      withTail: false,
+      launchCommand: "claude --dangerously-skip-permissions",
+    });
+    try {
+      await expect(tm.restartPane(paneId)).resolves.toBe(true);
+      expect(writesTo(pty, paneId)).toContain("claude --continue --dangerously-skip-permissions\r");
+    } finally {
+      stop();
+    }
+  });
+
+  it("refuses while the agent is still running", async () => {
+    // Restart exists for a pane whose agent has LEFT. Without this guard a
+    // live claude would be handed `claude --continue` at its own prompt.
+    const infos = new Map<number, PaneProcessInfo>();
+    const { tm, pty } = setupControllable(infos);
+    try {
+      await tm.materialize({ layout: null, cwds: ["/repo"] });
+      await tm.init();
+      await vi.advanceTimersByTimeAsync(0);
+      const paneId = paneAt(0, 0).paneId;
+      infos.set(paneId, agentInfo(paneId, "claude"));
+      await vi.advanceTimersByTimeAsync(2000);
+
+      await expect(tm.restartPane(paneId)).resolves.toBe(false);
+      expect(writesTo(pty, paneId)).toHaveLength(0);
+    } finally {
+      tm.dispose();
+    }
+  });
+
+  it("refuses a pane whose PTY has exited", async () => {
+    // `ownerOf` still finds it — the tab holds the pane until it is closed —
+    // and `lastAgent` is still set, so nothing else in the guard chain would
+    // stop a write into a dead PTY.
+    const { tm, pty, paneId, stop } = await departedAgentPane({ withTail: false });
+    try {
+      const before = writesTo(pty, paneId).length;
+      pty.emitExit(paneId);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(tm.paneAlive(paneId)).toBe(false);
+
+      await expect(tm.restartPane(paneId)).resolves.toBe(false);
+      expect(writesTo(pty, paneId)).toHaveLength(before);
+    } finally {
+      stop();
+    }
+  });
+
+  it("refuses a pane that never ran an agent", async () => {
+    const infos = new Map<number, PaneProcessInfo>();
+    const { tm, pty } = setupControllable(infos);
+    try {
+      await tm.materialize({ layout: null, cwds: ["/repo"] });
+      await tm.init();
+      await vi.advanceTimersByTimeAsync(0);
+      const paneId = paneAt(0, 0).paneId;
+      infos.set(paneId, shellInfo(paneId));
+      await vi.advanceTimersByTimeAsync(2000);
+
+      await expect(tm.restartPane(paneId)).resolves.toBe(false);
+      expect(writesTo(pty, paneId)).toHaveLength(0);
+    } finally {
+      tm.dispose();
+    }
+  });
+
+  it("refuses a pane this window does not hold", async () => {
+    const { tm } = setup({ infos: agentInfos(1) });
+    try {
+      await tm.materialize({ layout: null, cwds: ["/repo"] });
+      await tm.init();
+      await vi.advanceTimersByTimeAsync(0);
+      await expect(tm.restartPane(9999)).resolves.toBe(false);
+    } finally {
+      tm.dispose();
+    }
   });
 });

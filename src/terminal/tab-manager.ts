@@ -55,6 +55,7 @@ import { activeAfterClose } from "./tab-close";
 import { freshCwd, freshPaneInfo } from "./pane-info";
 import { forgetTaskPrompt, noteTaskPrompt, paneTaskPrompts } from "./board-task-prompts";
 import { lastSessionIdFor } from "./session-tail-store";
+import { restartCommandFor } from "./pane-restart";
 import {
   launchClearsDraft,
   promptReadyToSend,
@@ -1504,6 +1505,58 @@ export function createTabManager(
   }
 
   /**
+   * Restart the agent a pane was running, resuming its conversation
+   * (spec §5.6, §11.10).
+   *
+   * The write is what `AgentLauncher.arm` does — `writePty(command + "\r")`
+   * into the pane's live shell — but `arm` itself fires once per pane id and
+   * cannot be reused. The task prompt is deliberately NOT re-sent, and the
+   * ordinal, the selection and the task line are all kept, because the pane
+   * never goes away. `pane-lifecycle`'s respawn is a bare shell and is not
+   * this.
+   *
+   * Answers false rather than writing anything when the pane is unknown, its
+   * PTY has exited, an agent is STILL running in it, it never ran one, or that
+   * agent has no resume form.
+   */
+  async function restartPane(paneId: number): Promise<boolean> {
+    const owner = ownerOf(paneId);
+    // An exited PTY still belongs to its tab, so `ownerOf` alone would let a
+    // command be typed into a dead session and reported as a restart.
+    if (owner === undefined || !owner.manager.paneAlive(paneId)) {
+      return false;
+    }
+    // The poll cache `syncViews` itself reads, rather than the `tabViews`
+    // projection this closure writes: same freshness, one fewer hop, and no
+    // dependence on a sync having run.
+    if (explicitAgent(poller.infoFor(paneId)) !== null) {
+      return false; // an agent is still there — Restart is for one that left
+    }
+    const agent = paneGenerations.get(paneId)?.agent ?? null;
+    if (agent === null) {
+      return false; // this pane has never run an agent
+    }
+    const command = restartCommandFor({
+      agent,
+      // The id the tail store KEPT on the agent's way out, never the live
+      // pairing in `paneSessionIds`: `forget` empties that one at the exact
+      // agent → shell transition after which Restart is offered, so reading it
+      // would silently degrade every Restart to "latest".
+      sessionId: lastSessionIdFor(paneId) ?? null,
+      launchCommand: launchCommandFor(paneId),
+      customAgents: settings.value.customAgents,
+    });
+    if (command === null) {
+      return false;
+    }
+    // `paneIo`, not `pty`: its `writePty` calls `activity.noteInput(id)` first,
+    // which is what keeps the echoed command out of the working spinner.
+    // `AgentLauncher` is built on it for exactly this reason.
+    await paneIo.writePty(paneId, `${command}\r`);
+    return true;
+  }
+
+  /**
    * The tracker's read side (gate 2). One function, used by `injectIntoPane`
    * below AND returned on the interface, so the gate and any future reader can
    * never disagree about where a pane's attention comes from.
@@ -2799,6 +2852,7 @@ export function createTabManager(
     acknowledgePane,
     serializePane,
     paneAlive,
+    restartPane,
     injectIntoPane,
     newTab,
     movePaneToNewWindow,
