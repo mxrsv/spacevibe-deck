@@ -16,14 +16,25 @@ Codex review pass the same afternoon and were NOT put to the owner in the
 grilling — DL-1.2 (a fourth spinner exception), DL-3.4 and DL-4.4 (the nav
 label's size and tone), DL-21.7 (the card wash) — as did the
 `hostHasAgentBoard` predicate and the three-signal store (§4.2); each is a
-fork by `AGENTS.md` and stands only once read. **Build state (2026-09-03
-evening): plan part A is built** — the model, store, DL §34 and its gate, the
-stylesheet, the four components and a gallery specimen of the real component
-([plan](../plans/2026-09-03-agent-board-model-and-specimen.md) `building`);
-**nothing is wired** (no chip, chord, journal field, IPC or host seam — the
-second plan's scope, after the owner's eye pass on the specimen, §14 gate 1).
-Every measurement in this document is a constraint to verify against that
-specimen, not a figure read off one.
+fork by `AGENTS.md` and stands only once read. **Build state (2026-09-06): both plans are
+built.** Part A is the model, store, DL §34 and its gate, the stylesheet, the
+four components and a gallery specimen
+([plan](../plans/2026-09-03-agent-board-model-and-specimen.md) `building`),
+plus the four fixes the owner's eye pass asked for. Part B is the wiring
+([plan](../plans/2026-09-04-agent-board-wiring.md) `building`, 17 tasks):
+the third strip surface and its chip, ⌘⇧O, the sidebar and dock at width 0,
+`agentBoardOpen` and `SessionPane.taskPrompt` in the journal,
+`pty_kill_foreground`, and the `acknowledgePane` / `serializePane` /
+`paneAlive` / `restartPane` tab-layer seams. Evidence: `npm test` 4436 passed
+/ 1 failed (the design-language citation gate at its nine baseline citations,
+none of them this work's), both typechecks, `npm run build`,
+`npm run electron:build` and `generate:menu:check` green, and a **native
+`electron:dev` walk** of §14's acceptance list under an isolated `userData`.
+**The owner's eye review is still owed, and one walk step could not be run**:
+Restart resuming a real conversation id, because the walk used a
+non-billing probe agent that has no session id (§11.11's path is unit-tested
+only). Every measurement in this document is a constraint verified against
+the specimen, not a figure read off one.
 Placement against the freeze: the 2026-09-02 direction
 ([docs/CONTEXT.md](../CONTEXT.md#finish-the-daily-surfaces-then-ship--2026-09-02)
 `decided`) opens no new feature before the rail card, session restore and the

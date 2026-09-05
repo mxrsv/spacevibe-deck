@@ -44,7 +44,7 @@ snapshot frozen there is the feature failing at exactly the thing it exists for.
   export function installSnapshotRefresh(deps: SnapshotRefreshDeps): () => void;
   ```
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 In `src/ui/agent-board-store.test.ts`:
 
@@ -125,12 +125,12 @@ describe("the snapshot's refresh cadence", () => {
 });
 ```
 
-- [ ] **Step 2: Run it and watch it fail**
+- [x] **Step 2: Run it and watch it fail**
 
 Run: `npx vitest run src/ui/agent-board-store.test.ts`
 Expected: FAIL — `installSnapshotRefresh` is not exported.
 
-- [ ] **Step 3: Write the tick**
+- [x] **Step 3: Write the tick**
 
 In `src/ui/agent-board-store.ts`:
 
@@ -185,7 +185,7 @@ export function installSnapshotRefresh(deps: SnapshotRefreshDeps): () => void {
 
 Reset `boardSnapshotTick` in `resetAgentBoardStore`.
 
-- [ ] **Step 4: Make the render depend on it**
+- [x] **Step 4: Make the render depend on it**
 
 In `boardPanelState` (`src/ui/agent-board-actions.ts`), read the tick beside the snapshot
 so the value is a render dependency rather than a coincidence:
@@ -204,7 +204,7 @@ Add a case in `agent-board-actions.test.ts` proving a bumped tick produces a fre
 (give `serializePane` a `vi.fn()` that answers different text on successive calls, and
 assert `boardPanelState` returns the second).
 
-- [ ] **Step 5: Install it in `App`**
+- [x] **Step 5: Install it in `App`**
 
 Beside the other effects, disposed on unmount:
 
@@ -223,12 +223,12 @@ Beside the other effects, disposed on unmount:
 Read how `App` installs its other interval-driven syncs (`installRecentActivitySync` is
 the nearest precedent) and match that shape, including its dependency list.
 
-- [ ] **Step 6: Run the tests**
+- [x] **Step 6: Run the tests**
 
 Run: `npx vitest run src/ui/`
 Expected: PASS.
 
-- [ ] **Step 7: Typecheck, format, commit**
+- [x] **Step 7: Typecheck, format, commit**
 
 ```bash
 npx tsc --noEmit && npx prettier --check src/ui/agent-board-store.ts src/ui/agent-board-store.test.ts src/ui/agent-board-actions.ts src/ui/agent-board-actions.test.ts src/ui/app.tsx

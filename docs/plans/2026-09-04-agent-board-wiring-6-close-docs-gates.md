@@ -25,7 +25,7 @@ the routing and the two decisions that go with it.
   `BoardCard.tabIndex` (the model already carries it).
 - Produces: nothing new.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Append to `src/ui/agent-board-actions.test.ts`, using its `fakeDeps(overrides)`:
 
@@ -69,12 +69,12 @@ describe("tier 3 and Close", () => {
 });
 ```
 
-- [ ] **Step 2: Run it and watch it fail**
+- [x] **Step 2: Run it and watch it fail**
 
 Run: `npx vitest run src/ui/agent-board-actions.test.ts -t "tier 3"`
 Expected: FAIL — both handlers are no-ops.
 
-- [ ] **Step 3: Wire both**
+- [x] **Step 3: Wire both**
 
 In `src/ui/agent-board-actions.ts`:
 
@@ -118,12 +118,12 @@ In `src/ui/agent-board-actions.ts`:
     },
 ```
 
-- [ ] **Step 4: Run the tests**
+- [x] **Step 4: Run the tests**
 
 Run: `npx vitest run src/ui/agent-board-actions.test.ts src/ui/agent-board-surface.test.tsx src/terminal/close-coordinator.test.ts`
 Expected: PASS.
 
-- [ ] **Step 5: Typecheck, format, commit**
+- [x] **Step 5: Typecheck, format, commit**
 
 ```bash
 npx tsc --noEmit && npx prettier --check src/ui/agent-board-actions.ts src/ui/agent-board-actions.test.ts
@@ -157,7 +157,7 @@ not, and runs the gates the whole plan is judged by.
 - Modify: `docs/specs/2026-09-03-agent-board-design.md` (the header's build state)
 - Modify: `docs/plans/2026-09-04-agent-board-wiring*.md` (mark the tasks done)
 
-- [ ] **Step 1: Run every automated gate and paste the output**
+- [x] **Step 1: Run every automated gate and paste the output**
 
 ```bash
 npx tsc --noEmit
@@ -181,7 +181,7 @@ COLLECTION because `install-command.js` is untracked in `main`. Anything else is
 until proven otherwise — reproduce it on a pristine `HEAD` worktree before attributing
 it to another session, and say which.
 
-- [ ] **Step 2: Run the native pass — the point of this plan**
+- [x] **Step 2: Run the native pass — the point of this plan**
 
 Green suites are not this gate.
 
@@ -249,7 +249,7 @@ Walk, and record each result with a screenshot:
    _placed_ and the panel says so.
 8. **Quit and relaunch.** The Board comes back open, and a window with zero tabs does not.
 
-- [ ] **Step 3: Write the documentation**
+- [x] **Step 3: Write the documentation**
 
 `AGENTS.md` — replace the Agent Board bullet's "Not built: every seam" list with what now
 exists, keep the verification state honest, and add one line to the open fork queue
@@ -281,12 +281,12 @@ the built state and the evidence class.
 Every claim states its evidence class: suite/build, browser measurement, or a native
 run. **Windows is Gate C — unverified.**
 
-- [ ] **Step 4: Mark the plan done**
+- [x] **Step 4: Mark the plan done**
 
 Tick every `- [ ]` in all six plan files, and add a one-line result under each task that
 deviated from its written code.
 
-- [ ] **Step 5: Commit the docs, then checkpoint**
+- [x] **Step 5: Commit the docs, then checkpoint**
 
 ```bash
 git add AGENTS.md docs/CONTEXT.md docs/DESIGN-LANGUAGE.md \

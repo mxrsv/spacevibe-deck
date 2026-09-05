@@ -46,7 +46,7 @@ them in `syncViews`, where every pane the window holds is already walked.
 
   Task 4 reads all four.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Create `src/terminal/tab-manager.pane-views.test.ts`, on the repo's REAL harness
 (`src/terminal/tab-manager.fixtures.ts` — `setup`, `setupControllable`, `flush`; the
@@ -140,12 +140,12 @@ describe("PaneView ordinals, start time and last agent", () => {
 Read whichever suite already uses `setupControllable` for the poll-advance idiom before
 writing this — if it advances fake timers rather than awaiting `flush()`, do the same.
 
-- [ ] **Step 2: Run it and watch it fail**
+- [x] **Step 2: Run it and watch it fail**
 
 Run: `npx vitest run src/terminal/tab-manager.pane-views.test.ts`
 Expected: FAIL — `ordinal` is `undefined`.
 
-- [ ] **Step 3: Declare the fields**
+- [x] **Step 3: Declare the fields**
 
 In `src/terminal/tabs-store.ts`, after `focused`:
 
@@ -190,7 +190,7 @@ In `src/terminal/tabs-store.ts`, after `focused`:
 
 Import `PaneAgent` at the top if the file does not already (it does — `agent` uses it).
 
-- [ ] **Step 4: Fill them in `syncViews`**
+- [x] **Step 4: Fill them in `syncViews`**
 
 `syncViews` in `src/terminal/tab-manager.ts` builds every `PaneView`. Add a module-level
 generation map beside the other per-window maps (near `injectingPanes`):
@@ -287,18 +287,18 @@ and at the BOTTOM of `syncViews`, one prune for every per-pane map:
 `nextOpenSequence` is already imported (`tab-manager.ts:11`). There is no `sameIds`
 helper and no signal write: a plain Map has nothing to debounce.
 
-- [ ] **Step 5: Run the tests**
+- [x] **Step 5: Run the tests**
 
 Run: `npx vitest run src/terminal/tab-manager.pane-views.test.ts src/terminal/tabs-store.test.ts`
 Expected: PASS.
 
-- [ ] **Step 6: Run every suite that reads `PaneView`**
+- [x] **Step 6: Run every suite that reads `PaneView`**
 
 Run: `npx vitest run src/terminal/ src/ui/agent-rail-model.test.ts src/ui/agent-board-model.test.ts`
 Expected: PASS. The three fields are optional, so no existing fixture breaks; if one does,
 it is asserting an exact object shape — widen the assertion, never the type.
 
-- [ ] **Step 7: Typecheck, format, commit**
+- [x] **Step 7: Typecheck, format, commit**
 
 ```bash
 npx tsc --noEmit && npx prettier --check src/terminal/tabs-store.ts src/terminal/tab-manager.ts
@@ -342,7 +342,7 @@ nowhere. `TabManager.launchTask` receives it, delivers it, and forgets it. (§11
 
   Task 4 reads `paneTaskPrompts` as the model's `tasks` map.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Create `src/terminal/board-task-prompts.test.ts`:
 
@@ -384,12 +384,12 @@ describe("board task prompts", () => {
 });
 ```
 
-- [ ] **Step 2: Run it and watch it fail**
+- [x] **Step 2: Run it and watch it fail**
 
 Run: `npx vitest run src/terminal/board-task-prompts.test.ts`
 Expected: FAIL — module not found.
 
-- [ ] **Step 3: Write the store**
+- [x] **Step 3: Write the store**
 
 Create `src/terminal/board-task-prompts.ts`:
 
@@ -435,7 +435,7 @@ export function resetTaskPrompts(): void {
 }
 ```
 
-- [ ] **Step 4: Record the prompt where `launchTask` delivers it**
+- [x] **Step 4: Record the prompt where `launchTask` delivers it**
 
 In `src/terminal/tab-manager.ts`, `launchTask` (around `:1023-1057`) holds
 `const text = prompt?.trim() ?? "";` and `const delivery = await deliverTaskPrompt(paneId, text, expectedAgent);`.
@@ -465,13 +465,13 @@ is already a walk over `paneOrdinalById.keys()` filtered against `live`. Add
 `forgetTaskPrompt(id)` INSIDE that existing loop — do not build a second walk over the
 same set.
 
-- [ ] **Step 5: Run the tests**
+- [x] **Step 5: Run the tests**
 
 Run: `npx vitest run src/terminal/board-task-prompts.test.ts src/terminal/tab-manager.task-launcher.test.ts`
 Expected: PASS. (If the launcher suite has a different file name, run
 `npx vitest run src/terminal/ -t "launchTask"`.)
 
-- [ ] **Step 6: Typecheck, format, commit**
+- [x] **Step 6: Typecheck, format, commit**
 
 ```bash
 npx tsc --noEmit && npx prettier --check src/terminal/board-task-prompts.ts src/terminal/board-task-prompts.test.ts src/terminal/tab-manager.ts
@@ -523,7 +523,7 @@ that joins them: it collects what the window knows and calls `buildAgentBoard`.
 
   Task 5 calls `useAgentBoardView()`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Create `src/ui/agent-board-view.test.ts` — the PURE half only; the hook is covered by the
 surface's own test in Task 5.
@@ -631,12 +631,12 @@ describe("boardInputFrom", () => {
 });
 ```
 
-- [ ] **Step 2: Run it and watch it fail**
+- [x] **Step 2: Run it and watch it fail**
 
 Run: `npx vitest run src/ui/agent-board-view.test.ts`
 Expected: FAIL — module not found.
 
-- [ ] **Step 3: Write the binding**
+- [x] **Step 3: Write the binding**
 
 Create `src/ui/agent-board-view.ts`:
 
@@ -793,12 +793,12 @@ export function useAgentBoardView(): AgentBoardView {
 
 Import `PaneView` as a type from `../terminal/tabs-store` for `confidenceOf`.
 
-- [ ] **Step 4: Run the tests**
+- [x] **Step 4: Run the tests**
 
 Run: `npx vitest run src/ui/agent-board-view.test.ts src/ui/agent-board-model.test.ts`
 Expected: PASS.
 
-- [ ] **Step 5: Typecheck, format, commit**
+- [x] **Step 5: Typecheck, format, commit**
 
 ```bash
 npx tsc --noEmit && npx prettier --check src/ui/agent-board-view.ts src/ui/agent-board-view.test.ts

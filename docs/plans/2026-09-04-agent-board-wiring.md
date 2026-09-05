@@ -320,7 +320,7 @@ seam restated: `TabManager` still consumes only `SurfaceStrip`.
 
   Task 5 consumes `agent-board` as the chip's kind.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Append to `src/ui/stage-surface-strip.test.ts`:
 
@@ -393,12 +393,12 @@ it("draws an agent board chip that is neither a file nor the browser", () => {
 `stripProps()` is whatever prop bag that file already builds for its own `render` calls —
 reuse it verbatim and add the two new members.
 
-- [ ] **Step 2: Run them and watch them fail**
+- [x] **Step 2: Run them and watch them fail**
 
 Run: `npx vitest run src/ui/stage-surface-strip.test.ts src/ui/tab-strip.test.tsx`
 Expected: FAIL — `stageSurfaceDescriptors` is not exported, `.tab--agent-board` is null.
 
-- [ ] **Step 3: Give the composer a third slot**
+- [x] **Step 3: Give the composer a third slot**
 
 In `src/ui/stage-surface-strip.ts`, add the imports and the slot arithmetic. The board
 sits AFTER the browser in the index space, for the same reason the browser sits after the
@@ -579,7 +579,7 @@ export function stageSurfaceDescriptors(
 }
 ```
 
-- [ ] **Step 4: Render the chip from the descriptor**
+- [x] **Step 4: Render the chip from the descriptor**
 
 In `src/ui/tab-strip.tsx`, replace the merged surface list and the slot render. The
 surface half of `mergeStripOrder` becomes the descriptor list, and the render switches on
@@ -698,17 +698,17 @@ so the Board's are:
 `notifySurfacesChanged()` is not optional: it is what makes `TabManager` re-derive
 `tabViews` and the strip's status after a surface transition this closure caused.
 
-- [ ] **Step 5: Run the tests**
+- [x] **Step 5: Run the tests**
 
 Run: `npx vitest run src/ui/stage-surface-strip.test.ts src/ui/tab-strip.test.tsx`
 Expected: PASS.
 
-- [ ] **Step 6: Typecheck and format**
+- [x] **Step 6: Typecheck and format**
 
 Run: `npx tsc --noEmit && npx prettier --check src/ui/stage-surface-strip.ts src/ui/tab-strip.tsx`
 Expected: clean.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add src/ui/stage-surface-strip.ts src/ui/stage-surface-strip.test.ts \

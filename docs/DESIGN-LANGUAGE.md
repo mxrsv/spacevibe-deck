@@ -3107,7 +3107,7 @@ section therefore means naming DL, or the gate does not see the citation.
 
 | Claim | Intent | Status | Evidence |
 | --- | --- | --- | --- |
-| The Agent Board is a shipping surface | `building` | gallery-only | §34 landed 2026-09-03 with the spec; model, treatment and specimen are this plan's; no surface wiring, no host seam, no native pass, no owner eye review — [plan](plans/2026-09-03-agent-board-model-and-specimen.md) `building` |
+| The Agent Board is a shipping surface | `building` | wired, natively walked, owner eye review owed | §34 landed 2026-09-03 with the spec; the wiring landed 2026-09-06 (17 tasks, `73cd1b1`..`69f58cf`). `npm test` 4436/1 with the one failure the DL citation gate at its nine baseline citations, both typechecks, `npm run build`, `npm run electron:build` and `generate:menu:check` green, plus a **native `electron:dev` walk** under an isolated `userData` — the chip, ⌘⇧O both ways, the sidebar at width 0 and restored (collapsed included), a card's real scrollback in the panel with no focus theft, Stop → `ENDED` → Restart, a reply landing as _placed_, the two-step Escape, and the chip surviving a relaunch. **Not walked: Restart resuming a real session id** (the probe agent has none) — [plan](plans/2026-09-04-agent-board-wiring.md) `building` |
 
 The violations table above is the DL-specific ledger; this one is for claims
 that do not match the tree. Do not remove this section (D7).

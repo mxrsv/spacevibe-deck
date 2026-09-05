@@ -42,7 +42,7 @@ the CLI happened to touch last. It compiles, its tests pass, and it is wrong at 
 - Produces: `PaneView.lastSessionId?: string` — the session id this pane's agent was
   running when it left. Task 13 reads it.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Append to `src/terminal/session-tail-store.test.ts`, in that file's own idiom (read how it
 drives `prune`/`syncViews` before writing):
@@ -89,12 +89,12 @@ describe("lastSessionId", () => {
 `notePaneSession` / `prunePanes` / `lastSessionIdFor` are illustrative names — use the
 store's real internals and export only what the projection needs.
 
-- [ ] **Step 2: Run it and watch it fail**
+- [x] **Step 2: Run it and watch it fail**
 
 Run: `npx vitest run src/terminal/session-tail-store.test.ts`
 Expected: FAIL — no such reader.
 
-- [ ] **Step 3: Remember the id in `forget`, and distinguish its two callers**
+- [x] **Step 3: Remember the id in `forget`, and distinguish its two callers**
 
 `forget` is the one place that knows both the id and that it is about to go. But its two
 call sites mean different things and must behave differently:
@@ -169,7 +169,7 @@ DIRECTLY rather than through `forget` — add `lastSessionIdByPane.clear();` bes
 `paneSessions.clear();` at `:544`. Without it the map leaks between tests in one file,
 and between windows in one process.
 
-- [ ] **Step 4: Project it onto `PaneView`**
+- [x] **Step 4: Project it onto `PaneView`**
 
 In `src/terminal/tabs-store.ts`, beside `lastAgent`:
 
@@ -186,12 +186,12 @@ and in `syncViews`'s pane literal: `lastSessionId: lastSessionIdFor(id),`.
 Add one case to `src/terminal/tab-manager.pane-views.test.ts` proving a departed pane's
 view carries it.
 
-- [ ] **Step 5: Run the tests**
+- [x] **Step 5: Run the tests**
 
 Run: `npx vitest run src/terminal/session-tail-store.test.ts src/terminal/tab-manager.pane-views.test.ts src/terminal/session-restore.test.ts`
 Expected: PASS.
 
-- [ ] **Step 6: Typecheck, format, commit**
+- [x] **Step 6: Typecheck, format, commit**
 
 ```bash
 npx tsc --noEmit && npx prettier --check src/terminal/session-tail-store.ts src/terminal/tabs-store.ts src/terminal/tab-manager.ts

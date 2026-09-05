@@ -42,7 +42,7 @@ injectable factory. `App` only supplies the deps.
   `PaneView.hasRun` (which `agent-board-model.ts` already reads for row 4's task rule),
   plus one handler and two signals in `App`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Append to `src/ui/agent-board-actions.test.ts`, using the `fakeDeps(overrides)` helper
 Task 5 created there:
@@ -111,12 +111,12 @@ describe("onReply", () => {
 `flushMicrotasks` is `() => new Promise((r) => setTimeout(r, 0))` — one local helper in
 that file, matching `tab-manager.fixtures.ts`'s own `flush()`.
 
-- [ ] **Step 2: Run it and watch it fail**
+- [x] **Step 2: Run it and watch it fail**
 
 Run: `npx vitest run src/ui/agent-board-actions.test.ts`
 Expected: FAIL — `onReply` is a no-op, so `injectIntoPane` is never called.
 
-- [ ] **Step 3: Carry `hasRun` onto the card**
+- [x] **Step 3: Carry `hasRun` onto the card**
 
 In `src/ui/agent-board-model.ts`, add the field to `BoardCard`:
 
@@ -145,7 +145,7 @@ it("carries hasRun onto the card", () => {
 matching the fixture helpers that file already has. Update the card, panel and surface
 test fixtures that build a `BoardCard` literal.
 
-- [ ] **Step 4: Wire the handler**
+- [x] **Step 4: Wire the handler**
 
 In `src/ui/agent-board-actions.ts`, replace the `onReply` stub (the notice and
 in-flight signals already reach it through `deps.setNotice` / `deps.setSending`, which
@@ -214,12 +214,12 @@ adding `readonly notice: () => string | null;` to `BoardActionDeps` beside `isSe
 result and hands the same object to both the surface and this function, so the panel
 state and the rendered grid can never disagree about which card is selected.
 
-- [ ] **Step 5: Run the tests**
+- [x] **Step 5: Run the tests**
 
 Run: `npx vitest run src/ui/agent-board-actions.test.ts src/ui/agent-board-panel.test.tsx src/ui/agent-board-surface.test.tsx src/ui/agent-board-model.test.ts src/ui/agent-board-card.test.tsx`
 Expected: PASS.
 
-- [ ] **Step 6: Typecheck, format, commit**
+- [x] **Step 6: Typecheck, format, commit**
 
 ```bash
 npx tsc --noEmit && npx prettier --check src/ui/agent-board-actions.ts src/ui/agent-board-actions.test.ts src/ui/agent-board-model.ts
@@ -285,7 +285,7 @@ ends the whole session. **PTY ownership AND an R6 contract — a fork, resolved 
   killForeground?(id: number): Promise<void>;
   ```
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Append to `electron/pty/manager.test.ts`:
 
@@ -404,12 +404,12 @@ it("stops the agent without killing the pane", () => {
 });
 ```
 
-- [ ] **Step 2: Run them and watch them fail**
+- [x] **Step 2: Run them and watch them fail**
 
 Run: `npx vitest run electron/pty/manager.test.ts scripts/electron-ipc-contract.test.ts src/ui/app.test.tsx`
 Expected: FAIL — `killForeground` is not a function.
 
-- [ ] **Step 3: Add the channel**
+- [x] **Step 3: Add the channel**
 
 In `electron/ipc/channels.ts`, in the Electron-only block beside `createDirectory`:
 
@@ -421,7 +421,7 @@ In `electron/ipc/channels.ts`, in the Electron-only block beside `createDirector
   ptyKillForeground: "pty_kill_foreground",
 ```
 
-- [ ] **Step 4: Implement it in the manager**
+- [x] **Step 4: Implement it in the manager**
 
 In `electron/pty/manager.ts`, beside `kill`:
 
@@ -467,7 +467,7 @@ ipcMain.handle(CHANNELS.ptyKillForeground, (event, { id }) =>
 );
 ```
 
-- [ ] **Step 5: Add the renderer facade**
+- [x] **Step 5: Add the renderer facade**
 
 **There is exactly ONE production client.** `createTauriPtyClient()`
 (`pty-client.ts:69`) is what both hosts run — it goes through `invoke` from
@@ -509,7 +509,7 @@ and one implementation, in `createTauriPtyClient` beside `killPty` (`:108-110`):
 `createMemoryPtyClient` gets nothing: an absent optional member is exactly what a client
 without the channel should look like, and a test that needs it stubs it.
 
-- [ ] **Step 6: Wire the action**
+- [x] **Step 6: Wire the action**
 
 In `src/ui/agent-board-actions.ts`:
 
@@ -527,12 +527,12 @@ In `src/ui/agent-board-actions.ts`:
     },
 ```
 
-- [ ] **Step 7: Run the tests**
+- [x] **Step 7: Run the tests**
 
 Run: `npx vitest run electron/pty/manager.test.ts scripts/electron-ipc-contract.test.ts src/terminal/pty-client.test.ts src/ui/agent-board-actions.test.ts`
 Expected: PASS.
 
-- [ ] **Step 8: Typecheck both projects, format, commit**
+- [x] **Step 8: Typecheck both projects, format, commit**
 
 ```bash
 npx tsc --noEmit && npx tsc -p tsconfig.electron.json --noEmit
@@ -605,7 +605,7 @@ generation check — the shape `session-tail-store.ts`'s own `isNewGeneration` a
   restartPane(paneId: number): Promise<boolean>;
   ```
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Create `src/terminal/pane-restart.test.ts`:
 
@@ -667,12 +667,12 @@ describe("restartCommandFor", () => {
 Check the exact expected strings against `COMMAND_TABLE` in `src/lib/agent-resume.ts`
 before running — `latest` for claude is whatever that table says, not a guess.
 
-- [ ] **Step 2: Run it and watch it fail**
+- [x] **Step 2: Run it and watch it fail**
 
 Run: `npx vitest run src/terminal/pane-restart.test.ts`
 Expected: FAIL — module not found.
 
-- [ ] **Step 3: Write the pure half**
+- [x] **Step 3: Write the pure half**
 
 Create `src/terminal/pane-restart.ts`:
 
@@ -721,7 +721,7 @@ export function restartCommandFor(input: RestartInput): string | null {
 (`agent-resume.ts:10-11`) — import the type and use the tagged form; a bare `{ id }` does
 not compile.
 
-- [ ] **Step 4: Add the tab-manager seam**
+- [x] **Step 4: Add the tab-manager seam**
 
 In `src/terminal/tab-manager.ts`:
 
@@ -775,7 +775,7 @@ In `src/terminal/tab-manager.ts`:
 
 Declare it in `tab-manager-types.ts` with that comment.
 
-- [ ] **Step 5: Wire the action**
+- [x] **Step 5: Wire the action**
 
 In `src/ui/agent-board-actions.ts`:
 
@@ -795,12 +795,12 @@ it("restarts through the tab layer, never by respawning a pane", () => {
 });
 ```
 
-- [ ] **Step 6: Run the tests**
+- [x] **Step 6: Run the tests**
 
 Run: `npx vitest run src/terminal/pane-restart.test.ts src/terminal/tab-manager.board-seams.test.ts src/ui/agent-board-actions.test.ts`
 Expected: PASS.
 
-- [ ] **Step 7: Typecheck, format, commit**
+- [x] **Step 7: Typecheck, format, commit**
 
 ```bash
 npx tsc --noEmit && npx prettier --check src/terminal/pane-restart.ts src/terminal/pane-restart.test.ts src/terminal/tab-manager.ts src/ui/agent-board-actions.ts

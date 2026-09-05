@@ -52,7 +52,7 @@ Spec §4.2. `⌘⇧O` / `Ctrl+Shift+O`; `o` is unbound in BOTH keymaps at this H
 - Produces: the `ShortcutAction` member `"toggle-agent-board"`; a new optional
   `PerformableContext` field `hostHasAgentBoard?: boolean`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Append to `src/terminal/action-performable.test.ts`:
 
@@ -99,12 +99,12 @@ it("binds the agent board to Cmd+Shift+O and Ctrl+Shift+O, and to nothing else",
 });
 ```
 
-- [ ] **Step 2: Run them and watch them fail**
+- [x] **Step 2: Run them and watch them fail**
 
 Run: `npx vitest run src/terminal/action-performable.test.ts src/terminal/action-registry.test.ts`
 Expected: FAIL — `"toggle-agent-board"` is not a `ShortcutAction`.
 
-- [ ] **Step 3: Register the action**
+- [x] **Step 3: Register the action**
 
 In `src/terminal/action-registry.ts`, beside `toggle-explorer`:
 
@@ -119,7 +119,7 @@ In `src/terminal/action-registry.ts`, beside `toggle-explorer`:
   },
 ```
 
-- [ ] **Step 4: Bind the chord**
+- [x] **Step 4: Bind the chord**
 
 In `src/terminal/default-keymaps.ts`, in each map beside its `toggle-explorer` line:
 
@@ -131,7 +131,7 @@ In `src/terminal/default-keymaps.ts`, in each map beside its `toggle-explorer` l
   { key: "o", ctrl: true, shift: true, action: "toggle-agent-board" },
 ```
 
-- [ ] **Step 5: Gate it on the host**
+- [x] **Step 5: Gate it on the host**
 
 In `src/terminal/action-performable.ts`, add the field and the predicate:
 
@@ -153,7 +153,7 @@ In `src/terminal/action-performable.ts`, add the field and the predicate:
   ["toggle-agent-board", (context) => context.hostHasAgentBoard === true],
 ```
 
-- [ ] **Step 6: Answer the predicate and handle the action, both in `tab-manager.ts`**
+- [x] **Step 6: Answer the predicate and handle the action, both in `tab-manager.ts`**
 
 In `performableContext()` (`:1995`), beside the line that already reads
 `surfaceCanToggleView: surfaces.canToggleView?.() ?? false,`:
@@ -219,7 +219,7 @@ three closing lines exactly — **the chord must return focus to the terminal** 
     },
 ```
 
-- [ ] **Step 6a: Route the chord to the surface, or it only opens**
+- [x] **Step 6a: Route the chord to the surface, or it only opens**
 
 `isSurfaceRoutedAction` in `tab-manager.ts` is what `overlayBlocksAction` consults, and
 `composeSurfaceStrip.activeIndex()` answers `boardIndex()` — a NON-NEGATIVE index —
@@ -233,26 +233,26 @@ surface's `activeIndexValue` to `0` **after** `init()` — `materialize()` calls
 `surfaces.deactivate()`, which resets the fake to `-1`, so a case that sets it earlier is
 not reproducing production at all.
 
-- [ ] **Step 6b: Make the action dispatchable, and fix the count**
+- [x] **Step 6b: Make the action dispatchable, and fix the count**
 
 Add `"toggle-agent-board"` to `COMMAND_ACTIONS` in `src/terminal/tab-action-scope.ts`
 beside the other view toggles, and update `src/terminal/action-registry.test.ts:105` —
 the count 54 → 55 and the id into its hardcoded set. Both are gates that go red the
 moment the registry grows; neither is optional and neither is "someone else's failure".
 
-- [ ] **Step 7: Regenerate the menu (R3)**
+- [x] **Step 7: Regenerate the menu (R3)**
 
 Run: `npm run generate:menu && npm run generate:menu:check`
 Expected: the second command exits 0, and the diff is in **`src-tauri/src/menu_registry.rs`**
 (View gains `Agent Board` / `CmdOrCtrl+Shift+O`). Never hand-edit that file.
 
-- [ ] **Step 8: Run the tests**
+- [x] **Step 8: Run the tests**
 
 Run: `npx vitest run src/terminal/action-registry.test.ts src/terminal/action-performable.test.ts src/terminal/dispatch-coverage.test.ts src/ui/settings/shortcut-groups.test.ts src/terminal/tab-manager.file-surfaces.test.ts src/ui/app.test.tsx`
 Expected: PASS. (`app.test.tsx` asserts the registry's tier ranks, so it reads the new
 row too.)
 
-- [ ] **Step 9: Typecheck, format, commit**
+- [x] **Step 9: Typecheck, format, commit**
 
 ```bash
 npx tsc --noEmit && npx tsc -p tsconfig.electron.json --noEmit
@@ -309,7 +309,7 @@ row's `SidebarFrameActions` (`app.tsx:1950`, `railAvailable && !effectiveSidebar
 and the rail mount — and branching only the WIDTH would leave the frame row drawn over a
 sidebar that is not there.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Append to `src/ui/app.test.tsx`, beside its existing `sidebarEffectivelyCollapsed` cases
 (this repo tests App behaviour as pure policy — there is no `<App>` render harness, and
@@ -352,12 +352,12 @@ describe("the sidebar under the agent board", () => {
 });
 ```
 
-- [ ] **Step 2: Run it and watch it fail**
+- [x] **Step 2: Run it and watch it fail**
 
 Run: `npx vitest run src/ui/app.test.tsx -t "agent board"`
 Expected: FAIL — `agentBoardActive` is not a field of `SidebarVisibilityState`.
 
-- [ ] **Step 3: Add the field to the policy**
+- [x] **Step 3: Add the field to the policy**
 
 In `src/ui/app-policy.ts`:
 
@@ -426,7 +426,7 @@ The frame row's other arm needs nothing: `railAvailable && !effectiveSidebarColl
 goes false on its own, which is what removes `SidebarFrameActions`. **Verify both in the
 browser during Task 15's native pass** rather than asserting them from the plan.
 
-- [ ] **Step 4: Leave the dock unpainted**
+- [x] **Step 4: Leave the dock unpainted**
 
 DL-34.1: "leaving the dock unpainted as the Open Board does". **Two predicates, and the
 one that actually paints is `dockPaintedOpen`** — `dockVisible` is read twice in `App`
@@ -491,12 +491,12 @@ it("leaves the dock unpainted while the agent board holds the stage", () => {
 });
 ```
 
-- [ ] **Step 6: Run the tests**
+- [x] **Step 6: Run the tests**
 
 Run: `npx vitest run src/ui/app.test.tsx src/ui/agent-board-surface.test.tsx`
 Expected: PASS.
 
-- [ ] **Step 7: Typecheck, format, commit**
+- [x] **Step 7: Typecheck, format, commit**
 
 ```bash
 npx tsc --noEmit && npx prettier --check src/ui/app.tsx src/ui/app-policy.ts src/ui/app.test.tsx

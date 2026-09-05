@@ -32,7 +32,7 @@ about what it was opened for, which is the one thing the Board exists to show.
   — both required in their types and defaulted in their validators, so a file written
   before either validates to `false` / `null` and no `SESSION_VERSION` bump is needed.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 Append to `src/lib/session-schema.test.ts`. The real export is
 **`validateWindowRecord(raw: unknown): WindowRecord | null`** (`session-schema.ts:171`)
@@ -112,12 +112,12 @@ it("does not reopen it from a record with no tabs", async () => {
 });
 ```
 
-- [ ] **Step 2: Run them and watch them fail**
+- [x] **Step 2: Run them and watch them fail**
 
 Run: `npx vitest run src/lib/session-schema.test.ts src/terminal/session-journal.test.ts src/terminal/session-restore.test.ts`
 Expected: FAIL — the field does not exist.
 
-- [ ] **Step 3: Add the field and validate it**
+- [x] **Step 3: Add the field and validate it**
 
 In `src/lib/session-schema.ts`:
 
@@ -151,7 +151,7 @@ and in the record validator, beside `activeFileTab`:
     agentBoardOpen: source.agentBoardOpen === true,
 ```
 
-- [ ] **Step 4: Write it from the journal**
+- [x] **Step 4: Write it from the journal**
 
 In `session-journal.ts`, `buildRecord`:
 
@@ -186,7 +186,7 @@ and add the signal to the effect's dependency reads in `initSessionJournal`:
     void agentBoardOpen.value;
 ```
 
-- [ ] **Step 5: Read it on restore**
+- [x] **Step 5: Read it on restore**
 
 In `session-restore.ts`, immediately before `return restored > 0;` (`:387`) — after
 `deps.manager.selectTab(...)`, so the tabs are in place and the count is known. **The
@@ -203,7 +203,7 @@ locals are `mainRecord` (`:367`) and `restored` (`:370`)**; there is no `record`
   }
 ```
 
-- [ ] **Step 5b: Persist the task prompt with its pane**
+- [x] **Step 5b: Persist the task prompt with its pane**
 
 `SessionPane` (`session-schema.ts:11-23`) already carries `cwd`, `agent` and
 `launchCommand`. Add the fourth:
@@ -288,12 +288,12 @@ it("reads a missing or non-string taskPrompt as null", () => {
 and one round-trip case in `session-restore.test.ts` proving a restored pane's prompt
 reaches `paneTaskPrompts`.
 
-- [ ] **Step 6: Run the tests**
+- [x] **Step 6: Run the tests**
 
 Run: `npx vitest run src/lib/session-schema.test.ts src/terminal/session-journal.test.ts src/terminal/session-restore.test.ts src/terminal/board-task-prompts.test.ts`
 Expected: PASS.
 
-- [ ] **Step 7: Typecheck, format, commit**
+- [x] **Step 7: Typecheck, format, commit**
 
 ```bash
 npx tsc --noEmit && npx prettier --check src/lib/session-schema.ts src/terminal/session-journal.ts src/terminal/session-restore.ts
@@ -360,7 +360,7 @@ one that genuinely does not exist: an explicit acknowledge.
   `serializePane` and `paneAlive` in one edit. Nothing calls `acknowledgePane` until Task
   11's `onReply`, and only on a `sent` outcome.
 
-- [ ] **Step 1: Prove a hidden tab's pane can still be read and written**
+- [x] **Step 1: Prove a hidden tab's pane can still be read and written**
 
 Create `src/terminal/tab-manager.board-seams.test.ts` on the REAL harness
 (`setup`/`flush` from `./tab-manager.fixtures`; the manager's method is `newTab()`):
@@ -409,7 +409,7 @@ prefers**; the two are independent otherwise, and the plan's numbering is not a
 dependency order here. If either assertion fails, STOP and report: the spec's selection
 model would then need an amendment, which is the owner's call, not an executor's.
 
-- [ ] **Step 2: Write the failing test for the one real seam**
+- [x] **Step 2: Write the failing test for the one real seam**
 
 ```ts
 describe("acknowledgePane", () => {
@@ -453,13 +453,13 @@ suite already drives `emitSignal` — copy its shape rather than guessing at `so
 **The cleared value is `"none"`, not `"idle"`:** `AttentionKind` is
 `"none" | "completed" | "requested" | "warning" | "error"` (`agent-attention.ts:22`).
 
-- [ ] **Step 3: Run them and watch the acknowledge one fail**
+- [x] **Step 3: Run them and watch the acknowledge one fail**
 
 Run: `npx vitest run src/terminal/tab-manager.board-seams.test.ts`
 Expected: the hidden-tab cases PASS (they assert today's behaviour); `acknowledgePane`
 FAILs as not a function.
 
-- [ ] **Step 4: Write it**
+- [x] **Step 4: Write it**
 
 In `src/terminal/tab-manager.ts`, beside `activateForAttention`:
 
@@ -489,12 +489,12 @@ In `src/terminal/tab-manager.ts`, beside `activateForAttention`:
 Export it on the manager object and declare it in `tab-manager-types.ts` with that
 comment.
 
-- [ ] **Step 5: Run the tests**
+- [x] **Step 5: Run the tests**
 
 Run: `npx vitest run src/terminal/tab-manager.board-seams.test.ts src/terminal/tab-manager.tab-lifecycle.test.ts src/ui/agent-rail.test.tsx`
 Expected: PASS.
 
-- [ ] **Step 6: Typecheck, format, commit**
+- [x] **Step 6: Typecheck, format, commit**
 
 ```bash
 npx tsc --noEmit && npx prettier --check src/terminal/tab-manager.ts src/terminal/tab-manager-types.ts
@@ -550,7 +550,7 @@ resizes, no second renderer exists.
   export const BOARD_SNAPSHOT_LINES = 40;
   ```
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Append to `src/terminal/terminal-manager.test.ts`:
 
@@ -625,12 +625,12 @@ describe("serializePane", () => {
 });
 ```
 
-- [ ] **Step 2: Run them and watch them fail**
+- [x] **Step 2: Run them and watch them fail**
 
 Run: `npx vitest run src/terminal/terminal-manager.test.ts src/terminal/tab-manager.board-seams.test.ts`
 Expected: FAIL — `serializePane` is not a function.
 
-- [ ] **Step 3: Add the passthrough**
+- [x] **Step 3: Add the passthrough**
 
 In `src/terminal/terminal-manager.ts`, beside `pasteIntoPane`:
 
@@ -682,7 +682,7 @@ stripped, so the terminal layer keeps returning what the buffer actually holds:
   }
 ```
 
-- [ ] **Step 4: Feed the panel**
+- [x] **Step 4: Feed the panel**
 
 Export the line count from `src/ui/agent-board-panel.tsx`:
 
@@ -729,7 +729,7 @@ and in `src/ui/app.tsx`, replace Task 5's placeholder `boardPanel`:
   })();
 ```
 
-- [ ] **Step 5c: Close Task 9's experiment literally**
+- [x] **Step 5c: Close Task 9's experiment literally**
 
 `tab-manager.board-seams.test.ts` already has a
 `describe("a pane in a tab that is not on the stage")` block proving the hidden pane is
@@ -740,12 +740,12 @@ Add the one line that does, to the existing case:
     expect(tm.serializePane(hidden, 20)).toContain("from the hidden tab");
 ```
 
-- [ ] **Step 5: Run the tests**
+- [x] **Step 5: Run the tests**
 
 Run: `npx vitest run src/terminal/terminal-manager.test.ts src/terminal/tab-manager.board-seams.test.ts src/ui/agent-board-panel.test.tsx src/ui/agent-board-actions.test.ts`
 Expected: PASS.
 
-- [ ] **Step 5b: Close the hole Task 14 had to leave open**
+- [x] **Step 5b: Close the hole Task 14 had to leave open**
 
 Task 14 shipped `onClose` as the plan wrote it, and reported the gap honestly:
 `closePaneAt` answers `Promise<void>` and resolves IDENTICALLY for a completed close, a
@@ -774,7 +774,7 @@ is a fork this plan does not own. In `src/ui/agent-board-actions.ts`:
 with a case in `agent-board-actions.test.ts` where `paneAlive` answers `true` after the
 close and `clearSelection` is NOT called.
 
-- [ ] **Step 6: Typecheck, format, commit**
+- [x] **Step 6: Typecheck, format, commit**
 
 ```bash
 npx tsc --noEmit && npx prettier --check src/terminal/terminal-manager.ts src/terminal/tab-manager.ts src/ui/app.tsx src/ui/agent-board-panel.tsx

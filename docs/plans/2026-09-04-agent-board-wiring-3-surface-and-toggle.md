@@ -45,7 +45,7 @@ no PTY resize round-trip.
 
   Tasks 9–14 fill the remaining `actions` members from `App`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Create `src/ui/agent-board-surface.test.tsx`:
 
@@ -139,12 +139,12 @@ describe("AgentBoardSurface", () => {
 });
 ```
 
-- [ ] **Step 2: Run it and watch it fail**
+- [x] **Step 2: Run it and watch it fail**
 
 Run: `npx vitest run src/ui/agent-board-surface.test.tsx`
 Expected: FAIL — module not found.
 
-- [ ] **Step 3: Write the surface**
+- [x] **Step 3: Write the surface**
 
 Create `src/ui/agent-board-surface.tsx`:
 
@@ -227,7 +227,7 @@ export function AgentBoardSurface(props: AgentBoardSurfaceProps) {
 the grid cannot disagree about which card is selected. That is also why the early return
 above is unconditionally safe: there is no hook in this component at all.
 
-- [ ] **Step 4: Add the surface's own frame rule**
+- [x] **Step 4: Add the surface's own frame rule**
 
 In `src/styles/19-agent-board.css`, at the top of the sheet under the header comment:
 
@@ -240,7 +240,7 @@ In `src/styles/19-agent-board.css`, at the top of the sheet under the header com
 }
 ```
 
-- [ ] **Step 5: Mount it in `App`**
+- [x] **Step 5: Mount it in `App`**
 
 In `src/ui/app.tsx`, beside `<BrowserSurface …>`:
 
@@ -440,7 +440,7 @@ never paint over it:
 Add the field to `browserPanelObscured`'s input type in its own module and OR it into the
 result there — one predicate, one place.
 
-- [ ] **Step 5b: Close the exclusion hole Task 1 left in `selectBrowserTab`**
+- [x] **Step 5b: Close the exclusion hole Task 1 left in `selectBrowserTab`**
 
 Task 1 shipped `selectAgentBoardTab` clearing both other surfaces, but left
 `selectBrowserTab` (`app.tsx`, near `closeBrowserTab`) as it was:
@@ -481,12 +481,12 @@ widening `app.tsx`'s `agent-board-store` import to include `stepAgentBoardBack`.
 with one case in `src/ui/stage-surface-strip.test.ts` proving the two flags are never
 both true after either chip's press.
 
-- [ ] **Step 6: Run the tests**
+- [x] **Step 6: Run the tests**
 
 Run: `npx vitest run src/ui/agent-board-surface.test.tsx src/ui/app.test.tsx src/ui/agent-board.test.tsx`
 Expected: PASS.
 
-- [ ] **Step 7: Typecheck, format, commit**
+- [x] **Step 7: Typecheck, format, commit**
 
 ```bash
 npx tsc --noEmit && npx prettier --check src/ui/agent-board-surface.tsx src/ui/agent-board-surface.test.tsx src/ui/app.tsx src/styles/19-agent-board.css
