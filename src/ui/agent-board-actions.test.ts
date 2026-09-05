@@ -164,9 +164,48 @@ function fakeManager(overrides: Partial<BoardManagerSeams> = {}): BoardManagerSe
     // make the "clears a selection that named it" case fail for a reason that
     // has nothing to do with what it asserts.
     paneAlive: vi.fn(() => false),
+    // True by default: the seam's own refusals are its business, and a card
+    // is only ever drawing Restart because its agent already left.
+    restartPane: vi.fn().mockResolvedValue(true),
     ...overrides,
   };
 }
+
+describe("Restart (spec §5.6, §11.10)", () => {
+  it("restarts through the tab layer, never by respawning a pane", () => {
+    const restartPane = vi.fn().mockResolvedValue(true);
+    createBoardActions(fakeDeps({ manager: fakeManager({ restartPane }) })).onRestart(card(11));
+    expect(restartPane).toHaveBeenCalledWith(11);
+  });
+
+  it("says nothing when the restart went through", async () => {
+    const deps = fakeDeps({ manager: fakeManager() });
+    createBoardActions(deps).onRestart(card(11));
+    await flushMicrotasks();
+    expect(deps.setNotice).not.toHaveBeenCalled();
+  });
+
+  it("reports a refusal instead of swallowing it", async () => {
+    // Four of `restartPane`'s five refusals are reachable from a card that is
+    // currently drawing the control, so a voided boolean is the Board saying
+    // nothing at all to a press.
+    const deps = fakeDeps({
+      manager: fakeManager({ restartPane: vi.fn().mockResolvedValue(false) }),
+    });
+    createBoardActions(deps).onRestart(card(11));
+    await flushMicrotasks();
+    expect(deps.setNotice).toHaveBeenLastCalledWith({
+      paneId: 11,
+      text: expect.stringContaining("could not restart"),
+    });
+  });
+
+  it("does nothing at all before the manager exists", () => {
+    const deps = fakeDeps();
+    expect(() => createBoardActions(deps).onRestart(card(11))).not.toThrow();
+    expect(deps.setNotice).not.toHaveBeenCalled();
+  });
+});
 
 describe("tier 3 and Close", () => {
   it("hands the stage to the pane, and the chip survives", () => {
@@ -376,7 +415,10 @@ describe("onReply (spec §7.4, DL-34.7)", () => {
     // agent's composer and the user presses Enter themselves. That is not a
     // failure, and it is not an answer either — so nothing is acknowledged.
     expect(acknowledgePane).not.toHaveBeenCalled();
-    expect(deps.setNotice).toHaveBeenLastCalledWith("placed — confirm in the terminal");
+    expect(deps.setNotice).toHaveBeenLastCalledWith({
+      paneId: 11,
+      text: "placed — confirm in the terminal",
+    });
   });
 
   it("reports a failed delivery instead of pretending it landed", async () => {
@@ -387,9 +429,10 @@ describe("onReply (spec §7.4, DL-34.7)", () => {
     createBoardActions(deps).onReply(card(11), "nope");
     await flushMicrotasks();
 
-    expect(deps.setNotice).toHaveBeenLastCalledWith(
-      expect.stringContaining("could not reach the agent"),
-    );
+    expect(deps.setNotice).toHaveBeenLastCalledWith({
+      paneId: 11,
+      text: expect.stringContaining("could not reach the agent"),
+    });
   });
 
   it("says the same about a pane the inject could not even target", async () => {
@@ -402,9 +445,10 @@ describe("onReply (spec §7.4, DL-34.7)", () => {
     createBoardActions(deps).onReply(card(11), "nope");
     await flushMicrotasks();
 
-    expect(deps.setNotice).toHaveBeenLastCalledWith(
-      expect.stringContaining("could not reach the agent"),
-    );
+    expect(deps.setNotice).toHaveBeenLastCalledWith({
+      paneId: 11,
+      text: expect.stringContaining("could not reach the agent"),
+    });
   });
 
   it("refuses an empty reply, with nothing in flight to blame it on", () => {
@@ -472,13 +516,27 @@ describe("the panel's reply state (spec §7.4)", () => {
   it("shows the notice the last press left", () => {
     const deps = fakeDeps({
       manager: fakeManager({ paneAlive: vi.fn(() => true) }),
-      notice: vi.fn(() => "placed — confirm in the terminal"),
+      notice: vi.fn(() => ({ paneId: 11, text: "placed — confirm in the terminal" })),
     });
     expect(boardPanelState(deps, card(11)).replyNotice).toBe("placed — confirm in the terminal");
   });
 
+  it("does NOT print one card's notice under another", () => {
+    // The notice signal is window-scoped and is cleared only by the next
+    // press, so before it carried a pane id, replying to card 11 and then
+    // selecting card 31 printed "placed — confirm in the terminal" under 31 —
+    // a claim about 31's terminal that was never made.
+    const deps = fakeDeps({
+      manager: fakeManager({ paneAlive: vi.fn(() => true) }),
+      notice: vi.fn(() => ({ paneId: 11, text: "placed — confirm in the terminal" })),
+    });
+    expect(boardPanelState(deps, card(31)).replyNotice).toBeNull();
+  });
+
   it("says nothing while no card is selected", () => {
-    const deps = fakeDeps({ notice: vi.fn(() => "placed — confirm in the terminal") });
+    const deps = fakeDeps({
+      notice: vi.fn(() => ({ paneId: 11, text: "placed — confirm in the terminal" })),
+    });
     expect(boardPanelState(deps, null).replyNotice).toBeNull();
   });
 });

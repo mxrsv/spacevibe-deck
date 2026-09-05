@@ -148,7 +148,12 @@ import {
 } from "./agent-board-store";
 import { useAgentBoardView } from "./agent-board-view";
 import { AgentBoardSurface } from "./agent-board-surface";
-import { boardPanelState, createBoardActions, type BoardActionDeps } from "./agent-board-actions";
+import {
+  boardPanelState,
+  createBoardActions,
+  type BoardActionDeps,
+  type BoardNotice,
+} from "./agent-board-actions";
 import { capturePromptTarget } from "../prompts/inject";
 import { defaultPromptAssetsClient } from "../prompts/prompt-assets-client";
 import { TabBar } from "./tab-bar";
@@ -1543,8 +1548,11 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
    * The Board's notice line and its in-flight flag (spec §7). Window-scoped
    * and unpersisted, like every other surface-local signal in this component:
    * a reply that failed is a fact about this window's last press.
+   *
+   * The notice carries the pane it was said about, so selecting another card
+   * cannot inherit it — see `BoardNotice`.
    */
-  const boardNotice = useSignal<string | null>(null);
+  const boardNotice = useSignal<BoardNotice | null>(null);
   const boardSending = useSignal(false);
   /**
    * ONE call, shared with the panel state below, so the panel and the grid can

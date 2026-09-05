@@ -42,6 +42,31 @@ export interface BoardManagerSeams {
   acknowledgePane(paneId: number): void;
   serializePane(paneId: number, lines: number): string | null;
   paneAlive(paneId: number): boolean;
+  /**
+   * Task 13's seam. It answers false for FIVE refusals — an unknown pane, an
+   * exited PTY, an agent still running, a pane that never ran one, and an
+   * agent with no resume form — so the boolean is worth reading rather than
+   * voiding: four of the five are reachable from a card that is showing the
+   * control.
+   */
+  restartPane(paneId: number): Promise<boolean>;
+}
+
+/**
+ * What the panel says after a press, and WHICH pane it says it about.
+ *
+ * The pane id is the whole point. The notice signal is window-scoped and is
+ * cleared only by the next press, so a bare string let a reply to card A print
+ * "placed — confirm in the terminal" under card B the moment the user selected
+ * it — a claim about B's terminal that was never true. Keying it here means no
+ * module has to remember to clear it at the selection boundary, which is the
+ * failure class this repo keeps rediscovering (the 2026-08-22 rail bug, the
+ * task prompt outliving its agent generation): state one module writes, another
+ * reads, and nobody deletes.
+ */
+export interface BoardNotice {
+  readonly paneId: number;
+  readonly text: string;
 }
 
 /**
@@ -77,13 +102,20 @@ export interface BoardActionDeps {
   /** `TabManager.focusActive` — where the keyboard goes when the Board leaves. */
   readonly focusActive: () => void;
   /** Notice + in-flight state; `App` holds the signals, this writes them. */
-  readonly setNotice: (notice: string | null) => void;
+  readonly setNotice: (notice: BoardNotice | null) => void;
   /**
    * And reads them back for the panel. Without this the notice signal is
    * written by every reply and read by nothing, so "the panel says so"
    * (spec §7.4) would be a claim no user ever sees.
    */
-  readonly notice: () => string | null;
+  readonly notice: () => BoardNotice | null;
+  /**
+   * In-flight state, deliberately NOT keyed by pane: one reply at a time in
+   * the whole window. The panel disables its own box while it is true, so the
+   * `isSending()` refusal in `onReply` is unreachable through the surface —
+   * and a second card briefly reading `sending` is a state that clears itself
+   * within one inject, unlike a notice, which persists until the next press.
+   */
   readonly setSending: (sending: boolean) => void;
   readonly isSending: () => boolean;
   readonly clearSelection: () => void;
@@ -91,8 +123,6 @@ export interface BoardActionDeps {
 }
 
 export function createBoardActions(deps: BoardActionDeps): BoardHostActions {
-  // Every member still a no-op here is filled by the task that owns its seam:
-  // Restart (13).
   return {
     /**
      * Tier 3 (spec §5.5): `activateForAttention` is the whole act — it
@@ -127,7 +157,33 @@ export function createBoardActions(deps: BoardActionDeps): BoardHostActions {
       // simply has nothing there, and the Board does not render on one anyway.
       void deps.pty.killForeground?.(card.paneId);
     },
-    onRestart: () => {},
+    /**
+     * Spec §5.6, §11.10: Restart RESUMES the conversation the pane was having.
+     * `restartPane` composes that — the confirmed session id, the pane's own
+     * launch flags and the CLI's resume form — and this only reports when it
+     * declined.
+     *
+     * The `false` is not voided. The seam has five refusal paths and four of
+     * them are reachable from a card that is currently drawing this control
+     * (the PTY died, the classifier's poll has not caught up so an agent still
+     * reads as running, the pane never ran one, the agent has no resume form).
+     * Silence there is the Board saying nothing at all to a press — the same
+     * defect class the reply notice exists to avoid.
+     */
+    onRestart: (card) => {
+      void deps.manager?.restartPane(card.paneId).then((restarted) => {
+        if (restarted) {
+          return;
+        }
+        deps.setNotice({
+          paneId: card.paneId,
+          // Deliberately not naming WHICH refusal: the honest four differ
+          // (a dead PTY, a poll that has not caught up, no resume form) and
+          // the pane itself is where any of them is legible.
+          text: "could not restart — open it in stage",
+        });
+      });
+    },
     /**
      * Close (spec §5.6, DL-27.21): the control closes the thing its row names,
      * so this closes the PANE. Its tab follows only when the pane was the last
@@ -201,13 +257,15 @@ export function createBoardActions(deps: BoardActionDeps): BoardHostActions {
             manager.acknowledgePane(card.paneId);
             return;
           }
-          deps.setNotice(
-            outcome === "pasted"
-              ? "placed — confirm in the terminal"
-              : // `failed`, `busy` and `no-target` alike: the text reached no
-                // composer, so none of them may read as "placed".
-                "could not reach the agent — open it in stage",
-          );
+          deps.setNotice({
+            paneId: card.paneId,
+            text:
+              outcome === "pasted"
+                ? "placed — confirm in the terminal"
+                : // `failed`, `busy` and `no-target` alike: the text reached no
+                  // composer, so none of them may read as "placed".
+                  "could not reach the agent — open it in stage",
+          });
         })
         .finally(() => {
           deps.setSending(false);
@@ -241,6 +299,11 @@ export function createBoardActions(deps: BoardActionDeps): BoardHostActions {
  * Recomputed each render rather than cached: the snapshot is the pane's own
  * live scrollback, and a card whose agent is mid-turn has to show that.
  */
+/** The notice text, but only if it was said about this pane. */
+function noticeFor(notice: BoardNotice | null, paneId: number): string | null {
+  return notice?.paneId === paneId ? notice.text : null;
+}
+
 export function boardPanelState(deps: BoardActionDeps, card: BoardCard | null): BoardPanelState {
   if (card === null) {
     return {
@@ -262,7 +325,9 @@ export function boardPanelState(deps: BoardActionDeps, card: BoardCard | null): 
     // dead one has no PTY at all. A manager that does not exist yet answers
     // neither, so the box stays closed rather than claiming a live agent.
     replyEnabled: !card.departed && deps.manager?.paneAlive(card.paneId) === true,
-    replyNotice: deps.notice(),
+    // Only when it was said ABOUT this card. The signal outlives the press
+    // that wrote it, and the user may have selected another card since.
+    replyNotice: noticeFor(deps.notice(), card.paneId),
     sending: deps.isSending(),
     // NOT `snapshot === null`: an exited pane still holds its buffer and still
     // answers, which is the point — the panel shows what the agent last said.
