@@ -9,7 +9,7 @@
  */
 import type { InjectOutcome } from "../prompts/inject";
 import type { PtyClient } from "../terminal/pty-client";
-import { stepAgentBoardBack } from "./agent-board-store";
+import { boardSnapshotTick, stepAgentBoardBack } from "./agent-board-store";
 import type { BoardCard } from "./agent-board-model";
 import { BOARD_SNAPSHOT_LINES, type BoardPanelState } from "./agent-board-panel";
 import type { BoardHostActions } from "./agent-board-surface";
@@ -314,6 +314,12 @@ export function boardPanelState(deps: BoardActionDeps, card: BoardCard | null): 
       paneExited: false,
     };
   }
+  // Spec §7.3's cadence, read and deliberately unused. `boardPanelState` runs
+  // inside `App`'s render, so touching the signal is what subscribes that
+  // render to it — without this line the snapshot re-reads only when something
+  // ELSE happened to move, which for a pane streaming in the active tab is
+  // nothing at all.
+  void boardSnapshotTick.value;
   return {
     // Read by pane id, from whichever tab holds it — the pane does NOT have to
     // be the manager's active one, and selecting a card deliberately does not

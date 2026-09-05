@@ -143,6 +143,7 @@ import {
   agentBoardSurfaceActive,
   boardSelectedPaneId,
   closeAgentBoard,
+  installSnapshotRefresh,
   selectBoardCard,
   stepAgentBoardBack,
 } from "./agent-board-store";
@@ -1560,6 +1561,16 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
    * for its call site but is not a hook — it holds no state and calls none.
    */
   const boardView = useAgentBoardView();
+  /**
+   * The selected card's state, for the snapshot timer below.
+   *
+   * A ref rather than a closure over `boardView`, because the effect installs
+   * ONCE and a captured `boardView` would be the one from the render that
+   * installed it — permanently. The ref is written every render, so the timer
+   * always asks about the selection the user is actually looking at.
+   */
+  const boardSelectedStateRef = useRef<string | null>(null);
+  boardSelectedStateRef.current = boardView.selected?.state ?? null;
   const boardDeps: BoardActionDeps = {
     // The one production client, for Stop. Its `killForeground` is optional
     // because the channel is Electron-only; the action calls it with `?.()`.
@@ -1603,6 +1614,25 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
       tabsRef.current?.notifySurfacesChanged();
     }
   });
+  /**
+   * Spec §7.3's refresh cadence. The timer only EXISTS while the Board holds
+   * the stage — installing it unconditionally would leave a 500ms interval
+   * running for the life of every window, and `installSnapshotRefresh`'s own
+   * `onStage` guard covers the frames between the signal moving and this
+   * effect re-running.
+   */
+  /* oxlint-disable react-hooks/exhaustive-deps -- Preact signal: agentBoardSurfaceActive.value is the reactive dep (the timer exists only while the board holds the stage) */
+  useEffect(() => {
+    if (!agentBoardSurfaceActive.value) {
+      return;
+    }
+    return installSnapshotRefresh({
+      selectedPaneId: () => boardSelectedPaneId.value,
+      paneState: () => boardSelectedStateRef.current,
+      onStage: () => agentBoardSurfaceActive.value,
+    });
+  }, [agentBoardSurfaceActive.value]);
+  /* oxlint-enable react-hooks/exhaustive-deps */
   /**
    * Zero tabs = no Board (spec §4.2). `disposeTab`'s empty branch activates
    * surface 0 while `surfaces.total() > 0`, so a Board left open would take

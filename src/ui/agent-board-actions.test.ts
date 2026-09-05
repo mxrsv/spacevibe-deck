@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { effect } from "@preact/signals";
 import {
   agentBoardOpen,
   agentBoardSurfaceActive,
+  boardSnapshotTick,
   openAgentBoard,
   resetAgentBoardStore,
   stepAgentBoardBack,
@@ -531,6 +533,26 @@ describe("the panel's reply state (spec §7.4)", () => {
       notice: vi.fn(() => ({ paneId: 11, text: "placed — confirm in the terminal" })),
     });
     expect(boardPanelState(deps, card(31)).replyNotice).toBeNull();
+  });
+
+  it("subscribes its reader to the refresh tick (spec §7.3)", () => {
+    // The property is SUBSCRIPTION, not a fresh return value: `boardPanelState`
+    // is a plain function, so calling it twice re-reads the buffer whether or
+    // not it touches the tick. What the `void boardSnapshotTick.value` line
+    // buys is that `App`'s render — a signal reader — re-runs when the timer
+    // fires. An `effect` is that reader, without a component.
+    const deps = fakeDeps({
+      manager: fakeManager({ paneAlive: vi.fn(() => true), serializePane: vi.fn(() => "out") }),
+    });
+    let runs = 0;
+    const dispose = effect(() => {
+      boardPanelState(deps, card(11));
+      runs += 1;
+    });
+    expect(runs).toBe(1);
+    boardSnapshotTick.value += 1;
+    expect(runs).toBe(2);
+    dispose();
   });
 
   it("says nothing while no card is selected", () => {
