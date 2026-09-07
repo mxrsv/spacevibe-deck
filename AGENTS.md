@@ -58,61 +58,43 @@ Project state: [docs/CONTEXT.md](docs/CONTEXT.md) `current`; architecture:
 - **Pane detach Phase A exists on Tauri**, including IPC contract tests; remaining native
   manual checks live in `docs/CONTEXT.md`. Phase B is Electron-only and still gated by a real
   Windows pointer-capture check.
-- **The browser is a tab on the stage strip, not a docked column (2026-08-15).** One chip in
-  the strip's second segment (globe + page title); its surface covers the stage like the
-  document editor does (new DL-18.8), and the docked right column, its resize drag and the
-  `browserWidth` setting are gone. [`composeSurfaceStrip`](src/ui/stage-surface-strip.ts)
-  `current` folds it into TabManager's `SurfaceStrip` seam, so ⌘W, tab cycling and
-  "last surface, not last tab" reach it without touching R4 seams. The `WebContentsView`
-  itself, react-grab Inspect and `electron/browser/` are unchanged. Electron only; verified
-  by suite/build only — no native `electron:dev` pass or owner eye review yet. No Tauri
-  implementation exists; its behaviour under `npm run tauri dev` is unverified.
+- **The browser is a tab on the stage strip, not a docked column (2026-08-15).** One chip
+  (globe + page title) whose surface covers the stage like the document editor does (new
+  DL-18.8); the docked right column, its resize drag and `browserWidth` are gone.
+  [`composeSurfaceStrip`](src/ui/stage-surface-strip.ts) `current` folds it into TabManager's
+  `SurfaceStrip` seam, so no R4 seam moved. Electron only, suite/build evidence only. See
+  [docs/CONTEXT.md](docs/CONTEXT.md#the-browser-becomes-a-strip-tab--2026-08-15) `current`.
 - **A grab stops at the clipboard and no longer reaches a pane (2026-08-16, temporary).**
   [`GRAB_PASTE_DISABLED`](src/browser/browser-store.ts) `current` short-circuits
-  `deliverGrab`, so react-grab's own copy is the whole delivery — the clipboard carries the
-  snippet WITHOUT `formatGrab`'s `Page: <url>` line, which only ever existed on the paste
-  path. `GrabTarget`, the `paste` seam, its wiring in `App` and every gate in
-  `electron/browser/` are untouched: reverting is flipping that one constant and restoring
-  `grabSummary`'s two strings. Verified by the browser suite only — no full `npm test`, no
-  build, no native pass. See
+  `deliverGrab`; `GrabTarget`, the `paste` seam and every `electron/browser/` gate are
+  untouched, so reverting is flipping that one constant. See
   [docs/CONTEXT.md](docs/CONTEXT.md#the-grab-stops-at-the-clipboard--2026-08-16) `current`.
-- **Gate M is retired as a current acceptance gate (2026-08-23).** Its packaged 6/6 run on
-  the owner's verification Mac (2026-08-14) remains historical evidence for the pre-reshape
-  explorer only. The maintained [`packaged Monaco smoke`](electron-builder.monaco-smoke.yml)
-  `current` keeps the useful regression seam — Monaco, its worker/assets, edit/save and
-  Monaco↔xterm focus inside an unsigned local package — without claiming the current explorer
-  layout passed. The renamed smoke itself is packaged-verified: the universal build completed
-  and [`electron:verify:monaco-smoke`](scripts/verify-electron-monaco-smoke-package.mjs)
-  `current` passed twice back-to-back on 2026-08-23, including WebGL-safe xterm input/output
-  assertions and process-group cleanup. **Pending: owner eye review (DL §9.6), the packaged
-  both-layout manual pass and native macOS sign-off.** Adding a CSP later requires rerunning
-  the smoke. Electron only; no Tauri implementation exists. Historical detail remains in
+- **Gate M is retired as a current acceptance gate (2026-08-23).** Its packaged 6/6 run
+  (2026-08-14) is historical evidence for the pre-reshape explorer only. The maintained
+  [`packaged Monaco smoke`](electron-builder.monaco-smoke.yml) `current` keeps the regression
+  seam and passed twice on 2026-08-23 via
+  [`electron:verify:monaco-smoke`](scripts/verify-electron-monaco-smoke-package.mjs)
+  `current`; adding a CSP later requires rerunning it. **Pending: owner eye review (DL §9.6),
+  the packaged both-layout manual pass and native macOS sign-off.** Electron only. See
   [docs/CONTEXT.md](docs/CONTEXT.md#straight-through-completion-run--explorer-surface-board-redesign-usage-acceptance--2026-08-14)
   `current`.
 - **The tabs are one strip on the stage's own frame-row half, and the document
-  renders on the stage (2026-08-14).** [`TabStrip`](src/ui/tab-strip.tsx) `current` is
-  the chips; `TabBar` is top-tab mode's frame around it and `.stage__strip` is sidebar
-  mode's mount (DL-18.6). The editor left `ExplorerPanel`'s preview block for
-  `.stage__surface`, which covers the terminal grid rather than replacing it, and
-  `RepositoryRail` stopped listing file tabs entirely. Since 2026-08-15, the sidebar
-  mount shows only terminal tabs belonging to its selected worktree and restores that
-  worktree's last selected tab; top-tab mode remains global. Verified by suite/build only:
-  **no packaged or native acceptance covers this shape** — the packaged both-layout manual
-  pass (plan T35) and the owner eye review are owed on the new picture. See
+  renders on the stage (2026-08-14).** [`TabStrip`](src/ui/tab-strip.tsx) `current` is the
+  chips; `TabBar` is top-tab mode's frame and `.stage__strip` is sidebar mode's mount
+  (DL-18.6). Since 2026-08-15 the sidebar mount shows only its selected worktree's terminal
+  tabs; top-tab mode stays global. Suite/build only — **no packaged or native acceptance
+  covers this shape**. See
   [docs/CONTEXT.md](docs/CONTEXT.md#the-stage-tab-strip-and-the-document-off-the-panel--2026-08-14)
   `current`.
 - **The token usage dashboard is landed, ported, and its owner-machine acceptance table has
-  run (2026-08-14).** The branch merged over `main` during the redesign's phase 5; its Rust
-  backend has an Electron port in `electron/usage/` gated by a Rust-produced golden-fixture
-  parity test. `docs/DESIGN-LANGUAGE.md`'s §15/§16 now hold its sections, §20/§21/§23 are
-  written, and §22 stays reserved — take the next free number above §23 rather than filling
-  a gap. The §6.1.8 acceptance table ran against this machine's real `~/.claude`/`~/.codex`
-   corpus, all 7 rows pass — and the gap that run surfaced is fixed (2026-08-18):
-   [`discoverClaude`](electron/usage/discover.ts#L199-L223) `current` walks `subagents/`
-   recursively (capped at `MAX_WALK_DEPTH`), so `subagents/workflows/<id>/*.jsonl` (~25% of
-   this machine's Claude corpus) counts; the Rust twin got the same walk to keep the
-   parity gate honest, and a nested-file case pins both. Windows corpus behaviour is
-   unverified (Gate C). The branch's owner-local dirty tree remains owed.
+  run (2026-08-14).** The Rust backend has an Electron port in `electron/usage/` gated by a
+  golden-fixture parity test; DESIGN-LANGUAGE §15/§16/§20/§21/§23 are written and §22 stays
+  reserved — take the next free number above §23. All 7 acceptance rows pass, and the gap
+  that run surfaced is fixed (2026-08-18):
+  [`discoverClaude`](electron/usage/discover.ts#L199-L223) `current` walks `subagents/`
+  recursively, with the Rust twin matched. Windows corpus unverified (Gate C). See
+  [docs/CONTEXT.md](docs/CONTEXT.md#straight-through-completion-run--explorer-surface-board-redesign-usage-acceptance--2026-08-14)
+  `current`.
 - **New task is one shared composer on the Open Board and in Quick Launch (2026-08-24).**
   [`newTaskDraft`](src/launcher/launcher-store.ts) `current` holds prompt, workspace, agent,
   model and effort across both surfaces. `⌘T`, the strip `+` and each rail project `+` raise
@@ -127,406 +109,231 @@ Project state: [docs/CONTEXT.md](docs/CONTEXT.md) `current`; architecture:
   surface in its current shape still needs owner eye review, and Windows remains Gate C.** See
   [docs/CONTEXT.md](docs/CONTEXT.md#one-draft-two-task-launcher-surfaces--2026-08-24)
   `current`.
-- **On a dark theme the side columns rise off the stage now (2026-08-19).** DL-18.7
-  amended; DL-2.2 gained one exception. `--sidebar-bg` was the DARKEST surface in the
-  window (`bg` mixed 24% toward black) and is `#272D31` on `deck-dark` — lighter than
-  the stage — so the terminal is the deepest plane and every chrome surface stands above
-  it. The whole dark ladder moved with it: `--chrome-1`/`--chrome-2`/`--tab-active-bg`
-  are measured from `--sidebar-bg` rather than from `--bg`
-  ([`deriveChromeColors`](src/lib/derive-colors.ts) `current`), because at the old
-  offsets a raised sidebar landed BETWEEN chrome-1 and chrome-2 and a popover read as a
-  smudge of the column behind it. The dark steps are 3/6/10 against light's 5/9/15 — at
-  4/8/14 One Dark's active row falls to 7.13:1 against white, under DL-3.5's 8:1 floor,
-  which would flatten every chrome tone to white and start rejecting imports Deck accepts
-  today. `--input-bg` sinks from the sidebar back toward the stage instead of climbing,
-  and `--seam-raised` joined the ladder because from `--bg` it fell below `--chrome-2`.
-  `#272d31` is a LITERAL — it is not reachable by mixing `#17181c` toward white — pinned
-  on the background, not the preset id, so all four `deriveChromeColors` callers agree
-  and a background override drops the pin. **Light themes are untouched.** Renderer-only,
-  so it reaches BOTH hosts; verified by a colour-relationship smoke only — **no `npm test`,
-  no build, no typecheck, no native pass, no owner eye review**. See
+- **On a dark theme the side columns rise off the stage now (2026-08-19).** DL-18.7 amended;
+  DL-2.2 gained one exception. `--sidebar-bg` is `#272D31` on `deck-dark` — LIGHTER than the
+  stage — so the terminal is the deepest plane, and `--chrome-1`/`--chrome-2`/
+  `--tab-active-bg`/`--input-bg`/`--seam-raised` are measured from it rather than from `--bg`
+  ([`deriveChromeColors`](src/lib/derive-colors.ts) `current`), at dark steps 3/6/10 against
+  light's 5/9/15. `#272d31` is a LITERAL pinned on the background, not the preset id, so a
+  background override drops the pin. **Light themes are untouched.** Renderer-only, so it
+  reaches BOTH hosts; a colour-relationship smoke is the only evidence. See
   [docs/CONTEXT.md](docs/CONTEXT.md#the-dark-sidebar-rises-off-the-stage--2026-08-19)
   `current`.
 - **Appearance shows Light and Dark, and Settings reads as a document (2026-08-19).**
   [`ThemeModeSelector`](src/ui/settings/theme-mode-selector.tsx) `current` — a new DL-6.5
   `binary` radio group over `deck-light`/`deck-dark` — replaced the theme gallery, the import
   row, the themes-folder row and the four colour overrides in one step. **None of that was
-  deleted:** every module and parser still builds and still passes its own tests, they are
-  imported by nothing in Settings, so a legacy `themeId` keeps resolving and the reversal is
-  re-mounting one component (DESIGN-LANGUAGE §24 carries a retirement banner, not a
-  deletion). Opening Settings writes NOTHING; a legacy theme is described by whichever
-  segment its **resolved** background belongs to ([`themeModeOf`](src/settings/themes.ts)
-  `current`), and a click is the explicit conversion — which also clears `colorOverrides`,
-  after a confirmation when an imported selection or non-empty overrides would go. New
-  installs default to `deck-dark`, and `getPreset`'s fallback moved with it. The section side
-  gained a title/description/grouped-surface hierarchy (new DL-11.6), an icon rail below
-  720px (new DL-11.7), achromatic chrome (new DL-3.7), a Tab focus trap, an Escape that a
-  dirty draft claims first, and a `fieldset` that is disabled until the settings snapshot
-  lands. Two owner follow-ons the same day: the rail is **text only** — DL-11.3 retired,
-  `settings-nav-icons.tsx` and its test DELETED, `SettingsCategory.Icon` gone, and DL-11.7's
-  compact rail re-specified from a 54px icon rail to 132px of truncating text — and Settings
-  now covers the **whole window**, frame row included (`position: fixed`, DL-11.1 amended),
-  leaving by a **Back** control or Escape. That exemption is Settings-only: the rule it
-  reverses exists so a surface cannot strand the user, and the Open board (which can be
-  uncancellable) still stops below the strip. **Reset became an ordinary category too**
-  (DL-11.5 amended) — the pinned rail foot is deleted and `reset` is the last registry
-  entry, because position was never what made it safe (the native confirm is) and a
-  destructive config row pinned in a 220px rail had to stack to fit. Renderer-only, so it reaches BOTH hosts;
-  verified by targeted suites only — the full-suite and build gates are currently red on
-  OTHER sessions' in-flight work, and there is **no native `electron:dev` pass, no
-  `tauri dev` pass, and no owner eye review of the running app**. See
+  deleted:** every module still builds, imported by nothing in Settings, so a legacy `themeId`
+  keeps resolving (DESIGN-LANGUAGE §24 carries a retirement banner). Opening Settings writes
+  NOTHING; a click is the explicit conversion and also clears `colorOverrides`. New installs
+  default to `deck-dark`. The section side gained a document hierarchy (new DL-11.6), a
+  text-only compact rail at 132px (new DL-11.7; DL-11.3 retired and its icon module DELETED),
+  achromatic chrome (new DL-3.7), and covers the **whole window** (`position: fixed`, DL-11.1
+  amended) — a Settings-only exemption; Reset is an ordinary category (DL-11.5 amended).
+  Renderer-only, so it reaches BOTH hosts; targeted suites only. See
   [docs/CONTEXT.md](docs/CONTEXT.md#light-dark-and-settings-as-a-document--2026-08-19)
   `current`.
 - **The theme setting was a gallery of cards, and custom themes are imported files
-  (2026-08-15).** Superseded above as a SURFACE on 2026-08-19; the machinery below is
-  unchanged and still loaded. [`ThemeGallery`](src/ui/settings/theme-gallery.tsx)
-  `deprecated` replaced the
-  cycle pill inside the `appearance` category; each card is a miniature of Deck painted with
-  that theme's own derived colours (new `DESIGN-LANGUAGE` §24, a §5 fork like §12/§13).
-  Custom themes are files in `<userData>/themes` — a native picker copies them in, the folder
-  is rescanned on mount, and deleting a file is how a theme is removed. Four formats parse in
-  the renderer with no new dependency: Windows Terminal JSON, iTerm2 `.itermcolors`, Ghostty,
-  Alacritty TOML. VS Code themes are out on purpose. Electron only; verified by suite/build
-  only, so **owner eye review and a native `electron:dev` pass are owed**. See
+  (2026-08-15).** Superseded as a SURFACE on 2026-08-19; the machinery is unchanged and still
+  loaded. [`ThemeGallery`](src/ui/settings/theme-gallery.tsx) `deprecated` (DESIGN-LANGUAGE
+  §24); custom themes are files in `<userData>/themes`, parsed in the renderer with no new
+  dependency from Windows Terminal JSON, iTerm2 `.itermcolors`, Ghostty and Alacritty TOML.
+  VS Code themes are out on purpose. Electron only. See
   [docs/CONTEXT.md](docs/CONTEXT.md#theme-gallery-and-themes-as-files--2026-08-15) `current`.
-  Since 2026-08-16 the cards are thumbnails — the track caps at 132px instead of stretching
-  on `1fr` — and the `colors` rail category is gone: its four rows are a `Colors` group
-  inside `appearance`, under the gallery that clears them
-  ([`ColorOverrides`](src/ui/settings/color-overrides.tsx) `current`). No DL rule changed.
 - **Session restore reopens Deck's tabs and resumes each pane's agent conversation on
   launch, since 2026-08-15.** A debounced [`session-journal`](src/terminal/session-journal.ts)
   `current` mirrors every window's live tabs into `session.json`, with a per-workspace archive
-  backing the rail's now-resumable rows. Boot restore
+  behind the rail's resumable rows; boot restore
   ([`session-restore.ts`](src/terminal/session-restore.ts) `current`) runs under a crash-loop
-  marker, drops dead cwds by a liveness pass, and resolves each built-in pane's exact session id
-  through one batched `resume_lookup` IPC call before typing the resume command via the widened
-  `MaterializeIntent.paneCommands` and `AgentLauncher.arm(entries)`. Precision:
-  claude/codex/opencode get an exact id; gemini always answers `--resume latest`; agy is a
-  best-effort byte-scan with a `--continue` fallback; custom agents relaunch their declared
-  command unchanged. Quit flushes the journal; a deliberate window close clears its record
-  instead, so a closing window's own tabs cannot resurrect as ghost tabs on the next boot.
-  `Settings.restoreSessions` (default on) is the kill switch. Electron only, and reverses the
-  earlier no-restore decision. See
-  [docs/CONTEXT.md](docs/CONTEXT.md#session-restore--2026-08-15) `current`. Verified by
-  suite/build only (`npm test` 2619 green) — native macOS pass, owner eye review of the rail
-  row, and Windows (Gate C) are all owed.
-- **Both docked edges resize by drag and close by dragging past their floor, and
-  hiding the sidebar hides it completely (2026-08-16).** New DL-18.9; DL-19.4 amended.
-  [`resolvePanelDrag`](src/ui/panel-resize.ts) `current` is the one threshold both seams
-  use. The sidebar had no seam at all before this —
-  [`SidebarGrip`](src/ui/sidebar-grip.tsx) `current` is new, as are `sidebarWidth`/
-  `sidebarCollapsed`. Hidden means width 0: rail, frame row and seam all go, and the
-  stage strip carries the traffic-light inset instead. That was only possible after the
-  frame row was reduced to window controls — traffic lights plus
-  [`SidebarToggle`](src/ui/sidebar-toggle.tsx) `current` beside them — with the feature
-  toolbar moved to the stage strip's trailing end. Renderer-only, so it reaches BOTH
-  hosts; verified by suite/build plus a browser measurement, with the native pass and
-  owner eye review owed on each. See
+  marker, drops dead cwds, and resolves each pane's session id through one batched
+  `resume_lookup` before typing the resume command. Precision: claude/codex/opencode exact,
+  gemini `--resume latest`, agy best-effort with `--continue`, custom agents relaunch bare. A
+  deliberate window close clears its record, so its tabs cannot resurrect as ghosts.
+  `Settings.restoreSessions` (default on) is the kill switch. Electron only; suite/build only.
+  See [docs/CONTEXT.md](docs/CONTEXT.md#session-restore--2026-08-15) `current`.
+- **Both docked edges resize by drag and close by dragging past their floor, and hiding the
+  sidebar hides it completely (2026-08-16).** New DL-18.9; DL-19.4 amended.
+  [`resolvePanelDrag`](src/ui/panel-resize.ts) `current` is the one threshold both seams use;
+  [`SidebarGrip`](src/ui/sidebar-grip.tsx) `current` and `sidebarWidth`/`sidebarCollapsed` are
+  new. Hidden means width 0 — rail, frame row and seam all go and the stage strip carries the
+  traffic-light inset — which needed the frame row reduced to window controls plus
+  [`SidebarToggle`](src/ui/sidebar-toggle.tsx) `current`, with the feature toolbar moved to
+  the stage strip's trailing end. Renderer-only, so it reaches BOTH hosts; suite/build plus a
+  browser measurement. See
   [docs/CONTEXT.md](docs/CONTEXT.md#panel-seams-that-close--2026-08-16) `current`.
 - **The tab strip is one row of one chip shape, ordered by when things were opened
-  (2026-08-16).** New DL-18.10; DL-18.6/18.8 amended. The two segments and the
-  `.tabbar__sep` hairline between them are gone: a terminal tab, a document and the
-  browser now share a shape and differ only by their glyph — an agent brand mark (or
-  `SquareTerminal` for a plain shell), a file-type icon, a globe. **A chip says what is
-  open and nothing else:** the owner then removed the colour dot, the agent attention
-  mark and the rename popover from the strip — agent state is the rail's job, and a
-  click on the active chip is now inert. Nothing was deleted that day
-  (`dotColor`, `AgentAttentionMark` and `TabPopover` were all left standing),
-  but later the same day `TabPopover`, the rename/logo features and ⌘⇧R were
-  deleted outright — so the recorded "⌘⇧R reaches nothing in top-tab mode"
-  consequence is moot: the chord is gone from both keymaps. Every chip now has a resting wash
-  (`--tab-rest-bg`, 3% of `--tone`, new DL-21.7) and the selected one adds a neutral 1px
-  `--hair-strong` frame (a scoped exception in DL-21.1) — a chip floats alone on the
-  stage's `--bg`, so "no wash" read as "nothing here" rather than "not selected". The
-  strip also closes with the `--seam-recessed` hairline `.tabbar` always had (DL-18.6
-  amended), so both layouts separate chrome from the work area the same way. The strip's
-  close control hovers on the neutral wash now, not red (the rail's and sidebar's close
-  buttons still do; out of scope). Order comes from one
-  window-wide clock ([`open-sequence.ts`](src/lib/open-sequence.ts) `current`) merged by
-  [`mergeStripOrder`](src/lib/strip-order.ts) `current`, which **`TabManager` and
-  `TabStrip` both walk** — so ⌘⇧[/], ⌘1–9 and ⌘9 count chips, and ⌘2 can land on a
-  document (this reverses the earlier digits-stay-terminal-only rule). The R4 seam held:
-  `SurfaceStrip` gained one optional method, `orderKey`, and TabManager still knows
-  nothing about files. Renderer-only, so it reaches BOTH hosts; verified by suite/build
-  plus a gallery screenshot of the merged strip — **no native `electron:dev` pass and no
-  owner eye review of the running app yet**. See
+  (2026-08-16).** New DL-18.10; DL-18.6/18.8 amended. A terminal tab, a document and the
+  browser share a shape and differ only by their glyph. **A chip says what is open and nothing
+  else:** the colour dot, the attention mark and the rename popover came off (agent state is
+  the rail's job, a click on the active chip is inert), and later that day `TabPopover`, the
+  rename/logo features and ⌘⇧R were DELETED outright. Every chip has a resting wash
+  (`--tab-rest-bg`, new DL-21.7) and the selected one a neutral `--hair-strong` frame (a
+  scoped DL-21.1 exception). Order comes from one window-wide clock
+  ([`open-sequence.ts`](src/lib/open-sequence.ts) `current`) merged by
+  [`mergeStripOrder`](src/lib/strip-order.ts) `current`, which TabManager and `TabStrip` both
+  walk — so ⌘⇧[/], ⌘1–9 and ⌘9 count chips and ⌘2 can land on a document, reversing the
+  digits-stay-terminal-only rule. The R4 seam held: `SurfaceStrip` gained `orderKey`.
+  Renderer-only, so it reaches BOTH hosts; suite/build plus a gallery screenshot. See
   [docs/CONTEXT.md](docs/CONTEXT.md#one-strip-one-chip-one-order--2026-08-16) `current`.
 - **Every modal is one shell now, and the scrim closes it (2026-08-16).** New
-  DESIGN-LANGUAGE §29; DL-1.3 amended. [`Modal`](src/ui/modal.tsx) `current` owns the
-  scrim, the `role="dialog"` frame, focus-on-mount and both ways out; `AgentQuickPicker`,
-  `SavePresetDialog` and `PresetEditor` supply only a class and a body. None of the three
-  could be dismissed by clicking outside before this, because each had hand-rolled its own
-  wrapper. Dismissal reads the pointer **press**, not the click, so a drag out of the panel
-  cannot close it, and `PresetEditor` withdraws it entirely (`dismissOnScrim={false}`) —
-  its draft exists nowhere else. The scrim now blurs: `backdrop-filter` is DL-1.3's one
-  sanctioned exception, scoped to that selector, with the wash dropped 65% → 42%. Two
-  follow-ons rode along: the `.achip` digit badges came off in BOTH mounts (the keys still
-  pick), and `agentQuickPickerOpen` joined `panelObscured()` — ⌘T over an open browser tab
-  used to draw the picker underneath the `WebContentsView`. All three panels then took
-  `--sidebar-bg`, the recessed plane the rail and dock already stand on (DL-29.6) — one
-  step off `--bg` read as a smudge of the blurred stage rather than an object. Renderer-only,
-  so it reaches BOTH hosts; verified by suite/build plus gallery measurements — **no native
-  `electron:dev` pass and no owner eye review**. See
+  DESIGN-LANGUAGE §29; DL-1.3 amended. [`Modal`](src/ui/modal.tsx) `current` owns the scrim,
+  the `role="dialog"` frame, focus-on-mount and both ways out; the three panels supply a class
+  and a body. Dismissal reads the pointer **press**, not the click, and `PresetEditor`
+  withdraws it entirely (`dismissOnScrim={false}`) — its draft exists nowhere else. The scrim
+  blurs: `backdrop-filter` is DL-1.3's one sanctioned exception. `agentQuickPickerOpen` joined
+  `panelObscured()`, and all three panels took `--sidebar-bg` (DL-29.6). Renderer-only, so it
+  reaches BOTH hosts; suite/build plus gallery measurements. See
   [docs/CONTEXT.md](docs/CONTEXT.md#one-modal-shell-and-a-scrim-that-closes--2026-08-16)
   `current`.
 - **AgentQuickPicker states a worktree once, then lists agents as rows (2026-08-16).** New
-  DL-29.7. A §5 config row at the top of the panel carries the destination as a `menu` value
-  (`folder · branch`); below it the agents are a COLUMN, not the open board's wrapped grid.
-  **Worktree and branch are one choice, because git makes them one** — a worktree is checked
-  out on exactly one branch — so picking a branch independently (a `git checkout` into a
-  possibly-dirty tree with agents running in it) is deliberately NOT offered; the open board's
-  create-worktree flow stays the way to reach a branch with no worktree.
+  DL-29.7. A §5 config row carries the destination as a `menu` value (`folder · branch`);
+  below it the agents are a COLUMN. **Worktree and branch are one choice, because git makes
+  them one**, so picking a branch independently is deliberately NOT offered.
   [`worktree-destinations.ts`](src/repositories/worktree-destinations.ts) `current` is the
-  pure half; no new IPC, since `git_repository` already reports every worktree with its
-  branch and `repositories-store` already caches the scan for the rail. `openQuickAgent`
-  took a second argument — a destination overrides BOTH cwd and workspace tag, null keeps
-  the old behaviour — which is the one materialization seam that moved (fork approved by the
-  owner). `git_repository` is Electron-only, so on Tauri the row is omitted entirely.
-  Suite/build plus a gallery specimen; **no native pass, no worktree actually opened into**.
+  pure half and no new IPC was added; `openQuickAgent` took a destination argument, the one
+  materialization seam that moved (owner-approved fork). Electron-only row (`git_repository`).
+  See
+  [docs/CONTEXT.md](docs/CONTEXT.md#the-panel-states-a-worktree-once-then-lists-agents-as-rows--2026-08-16)
+  `current`.
 - **The open board is home plus the worktree form; picking a workspace opens it (2026-08-16).**
-  The Layout + Agent config view is DELETED, not hidden: a click on a recents row, a folder
-  from the picker, or a freshly created worktree goes straight to `onOpen` with the combo
-  that workspace was last opened with (`lastPresetId` + `lastAgent`, including a remembered
-  `null` = Shell), and an unknown folder takes the last-used preset and the first detected
-  agent. Choosing an agent per open is `AgentQuickPicker`'s job (⌘T) — the board no longer
-  offers one, and `renamePreset`/`deletePreset` lost their only call sites with the layout
-  cards, so **a preset can be created (⌘⇧N / menu) but no longer renamed or deleted anywhere
-  in the app**. Two consequences carried on purpose: a remembered agent whose binary has left
-  `$PATH` now falls back to the first detected one **silently** (the footer that used to warn
-  is gone), and the open path AWAITS the `detect_agents` probe, because a click landing before
-  it answered would otherwise resolve against an empty list and quietly spawn a Shell. The
-  board's one failure line moved to home (`.board-home__notice`, `role="status"`) — it is the
-  only place a failed spawn or a missing folder is ever said. Renderer-only, so it reaches
-  BOTH hosts; `npx tsc --noEmit` is clean, but **no suite run, no bundle, no native pass**. See
-  [docs/CONTEXT.md](docs/CONTEXT.md#the-open-board-stops-asking--2026-08-16) `current`.
+  The Layout + Agent config view is DELETED, not hidden: a recents row, a picked folder or a
+  fresh worktree goes straight to `onOpen` with that workspace's remembered `lastPresetId` +
+  `lastAgent`. `renamePreset`/`deletePreset` lost their only call sites, so **a preset can be
+  created but no longer renamed or deleted anywhere in the app**. Two consequences carried on
+  purpose: a remembered agent missing from `$PATH` falls back SILENTLY, and the open path
+  AWAITS `detect_agents` so a fast click cannot quietly spawn a Shell. The one failure line
+  is home's `.board-home__notice`. Renderer-only, so it reaches BOTH hosts; typecheck only.
+  See [docs/CONTEXT.md](docs/CONTEXT.md#the-open-board-stops-asking--2026-08-16) `current`.
 - **Every rail row says what its agent just said; state no longer dims it (2026-08-17,
-  amended 2026-08-19).**
-  New DL-27.15; DL-27.11's "only `asked`/`failed` may spend a second line" is superseded.
-  The sentence is read off the agent's own session log by
-  [`session-tail.ts`](electron/resume/session-tail.ts) `current` over a new flat
-  `session_tail` channel, and asked for by
-  [`session-tail-store.ts`](src/terminal/session-tail-store.ts) `current` — debounced on
-  `tabViews`, never on a timer, and **only for panes that have actually run something**, so
-  a fresh pane cannot wear yesterday's session's sentence. `claude`, `codex` and — since the
-  same day — `opencode` produce a real tail; `gemini`, `agy` and custom agents answer null.
-  Two frozen
-  decisions were overridden on the owner's explicit ask that day: the rail spec's §2.6
-  ("a message line is exceptional") and its §10 sequencing gate ("tier 1 native pass before
-  tier 3 starts"). Electron only — on Tauri the rail degrades to the fallback. Verified by
-  suite/build plus a gallery pass on the real `AgentRail`; **the native `electron:dev` pass
-  and the owner eye review are owed**. See
-  [docs/CONTEXT.md](docs/CONTEXT.md#the-rail-says-what-the-agent-just-said--2026-08-17)
-  `current`. On 2026-08-19 the owner withdrew the quiet-row treatment because live,
-  clickable agents read as disabled. Every row now keeps full legibility. The trailing
-  state vocabulary also collapsed to one static 9px dot: red `failed`, yellow `asked`,
-  neutral `working`; `done` and `idle` paint nothing. The project header now reads
-  folder → name → trailing caret; its name and folder are 2px larger, and the redundant
-  `Workspace` caption is gone. Targeted rail suite only; **no build, native pass, or
-  owner eye review of the running result**. See
+  amended 2026-08-19).** New DL-27.15; DL-27.11's "only `asked`/`failed` may spend a second
+  line" is superseded. The sentence is read off the agent's own session log by
+  [`session-tail.ts`](electron/resume/session-tail.ts) `current` over a flat `session_tail`
+  channel and asked for by [`session-tail-store.ts`](src/terminal/session-tail-store.ts)
+  `current` — debounced on `tabViews`, never on a timer, and **only for panes that have
+  actually run something**. `claude`, `codex` and `opencode` produce a real tail; `gemini`,
+  `agy` and custom agents answer null. Two frozen decisions were overridden on the owner's
+  ask that day (the rail spec's §2.6 and its §10 sequencing gate). Electron only. On
+  2026-08-19 the owner withdrew the quiet-row treatment — live agents read as disabled — so
+  every row keeps full legibility and the trailing state vocabulary collapsed to one static
+  9px dot (red `failed`, yellow `asked`, neutral `working`; `done`/`idle` paint nothing).
+  See [docs/CONTEXT.md](docs/CONTEXT.md#the-rail-says-what-the-agent-just-said--2026-08-17)
+  `current` and
   [docs/CONTEXT.md](docs/CONTEXT.md#the-agent-rail-stops-looking-disabled--2026-08-19)
   `current`.
 - **The turn TAKES the agent's name, and the strip's chips say it too (2026-08-17).**
   DL-27.15 amended hours after it landed; DL-18.10 amended; DL-20.1 gained a fourth radius
-  role. Every rail row is ONE line — the sentence stands where the agent name stood, because
-  the brand glyph beside it already said that word and three `claude` rows in one project
-  were told apart by nothing else. A name the USER typed still wins and the turn follows it
-  on the same line; a pane that has said nothing keeps its agent name, so no row is blank.
-  `RailPaneRow.message` is the tail or empty — the custom-name fallback is gone — and
-  `RailTabRow` gained `named`. The tab strip prints the SAME sentence through the same
-  precedence ([`tabTail`](src/ui/agent-rail-model.ts) `current`), paying for the longer text
-  with `--radius-flat` (2px), `--type-meta` and `max-width: 210px`; the chip still reports no
-  agent STATE — what 2026-08-16 took off it stays off. Renderer-only, so it reaches BOTH
-  hosts; verified by the rail/strip/design-language suites, `npm run build` and gallery
-  screenshots — **no native pass, no owner eye review**. See
+  role. Every rail row is ONE line — the sentence stands where the agent name stood, since
+  the brand glyph already said that word. A name the USER typed still wins;
+  `RailPaneRow.message` is the tail or empty and `RailTabRow` gained `named`. The strip
+  prints the SAME sentence through the same precedence
+  ([`tabTail`](src/ui/agent-rail-model.ts) `current`) and still reports no agent STATE.
+  Renderer-only, so it reaches BOTH hosts; suites, build and gallery screenshots. See
   [docs/CONTEXT.md](docs/CONTEXT.md#one-line-and-the-sentence-takes-the-agents-name--2026-08-17)
   `current`.
-- **opencode moved to SQLite, and Deck was reading a dead store (2026-08-17).** Deck's
-  opencode scanner walked `~/.local/share/opencode/storage/`, a json tree that **opencode
-  1.18 stopped writing**: everything now lives in `opencode.db` beside it, ids and json
-  shapes unchanged. Nothing failed loudly — the old tree is still on disk, so the scan just
-  returned stale sessions, which silently broke BOTH the rail's `session_tail` (no sentence)
-  and `resolveResume` (session restore resuming the wrong conversation, or none).
-  [`opencode-db.ts`](electron/resume/opencode-db.ts) `current` reads it through **`node:sqlite`,
-  Node's own driver** — no npm dependency, no native rebuild, no packaging/signing
-  consequence (owner-approved fork; `better-sqlite3` was the rejected alternative). Verified
-  present in the Node that Electron 43 embeds (24.18.1). `opencode.ts` merges both layouts,
-  database first, **deduping by id** — the migration kept ids, and two copies of one session
-  would defeat `resolve.ts`'s greedy dedup and hand two panes the same conversation.
-  `resolve.ts` itself did not change: it still calls `opencode.candidates`.
-  Sub-agent sessions (`parent_id IS NOT NULL`) are excluded — they share their parent's
-  directory, and quoting one shows a delegated task's turn as the pane's own. The tail is one
-  statement whose two `json_extract` predicates are the file walk's rules in SQL:
-  `role = 'assistant'` skips the user, `type = 'text'` skips `reasoning` (which carries a
-  `text` field of its own — matching the field prints private thinking on the rail). Electron
-  only. Evidence: `electron/resume` suites 45/45 (`opencode-db`, `session-tail`, `resolve`),
-  `tsc -p tsconfig.electron.json` clean, and a `tsx` smoke against the owner's real
-  `opencode.db` resolving the live `spacevibe-api` pane to its own session id and its own
-  sentence. **No full suite, no bundle, no native `electron:dev` pass, no owner eye review.**
-- **Chrome ink is neutral gray now, and so are the hairlines (2026-08-17).** New
-  DL-3.6; DL-2.3's hairline carve-out closed. `deriveChromeColors` builds the whole
-  `--text-*` ladder out of the theme's `foreground`, so three built-in palettes' blue-violet
-  ink (Tokyo Night `#c0caf5`, 73% saturated; Catppuccin `#cdd6f4`, 64%) was tinting every
-  label, path and menu item in the app. Each built-in `foreground` in
-  [`THEME_PRESETS`](src/settings/themes.ts) `current` became the gray of **matching WCAG
-  luminance** — every contrast ratio moves by under 0.06, so DL-3.5's floors did not move and
-  only the hue is gone. **The ANSI sixteen are untouched**; a `cursor` follows only where the
-  palette already had it equal to `foreground`. DL-3.6 binds the four built-ins ONLY — an
-  imported theme keeps its file's foreground, so chrome under a tinted import is still tinted.
-  `--hair`/`--hair-strong` were the last tokens mixing from `--fg` and now mix from `--tone`
-  like the seams. Renderer-only plus a data change, so it reaches BOTH hosts; verified by
-  suite/build plus a gallery browser pass — **no native pass and no owner eye review**, which
-  is the weakest evidence class for a colour change. See
+- **opencode moved to SQLite, and Deck was reading a dead store (2026-08-17).** opencode 1.18
+  stopped writing the `storage/` json tree Deck scanned; everything lives in `opencode.db`
+  beside it with ids unchanged. Nothing failed loudly — the stale tree silently broke both
+  `session_tail` and `resolveResume`.
+  [`opencode-db.ts`](electron/resume/opencode-db.ts) `current` reads it through
+  **`node:sqlite`, Node's own driver** — no npm dependency, no native rebuild, no
+  packaging/signing consequence (owner-approved fork). `opencode.ts` merges both layouts,
+  database first, **deduping by id**; sub-agent sessions (`parent_id IS NOT NULL`) are
+  excluded, and the tail's `json_extract` predicates skip the user and skip `reasoning` so
+  private thinking never reaches the rail. `resolve.ts` did not change. Electron only. See
+  [docs/CONTEXT.md](docs/CONTEXT.md#opencode-answers-a-tail-and-its-store-had-moved--2026-08-17)
+  `current`.
+- **Chrome ink is neutral gray now, and so are the hairlines (2026-08-17).** New DL-3.6;
+  DL-2.3's hairline carve-out closed. `deriveChromeColors` builds the `--text-*` ladder out
+  of the theme's `foreground`, so tinted built-in palettes were colouring every label in the
+  app; each built-in `foreground` in [`THEME_PRESETS`](src/settings/themes.ts) `current`
+  became the gray of **matching WCAG luminance**, so DL-3.5's floors did not move and only
+  the hue is gone. **The ANSI sixteen are untouched.** DL-3.6 binds the four built-ins ONLY,
+  so chrome under a tinted import is still tinted; `--hair`/`--hair-strong` now mix from
+  `--tone`. Renderer-only plus a data change, so it reaches BOTH hosts. See
   [docs/CONTEXT.md](docs/CONTEXT.md#chrome-ink-goes-neutral--2026-08-17) `current`.
-- **The quick picker answers the keyboard from anywhere, and every project has
-  its own `+` (2026-08-19).** New DL-27.18 and DL-29.8; DL-27.17 and DL-29.5
-  amended. [`Modal`](src/ui/modal.tsx) `current` reads Escape at the DOCUMENT in
-  the capture phase now — on the panel it only answered while focus was still
-  inside the dialog, so one click on the scrim left the modal on screen with
-  Escape travelling into the terminal behind it. That fix reaches all three
-  modals without any of them changing. `AgentQuickPicker` gained roving focus
-  over its rows (ArrowUp/Down/Home/End, Enter as the native press; focus still
-  STARTS on the panel per DL-29.2, so a reflexive Enter after ⌘T still does
-  nothing), one `--text-faint` line naming the keys — the digits kept working
-  after the badges came off on 2026-08-16 and nothing said so — and a missing
-  row that opens Settings instead of spawning `command not found`. The rail's
-  project header is a row of TWO controls now
-  ([`AgentRail`](src/ui/agent-rail.tsx) `current`): `.asr-cluster__toggle`
-  keeps folder → name → caret, and `.asr-cluster__add` opens the picker with
-  [`quickPickerWorkspace`](src/chrome/events.ts) `current` pinned to that
-  project. That signal lives beside `agentQuickPickerOpen` because `newTab()`
-  has to CLEAR it — otherwise the next ⌘T inherits the rail's target. A folder
-  git does not know is stated by `plainFolderDestination` rather than by the
-  panel's "Runs in this workspace" line, which would be a lie about a project
-  the user pressed. Renderer-only, so it reaches BOTH hosts; verified by
-  targeted suites and `npx tsc --noEmit` only — **no `npm test`, no
-  `npm run build`, no native pass, no owner eye review**. See
+- **The quick picker answers the keyboard from anywhere, and every project has its own `+`
+  (2026-08-19).** New DL-27.18 and DL-29.8; DL-27.17 and DL-29.5 amended.
+  [`Modal`](src/ui/modal.tsx) `current` reads Escape at the DOCUMENT in the capture phase, so
+  a scrim click can no longer strand a modal with Escape travelling into the terminal — one
+  fix for all three modals. `AgentQuickPicker` gained roving focus, a `--text-faint` line
+  naming the keys, and a missing row that opens Settings instead of spawning
+  `command not found`. The rail's project header is TWO controls
+  ([`AgentRail`](src/ui/agent-rail.tsx) `current`), the `+` opening the picker with
+  [`quickPickerWorkspace`](src/chrome/events.ts) `current` pinned to that project — a signal
+  `newTab()` must CLEAR or the next ⌘T inherits the rail's target. Renderer-only, so it
+  reaches BOTH hosts; targeted suites and typecheck only. See
   [docs/CONTEXT.md](docs/CONTEXT.md#the-quick-picker-grows-keys-and-every-project-gets-a---2026-08-19)
   `current`.
 - **Settings → Agents is the agent catalog, and the commands ship with the app
   (2026-08-19).** Every agent Deck knows is a row stating the command it will launch with,
   and that command comes from the CATALOG, not from a setting:
   [`BuiltinAgent`](src/lib/agent-catalog.ts) `current` gained `defaultCommand` and `url`, so
-  a fresh install shows `claude --dangerously-skip-permissions` immediately rather than a
-  bare binary waiting for someone to type a flag. Flags are verbatim from each CLI's own
-  `--help` on the owner's machine; `opencode` ships bare because its `--auto` is opt-in per
-  session. **A user preset replaces the shipped command for that agent** — nothing merges.
-  The list splits on what the discovery probe found: **Installed** with a count and a
-  Refresh, then **Available to install**, so "can Deck run X" is answered on screen. Two
-  settings fields carry the row's controls: `disabledAgents`, because a built-in cannot be
-  deleted (the probe finds it again) and the switch is the only thing that takes one out of
-  the pickers; and `defaultAgent`, offered on installed rows ONLY, since starring a binary
-  that is not on `$PATH` names a default that cannot run.
-  **A preset is a command line, not a set of options.** [`launch-profile.ts`](src/lib/launch-profile.ts)
-  `current` stores the STRING and one text field adds it. Two earlier builds the same day
-  stored semantic options per agent and composed them; neither could express a flag nobody
-  had modelled, and both put four controls between the user and a command they already knew.
-  The safety rule that made the enums attractive is enforced directly instead:
-  `AgentLauncher.arm` writes this string VERBATIM into a live interactive shell, so
+  a fresh install shows `claude --dangerously-skip-permissions` immediately. Flags are
+  verbatim from each CLI's own `--help`; `opencode` ships bare because its `--auto` is opt-in
+  per session. **A user preset replaces the shipped command for that agent** — nothing merges.
+  The list splits on what the discovery probe found (**Installed** with a Refresh, then
+  **Available to install**). Two settings fields carry the row's controls: `disabledAgents`
+  (a built-in cannot be deleted, the probe finds it again) and `defaultAgent`, offered on
+  installed rows ONLY. **A preset is a command line, not a set of options** —
+  [`launch-profile.ts`](src/lib/launch-profile.ts) `current` stores the STRING, and because
+  `AgentLauncher.arm` writes it VERBATIM into a live interactive shell,
   [`commandProblem`](src/lib/launch-profile.ts) `current` refuses separators, substitution,
-  redirects, quotes and newlines and says why — a pipeline belongs in a wrapper script
-  declared as a custom agent. An agent is **derived from a command's first word**, never
-  stored beside it. The journal stores the COMMAND, not a preset id, so editing or removing
-  a preset cannot rewrite a running session; on restore only `claude` is re-flagged, its
-  flags sitting beside `--resume` where `codex resume` and `opencode` take theirs in
-  positions this repo does not model. `cursor-agent` is the sixth built-in, appended LAST so
-  every existing digit key keeps its agent; **no Cursor session scanner exists**, so
-  `resume_lookup` answers null for a cursor pane and it relaunches bare. **Not built:**
-  drag-to-reorder and the per-row expand caret, both of which the owner's reference shows.
-  Renderer-only plus a catalog change, so it reaches BOTH hosts; verified by `npm test`
-  (3250 passed, 0 failed), `npm run build` and a gallery pass on the REAL component —
-  **no native `electron:dev` or `tauri dev` pass**. See
+  redirects, quotes and newlines; a pipeline belongs in a wrapper script declared as a custom
+  agent. An agent is **derived from a command's first word**, and the journal stores the
+  COMMAND, not a preset id, so editing a preset cannot rewrite a running session.
+  `cursor-agent` is the sixth built-in, appended LAST so every digit key keeps its agent;
+  **no Cursor session scanner exists**, so it relaunches bare. **Not built:** drag-to-reorder
+  and the per-row expand caret. Renderer-only plus a catalog change, so it reaches BOTH
+  hosts; `npm test` 3250/0, `npm run build`, gallery pass — **no host pass**. See
   [docs/CONTEXT.md](docs/CONTEXT.md#the-agent-catalog--2026-08-19) `current`.
-- **The panes of one tab stand inside a frame (2026-08-20).** New DL-27.19. A tab running
-  several agents listed its panes as rows that said nothing about belonging together, ever
-  since DL-27.13's parent row and elbow guides went behind `PANE_TREE_HIDDEN`; a rounded
-  `--hair-strong` hairline at `--radius-control` now closes each such block. It is **CSS
-  only** — [the headless-item rule](src/styles/04b-agent-rail-rows.css) `current`
-  is exactly "several panes, no parent row", so the frame needed no markup, no model change
-  and no R4 seam. The frame is DL-1.3's inset hairline (`box-shadow: inset 0 0 0 1px`), and
-  it took two wrong shapes to get there — the owner caught both within minutes. A border
-  bled back by `margin: 0 -1px` put 255px of content in the 254px `.asr-rail__list`, and
-  `overflow-x: hidden` hides that bar without removing the scroll container (Known traps: a
-  1px overflow moves chrome once focus lands in it). An outline then paints on the 1px
-  OUTSIDE the block, which that same `hidden` clips — the left stroke simply vanished. An
-  inset hairline paints inside: no layout, no overflow, nothing to clip. The
-  colour stays neutral: the drawn alternative wore the tab's `TabView.dotColor` (gallery
-  column B4) and was turned down, since red and yellow are the status dot's words and
-  nothing has been able to SET that field since `TabPopover` was deleted. Electron-only in
-  effect — the seam needs `showAgentPresence` — and it rides `PANE_TREE_HIDDEN`, so
-  restoring the tree takes named multi-agent tabs back out of the frame. Verified by the
-  design-language and agent-rail suites plus a gallery measurement and screenshot of the
-  REAL rail — **no full `npm test`, no build, no native pass, no owner eye review**. See
+- **The panes of one tab stand inside a frame (2026-08-20).** New DL-27.19. A rounded
+  `--hair-strong` hairline closes each multi-agent block, which had said nothing about
+  belonging together since DL-27.13's parent row went behind `PANE_TREE_HIDDEN`. It is **CSS
+  only** — [the headless-item rule](src/styles/04b-agent-rail-rows.css) `current` is exactly
+  "several panes, no parent row", so no markup, model or R4 seam moved. It must be DL-1.3's
+  INSET hairline: a border bled back by negative margin overflows `.asr-rail__list` by 1px,
+  and an outline paints outside the block where `overflow-x: hidden` clips it. The colour
+  stays neutral — the `TabView.dotColor` alternative was turned down, since red and yellow
+  are the status dot's words. Electron-only in effect (needs `showAgentPresence`) and it
+  rides `PANE_TREE_HIDDEN`. See
   [docs/CONTEXT.md](docs/CONTEXT.md#one-tab-one-frame--2026-08-20) `current`.
-- **⌘+click on a path an agent printed opens it in Deck (2026-08-20).** New
-  DL-14.7 and DL-23.11. A path inside a workspace this window already has open
-  lands in Deck's own editor as a preview tab, revealed at its line; anything
-  else goes to the app selected on a new split-button beside `More`. Containment
-  is answered main-process side by
-  [`workspaceForPath`](electron/fs/workspace-for-path.ts) `current` through the
-  explorer's own `resolveInsideRoot` guard, and it answers the root **as the
-  renderer spelled it** — a realpath'd root is a key no file-surface lookup
-  knows. Detection gained four grammars (tsc's `(340,15)`, quoted paths and
-  Python's `, line N`, git's `a/` prefix stripped renderer-side into the same
-  resolve batch, and ESLint's cross-line rows, whose header text is part of the
-  provider's cache key). The external apps are a ten-entry catalog mirrored
-  across [`src/lib/external-app-catalog.ts`](src/lib/external-app-catalog.ts)
-  `current` and [`electron/external-apps.ts`](electron/external-apps.ts)
-  `current`; installed = the bundle exists, the icon is read off that bundle at
-  runtime, and launching is `execFile` argv, never a shell string. **One setting
-  replaced two:** `externalAppId` where `editorId`/`editorCommand` were, which
-  costs the custom editor command — a real loss, in the drift table below.
-  `resolve_paths` and `open_editor` are UNCHANGED, so the Rust twin stays valid.
-  Detection is renderer-only and reaches both hosts; routing and the button are
-  Electron-only. **Tauri keeps today's behaviour because a host that cannot
-  ANSWER is a third state, not an empty machine:**
-  [`available`](src/host/external-apps-host.ts) `current` (the `__deckHost`
-  presence flag `worktree-host.ts` already uses) makes an unanswered host take
-  the selection at its word — editor selections keep their template, anything
-  else falls back to VS Code's — and hides the button entirely. Verified by suite and
-  build only — **no native `electron:dev` pass, no owner eye review, Windows is
-  Gate C**. See
-  [docs/CONTEXT.md](docs/CONTEXT.md#opening-a-path-an-agent-printed--2026-08-20)
-  `current`.
+- **⌘+click on a path an agent printed opens it in Deck (2026-08-20).** New DL-14.7 and
+  DL-23.11. A path inside a workspace this window already has open lands in Deck's own editor
+  as a preview tab revealed at its line; anything else goes to the app selected on a new
+  split-button beside `More`. Containment is answered main-process side by
+  [`workspaceForPath`](electron/fs/workspace-for-path.ts) `current`, which returns the root
+  **as the renderer spelled it** — a realpath'd root is a key no file-surface lookup knows.
+  Detection gained four grammars (tsc, quoted/Python, git's `a/` prefix, ESLint's cross-line
+  rows). The external apps are a ten-entry catalog mirrored across
+  [`src/lib/external-app-catalog.ts`](src/lib/external-app-catalog.ts) `current` and
+  [`electron/external-apps.ts`](electron/external-apps.ts) `current`; launching is `execFile`
+  argv, never a shell string. **One setting replaced two:** `externalAppId`, which costs the
+  custom editor command (drift table below). `resolve_paths` and `open_editor` are UNCHANGED,
+  so the Rust twin stays valid. **Tauri keeps today's behaviour because a host that cannot
+  ANSWER is a third state, not an empty machine** —
+  [`available`](src/host/external-apps-host.ts) `current` hides the button entirely. Suite and
+  build only; Windows is Gate C. See
+  [docs/CONTEXT.md](docs/CONTEXT.md#opening-a-path-an-agent-printed--2026-08-20) `current`.
 - **The landing's window mock draws the shipped app, not the July one (2026-08-20).** Marketing
-  only — **no `src/` or `electron/` file changed**, and no DL rule moved: DL binds app chrome and
-  this is a drawing of it. The hero is one still `.a-appwin` in `deck-dark`'s plane order — an
-  agent rail of project clusters and per-pane sentence rows, one unified tab strip (terminal +
-  file + browser chip), a frame row of traffic lights + sidebar toggle + `New`, three streaming
-  panes, and **no status bar and no dock**. The tour's `grid` panel is cut and its whole render
-  chain deleted; four panels are rebuilt and two are new (Usage → Overview, Settings → Agents).
-  All ten `--sg-*` tokens are re-derived from `deck-dark` and eleven added, each named for the app
-  token it mirrors. A pane's script now carries `tail`/`state` per step, which
-  [`mountStageStream`](marketing/landing-prototype/src/product-stage.js) `current` writes to every
-  `[data-tail]`/`[data-dot]` node the pane owns — `querySelectorAll`, never `querySelector`, and
-  scoped to the root it was handed. **Two knowing divergences:** the active chip echoes the FOCUSED
-  pane, where the app's `tabTail` prints the LOUDEST; and **the marketing video keeps drawing the
-  July shell by choice** (`stage-driver.js` hard-requires `[data-ws-avatar]`), so `stageSidebar` /
-  `renderStageSidebar` / `renderStageStatus` survive as video-only and nothing was removed from
-  `marketing/stage/`. **`marketing/**` has NO lint signal at all** — it is in `.prettierignore`
-  AND in oxlint's `ignorePatterns`, so every "prettier clean" claim over this tree is vacuous.
-  Verified by `build:landing`, `vitest run marketing/` 159/159 and a 42-image headless capture at
-  1440/768/390 in both motion modes; **owner eye review and `frontend-design-bar` are owed, and
-  `marketing/video/out/` is now stale in colour as well as shape**. See
+  only — **no `src/` or `electron/` file changed**, and no DL rule moved. The hero is one
+  `.a-appwin` in `deck-dark`'s plane order (agent rail, unified strip, three streaming panes,
+  no status bar and no dock); the tour's `grid` panel is cut and two panels are new. All ten
+  `--sg-*` tokens are re-derived from `deck-dark`, eleven added, each named for the app token
+  it mirrors, and a pane's script carries `tail`/`state` per step for
+  [`mountStageStream`](marketing/landing-prototype/src/product-stage.js) `current`. Same day,
+  owner-asked: the rail densified to six clusters and the stage **cycles through four scenes
+  on a timer** ([`HERO_SCENES`](marketing/landing-prototype/src/directions/a.js) `current`),
+  which **knowingly amends the 2026-08-19 no-decorative-loops line** — one timer, showing
+  work, held still under reduced motion. **Two knowing divergences:** the active chip echoes
+  the FOCUSED pane where the app's `tabTail` prints the LOUDEST, and **the marketing video
+  keeps drawing the July shell by choice**, so `marketing/stage/` is untouched.
+  **`marketing/**` has NO lint signal at all** (both `.prettierignore` and oxlint's
+  `ignorePatterns`), so every "prettier clean" claim over this tree is vacuous. Verified by
+  `build:landing`, `vitest run marketing/` 165/165 and headless captures; **owner eye review
+  and `frontend-design-bar` are owed, and `marketing/video/out/` is stale in colour as well as
+  shape**. See
   [docs/CONTEXT.md](docs/CONTEXT.md#the-landing-stage-draws-the-shipped-app--2026-08-20)
-  `current`. Same day, owner-asked (the onorca.dev pattern, adapted): the hero rail
-  **densified to six clusters** — a red `failed` row, a second remembered header, and all six
-  built-in agents including the `cursor-agent` monogram — and the hero's stage region **cycles
-  through four scenes on a timer** ([`HERO_SCENES`](marketing/landing-prototype/src/directions/a.js)
-  `current`) behind the ONE live rail: agents (14s) / restore / surfaces / usage (9s each), the
-  last three being the panels' own bodies re-mounted, never redrawn. It began the day as a row
-  of click pills; the owner replaced them hours later with the automatic cycle ("the workspaces
-  run one after another"), which **knowingly amends the 2026-08-19 no-decorative-loops line**:
-  this one timer shows work, it is the page's only one, and reduced motion holds the hero still
-  on the agents frame. The same review made the window NATIVE: pane grids are flush over a 1px
-  `--sg-seam-divider` (no card border, radius, gap, or focus ring — 06-stage-panes.css is the
-  reference), and the transcript inks went neutral — `t-tool` purple and `t-ok` green died, the
-  codex header blue became dim bold — because the real CLIs print plain foreground. The scene
-  animations' gate widened to `:is(.panel, .a-appwin__stage).is-revealed` — one class, two
-  writers (the panels' IntersectionObserver and the cycle) — and the
-  `var()`-carrying ones moved to animation LONGHANDS — a shorthand holding `var()` is stored
-  pending-substitution and Chromium restarts it on any global style recalc, which is what had
-  Playwright's own screenshots catching two restore panes at width 0. Verified by
-  `vitest run marketing/` 165/165, `build:landing`, the capture gate, and scene screenshots.
+  `current`.
 - **A chord that cannot do anything no longer eats the key, and Ctrl+C copies or
   interrupts on Windows (2026-08-20).** `handleShortcut` consumed the keystroke the
   moment `matchBinding` returned an action and only then let `overlayBlocksAction`
@@ -600,128 +407,70 @@ Project state: [docs/CONTEXT.md](docs/CONTEXT.md) `current`; architecture:
   ([`closePaneAt`](src/terminal/close-coordinator.ts) `current`, deciding from
   `manager.paneCount()`, never from the rail's agent-row count); a row with no agent is a
   shell tab and closes the tab. **A tab holding one agent beside a plain shell now survives
-  that agent's close** — carried on purpose, since the alternative kills a shell nobody
-  asked about. A project header closes every tab of the repository, secondary worktrees
-  included, under ONE busy dialog over every pane
-  ([`closeTabs`](src/terminal/close-coordinator.ts) `current`, which pins entries by
-  identity before the first dispose and answers `false` for a decline, so a cancelled close
-  cannot forget a project whose tabs are all still open) and THEN takes the project off the
-  rail — `RailStreamGroup.historyPaths` is populated for LIVE clusters now, by prefix attach
-  AND by project key, because a worktree of the same repository with nothing open in it is
-  attached to no live path and would rebuild the header under its own `orderKey`.
-  **`disposeTab` stopped closing the window:** the last agent leaves the window standing on
-  the Open board with its project headers intact, and `flushSettingsSave` went with the
-  close it existed for. `removeEmptyTab`'s `closeWindow` (the pane-MOVED path) is
-  deliberately unchanged, and no pty exit reaches `disposeTab` at all — a tab's last pane
-  exiting prints `[Session ended]` and removes nothing. ⌘⇧W is untouched. A leaf became a
-  DL-27.1 container plus hit layer, since a button cannot hold one. Renderer-only apart from
-  that one `disposeTab` branch, so it reaches BOTH hosts. `npx tsc --noEmit` clean and the six
-  affected suites green (183 tests) after a medium code review caught three real defects in
-  this work — an unused `flushSettingsSave` import that broke the build, an ES2022 `Array.at`
-  in a test under an ES2020 `lib`, and `closePaneAt` routing on a STALE index before checking
-  pane membership, which could close an unrelated single-pane tab silently. **Still owed: full
-  `npm test`, `npm run build`, the design-language gate, a host pass and an owner eye
-  review**; no agent has been closed from a leaf and no project from a header in a running
-  app. See [spec](docs/specs/2026-08-22-rail-close-model-design.md) `decided`.
-- **A rail row quotes its OWN session now, because the pairing is remembered
-  (2026-08-22).** Three rows in one cluster printed the identical sentence, each stamped
-  `now`. It was said once and copied: the tail request carried `(agent, cwd, lastSeenAt)` and
-  nothing else, so the pane→session pairing was re-guessed by mtime proximity every 300ms and
-  permuted; `merged` kept the previous sentence on a null answer; and null was the COMMON
-  answer for a working pane, since only the last 64 KiB was read and an agent's own tool
-  traffic fills it (486 of the 616 records past the window were `user:tool_result`, measured).
-  So a pane kept a sentence while its session was released to the next pane, which kept it
-  too. A request may now carry `preferredId` and
+  that agent's close.** A project header closes every tab of the repository, secondary
+  worktrees included, under ONE busy dialog
+  ([`closeTabs`](src/terminal/close-coordinator.ts) `current`, which pins entries by identity
+  before the first dispose and answers `false` for a decline) and THEN takes the project off
+  the rail — `RailStreamGroup.historyPaths` is populated for LIVE clusters now, by prefix
+  attach AND by project key. **`disposeTab` stopped closing the window:** the last agent
+  leaves the window standing on the Open board. `removeEmptyTab`'s `closeWindow` (the
+  pane-MOVED path) is deliberately unchanged, and no pty exit reaches `disposeTab` at all.
+  ⌘⇧W is untouched. Renderer-only apart from that one `disposeTab` branch, so it reaches
+  BOTH hosts; typecheck plus six suites (183 tests). **Still owed: a host pass and an owner
+  eye review.** See [spec](docs/specs/2026-08-22-rail-close-model-design.md) `decided`.
+- **A rail row quotes its OWN session now, because the pairing is remembered (2026-08-22).**
+  Three rows in one cluster printed the identical sentence: the tail request carried only
+  `(agent, cwd, lastSeenAt)`, so the pane→session pairing was re-guessed by mtime proximity
+  every 300ms, `merged` kept the previous sentence on a null answer, and null was the COMMON
+  answer for a working pane. A request may now carry `preferredId` and
   [`resolveSessionTails`](electron/resume/session-tail.ts) `current` runs **two passes** —
-  every pin honoured before anything is ranked, because one pass in request order lets an
-  earlier unpinned pane take a later pane's pinned session and the churn resumes. The answer
-  became `{ id, tail }`: only the id separates "same conversation, nothing new to quote"
-  (keep the row) from "different conversation" (drop it, empty or not).
+  every pin honoured before anything is ranked. The answer became `{ id, tail }`: only the id
+  separates "same conversation, nothing new" from "different conversation".
   [`findCandidateById`](electron/resume/resolve.ts) `current` skips the 30-day cutoff and the
-  ranking on purpose — both exist to guess at what a pin states. Two review findings shaped the
-  rest. **A pairing must not outlive its agent generation:** a pane id outlives its occupants
-  (`claude` → shell → `claude`), and a surviving pairing kept being sent as `preferredId`,
-  kept being honoured, and pinned the new agent's row to the old agent's sentence for the life
-  of the pane — worse than the drift this change fixes, since a drift self-corrects and a pin
-  does not. The forget reads two tells already on `PaneView` (agent label changed, or `hasRun`
-  went true → false), and `fingerprintOf` gained `hasRun` and now covers EVERY pane so a
-  generation change cannot be skipped as a repeat. **And a mark says "ask for this pane", never
-  "this pane is running session X":** `noteResumedPane` briefly carried the resolved session id
-  so a restored pane would start out pinned, and that was BUILT AND WITHDRAWN the same day — a
-  mark is keyed by (workspace, agent) with no causal link to a pane, is claimed by whichever
-  matching pane the poll recognizes first (refs `[none, B]` leave one mark the FRESH pane
-  takes), and is left as soon as `materialize` resolves while the command is only armed. Doing
-  it properly needs a mark bound to a pane id — the tab-materialization seam, a fork. Also
-  from review: the host facade walks the REQUESTS not the reply, `resetSessionTailStore` bumps
-  an epoch an in-flight answer checks before merging, and the growing window lost its
-  short-read early exit (one `readSync` may legally return short; that is not EOF).
-  **Deliberately not fixed:** a fresh pane's FIRST pairing is still ranked (`birthtime` is the
-  honest anchor and is unread), the request still carries the TAB's cwd, and the 300-file scan
-  cap is global and pre-cwd. `npm test` 3673/8 with every failure proven to belong to other
-  sessions on a pristine `HEAD` worktree (this change alone there: 1019/1019), both
-  typechecks, `npm run build`, `npm run electron:build` and Prettier clean — **no
-  `electron:dev` pass, no owner eye review, and no rail watched for the minutes of live
-  traffic the bug needs.** See
+  ranking on purpose. **A pairing must not outlive its agent generation** — a pane id
+  outlives its occupants, so the forget reads two tells on `PaneView` (agent label changed,
+  or `hasRun` went true → false) — **and a mark says "ask for this pane", never "this pane is
+  running session X"**, which is why the id-carrying resume mark was built and WITHDRAWN the
+  same day. **Deliberately not fixed:** a fresh pane's FIRST pairing is still ranked, the
+  request still carries the TAB's cwd, and the 300-file scan cap is global and pre-cwd.
+  Suites, both typechecks and both builds clean — **no host pass, no owner eye review, and no
+  rail watched for the minutes of live traffic the bug needs.** See
   [docs/CONTEXT.md](docs/CONTEXT.md#one-sentence-on-three-rows--2026-08-22) `current` and the
   [plan](docs/plans/2026-08-22-rail-tail-pane-pairing.md) `current`.
 - **Markdown opens rendered, and ⌘⇧V flips it to source (2026-08-23).** New DL §31.
-  Opening a `.md`/`.markdown` file from the tree shows the RENDERED document instead of
-  Monaco; `.mdx` opens as source, because its JSX renders as broken prose. The view is a
-  read-only picture of the LIVE BUFFER — saved or dirty — so it rides the external-change
-  silent-reload path for free, debounced 150ms so an agent streaming a file cannot thrash
-  layout. [`markdown-render.ts`](src/files/markdown-render.ts) `current` is synchronous and
-  pure: fenced blocks, mermaid fences and local images come out as `data-md-*` placeholders
-  and [`markdown-enhance.ts`](src/files/markdown-enhance.ts) `current` fills them in against
-  the mounted node, which is what makes the whole policy assertable as strings with no jsdom,
-  no Monaco and no mermaid. Fenced code is tokenized by **Monaco's own colorizer** against the
-  enumerated `EDITOR_LANGUAGES` set (no new dependency, and `.md` already lazy-loads Monaco);
-  `mermaid` is imported ONLY when a document actually holds a fence, and a diagram that will
-  not parse keeps its code block plus the error — never a blank hole. **The feature needs no
-  CSP, by design:** raw HTML is escaped and shown verbatim, a link carries no `href` at all
-  (the decision rides in `data-md-target`), `javascript:`/`data:`/every unhandled scheme and
-  anything resolving outside the workspace root render as PLAIN TEXT, `http(s)` goes out
-  through `shell_open_url`, an in-workspace relative link raises the same `requestPathOpen`
-  a ⌘+click does, and **images are local-only with no network fetch, ever**. One departure
-  from the spec, named: images resolve containment through `workspace_for_path` and read
-  through `read_image_as_data_url` rather than `read_file`, which `looksBinary` refuses for
-  every PNG — still two EXISTING channels, so **no new IPC** and no contract moves. No R4
-  seam moved: `SurfaceStrip` gained two optional methods (`canToggleView`/`toggleView`)
-  beside `orderKey` and `runEditCommand`. `toggle-markdown-view` is the 54th registry action,
-  performable-gated so ⌘⇧V passes through untouched anywhere else, and **macOS-only —
-  Ctrl+Shift+V is already `paste`, and a declined performable action does not fall through to
-  a second binding**. Electron-only in effect by inheritance (the file surface has no Tauri
-  implementation). `npm test` 3755/8 with all eight proven to belong to other sessions on a
-  pristine `HEAD` worktree, both typechecks, `npm run build` and `generate:menu:check` clean,
-  and both new dependencies confirmed as their own lazy chunks — but **no native
-  `electron:dev` pass and no owner eye review: no diagram has been drawn, no image read off
-  disk and no link clicked in a running app.** See
+  `.md`/`.markdown` shows the RENDERED document instead of Monaco; `.mdx` opens as source,
+  because its JSX renders as broken prose. The view is a read-only picture of the LIVE BUFFER,
+  debounced 150ms. [`markdown-render.ts`](src/files/markdown-render.ts) `current` is
+  synchronous and pure — fences, mermaid and local images come out as `data-md-*`
+  placeholders that [`markdown-enhance.ts`](src/files/markdown-enhance.ts) `current` fills in
+  against the mounted node, which is what makes the policy assertable as strings with no
+  jsdom. Fenced code is tokenized by **Monaco's own colorizer**; `mermaid` is imported ONLY
+  for a document that holds a fence, and an unparseable diagram keeps its code block plus the
+  error. **The feature needs no CSP, by design:** raw HTML is escaped, a link carries no
+  `href` at all, `javascript:`/`data:`/out-of-root targets render as PLAIN TEXT, `http(s)`
+  goes out through `shell_open_url`, and **images are local-only with no network fetch,
+  ever** — read through `workspace_for_path` + `read_image_as_data_url` (a named departure
+  from the spec's `read_file`, which refuses every PNG as binary), so **no new IPC**. No R4
+  seam moved: `SurfaceStrip` gained `canToggleView`/`toggleView`. `toggle-markdown-view` is
+  the 54th registry action, performable-gated and **macOS-only** (Ctrl+Shift+V is already
+  `paste`). Electron-only by inheritance. Suites, both typechecks and build clean — **no host
+  pass and no owner eye review.** See
   [spec](docs/specs/2026-08-23-markdown-rendered-view-design.md) `decided`,
   [plan](docs/plans/2026-08-23-markdown-rendered-view.md) `building` and
   [docs/CONTEXT.md](docs/CONTEXT.md#markdown-opens-rendered--2026-08-23) `current`.
-- **The rail marks the agent holding the keyboard (2026-08-23).** New DL-27.22.
-  A multi-agent tab renders headless (DL-27.13), so DL-27.8's row wash had no row
-  to land on and the rail could show a whole column with NOTHING selected — the
-  owner reported exactly that, from a screenshot of framed rows. The focused
-  leaf now wears DL-21.1's own `--tab-active-bg`, so a one-agent tab marks its
-  ROW and a several-agent tab marks its LEAF: one signifier, at most one washed
-  row. **The fact had to be plumbed, because nothing carried it:**
-  [`PaneView.focused`](src/terminal/tabs-store.ts) `current` is
-  `activePaneId()` projected per pane in `syncViews`, and
-  [`onActivePaneChange`](src/terminal/terminal-manager-types.ts) `current` —
-  fired from `setActive`, where every focus path converges and a repeat already
-  early-returns — is what tells the tab layer focus moved. `onPaneFocus` could not do
-  it: it is suppressed while `focusPane` drives the focus (so a rail click never
-  reached it), gated on the window being foreground, and syncs only when an
-  attention ACK changed something, which is `null` for a pane with nothing
-  latched. The AND with the tab's own `active` lives in
-  [`paneRows`](src/ui/agent-rail-model.ts) `current`, where "at most one focused
-  row in the whole rail" is assertable. A document or the browser on the stage
-  does NOT clear the mark — the active pane is unchanged, and the row then reads
-  as where the keyboard returns to. Renderer-only apart from that one callback,
-  so it reaches BOTH hosts; verified by `npx tsc --noEmit`, `npm run build`, the
-  five affected suites (156 tests) and a gallery pass on the real rail — **no native
-  `electron:dev` pass and no owner eye review of the running app**. See
-  [plan](docs/plans/2026-08-23-rail-focused-pane-marker.md) `building` and
+- **The rail marks the agent holding the keyboard (2026-08-23).** New DL-27.22. A multi-agent
+  tab renders headless (DL-27.13), so DL-27.8's row wash had no row to land on and the rail
+  could show a whole column with NOTHING selected. The focused leaf now wears DL-21.1's own
+  `--tab-active-bg`: one signifier, at most one washed row. **The fact had to be plumbed** —
+  [`PaneView.focused`](src/terminal/tabs-store.ts) `current` is `activePaneId()` projected per
+  pane, and [`onActivePaneChange`](src/terminal/terminal-manager-types.ts) `current`, fired
+  from `setActive` where every focus path converges, is what tells the tab layer focus moved;
+  `onPaneFocus` could not (suppressed while `focusPane` drives focus, foreground-gated, and
+  syncs only on an attention-ACK change). The AND with the tab's `active` lives in
+  [`paneRows`](src/ui/agent-rail-model.ts) `current`. A document or the browser on the stage
+  does NOT clear the mark. Renderer-only apart from that one callback, so it reaches BOTH
+  hosts; typecheck, build, five suites and a gallery pass — **no host pass, no owner eye
+  review**. See [plan](docs/plans/2026-08-23-rail-focused-pane-marker.md) `building` and
   [docs/CONTEXT.md](docs/CONTEXT.md#the-rail-marks-the-agent-holding-the-keyboard--2026-08-23) `current`.
 - **The unread mark radiates now (2026-08-25).** DL-27.3 amended; DL-1.2 gains its
   SECOND scoped exception. Four of the rail's five states were one 9px dot in four
@@ -754,7 +503,7 @@ Project state: [docs/CONTEXT.md](docs/CONTEXT.md) `current`; architecture:
   only from the render, which flattened every checkout's tabs into one list: with several
   agents in several worktrees the runs INTERLEAVED with nothing saying which rows shared a
   checkout, and the branch word printed once per agent.
-  [`RailWorktreeGroup`](src/ui/agent-rail-model.ts) `current` is the tier;
+  [`RailWorktreeGroup`](src/ui/agent-rail-card-model.ts) `current` is the tier;
   `RailStreamGroup.rows` became `worktrees` and **`RailTabRow.worktree` is deleted**, its CSS
   with it — `.asr-wt__name` carries that exact treatment, minus the leading `·` that joined a
   suffix to a preceding word. Order is primary first (unconditionally, even rowless — git
@@ -773,6 +522,174 @@ Project state: [docs/CONTEXT.md](docs/CONTEXT.md) `current`; architecture:
   rail. **Owed: a native `electron:dev` pass and the owner eye review.** See
   [spec](docs/specs/2026-08-25-rail-worktree-tier-design.md) `decided` and
   [docs/CONTEXT.md](docs/CONTEXT.md#the-rail-groups-its-rows-by-checkout--2026-08-25) `current`.
+- **The Electron rail renders one disclosure card per checkout (2026-08-27).**
+  [`agent-rail-card-model.ts`](src/ui/agent-rail-card-model.ts) `current` keeps
+  every agent pane pane-exact, retains one selectable/closable row for every
+  shell-only tab, allocates unique checkout-wide labels, and marks a checkout
+  active from its selected tab. Production withholds model pills because the
+  available pane/session pairing is heuristic; a missing pill is more truthful
+  than a guessed model. [`WorktreeCard`](src/ui/worktree-card.tsx) `current`
+  exposes closed-segment state to assistive technology and spends one
+  transform-only pulse per working agent — the conic beam, blur and extra bars
+  are gone. Tauri explicitly stays on [`RepositoryRail`](src/ui/repository-rail.tsx)
+  `current`, with open/resume callbacks wired, rather than inheriting an
+  Electron surface whose git/session sources it lacks. Archived restores are
+  serialized, and journal suspension is reference-counted across restore and
+  quit/close. Focused suites 224/224, both typechecks and both builds green;
+  the full suite is 4074/1/5 skipped (the known Woven Flag assertion; packaged
+  cleanup passed 8/8 in-suite). **Owed: Gallery/native evidence, owner eye
+  review and Windows Gate C.**
+  See [docs/CONTEXT.md](docs/CONTEXT.md#the-electron-rail-card-keeps-every-live-route-truthful--2026-08-27)
+  `current`.
+- **The closed card's strip stopped being a picture, hours later the same day
+  (2026-08-27).** DL-27.25's "non-interactive segments" is reversed; DL-27.3
+  amended; DL-13.1 scoped; DL-13.7 and DL-13.8 are new. A segment is one agent
+  KIND — [`groupSegments`](src/ui/agent-rail-card-model.ts) `current`, ranked
+  by DL-27.3's own `outranks` — so a checkout running two Claudes spends one
+  segment on them with `×N` beside the glyph. **The cost is stated, not
+  argued: a merged segment wears ONE state mark**, its loudest pane's, which is
+  why the hover menu is not a convenience. Every segment is a `<button>`: a
+  single-pane one focuses its pane, and **since 2026-09-02 a merged `×N` one
+  and the `+N` tail PIN the menu open on press** (DL-13.7 and spec §16 §15.1
+  amended — pressing the loudest pane on the user's behalf closed the hover
+  menu under a pointer that could not re-raise it, which the owner reported
+  from two Codex agents as "click only blinks"); hover or keyboard focus raises
+  the panes behind it as production `.asr-card__row`s (press, ✕, model pill and
+  hover wash all arrive on existing seams), and `+N` raises exactly the panes
+  it hides. The
+  native `title` came OFF every segment (DL-23.10: a `title` never appears on
+  focus). **The fold is by measured width**: `useStripMetrics` reads the
+  stylesheet's own `max-width` back as the budget and the real segment boxes as
+  their widths, so the room a strip has has one source of truth — and the `+`
+  is never what folds, since a launcher that vanishes when a checkout gets busy
+  is missing exactly when it is wanted. That `+` closes a real gap: a closed
+  card with agents in it had NO create path pinned to its own checkout, and the
+  project header's `+` silently resolves to the primary one — it says so now.
+  It raises the actions menu (`Run <agent>` × N, `New split here`,
+  `Create branch from here`, `Open in Finder`, `Open terminal here`), as does a
+  right-click on the card, placed to the RIGHT of the card because the rail is
+  a 276px column on the window's left edge and a menu hanging below covers the
+  rail it was raised from. **No new IPC** — `openQuickAgent`, `worktree_add`
+  via Quick Launch's own create-worktree subview, and `open_in_app` with the
+  catalog's `finder`/terminal entries are the whole plumbing — and the one fork
+  is [`splitInWorkspace`](src/terminal/tab-manager.ts) `current`, which
+  materializes a tab in the checkout when it has none and otherwise selects and
+  splits it, so no pane id leaves the terminal layer. Both surfaces are
+  `position: fixed` over the stage, so they joined `browserPanelObscured` — the
+  defect ⌘T had until 2026-08-16. A latent production bug went with it:
+  `.asr-card__strip` paired `margin-left: 22px` with `max-width: 100%`, which
+  resolves against the card's 242px CONTENT box, so a strip wider than 220px
+  hung 22px past the card where `.asr-rail__list`'s `overflow-x: hidden` cut it
+  silently; it is `calc(100% - 22px)` now. Electron-only in practice (`AgentRail`
+  routes Tauri to `RepositoryRail`), and the gallery specimen is PARKED.
+  **UNVERIFIED: no `npm test`, no typecheck, no build, no host pass and no
+  owner eye review have been run on this change** — the owner's standing rule
+  in this repo is that gates run only when asked. See
+  [spec](docs/specs/2026-08-27-rail-card-strip-actions-design.md) `decided` and
+  [docs/CONTEXT.md](docs/CONTEXT.md#the-strip-becomes-the-way-in--2026-08-27)
+  `current`.
+- **Every checkout has exactly one create control, and it opens the agent list
+  (2026-09-02).** DL-27.18 RETIRED; DL-27.25 and DL-13.7 amended. The rail
+  spent five controls on "create" that did three different things, and since
+  Quick Launch was deferred four of them spawned a plain SHELL with no word
+  about where — the `New agent` row included. Settled with the owner by
+  interview: pressing `+` prefers an agent, the user must see which checkout it
+  runs in, and the destination is stated by position, never re-chosen. So the
+  project header's `+` and the tab strip's `+` are GONE in both layouts; the
+  open card's `New agent` row, the bare row of a checkout with nothing open and
+  a folder's flat entries all raise the same actions menu the closed strip's
+  `+` does ([`useActionsMenu`](src/ui/worktree-card.tsx) `current`), and a
+  press starts nothing — `Run <agent>` does. A REMEMBERED project prints its
+  checkouts as rowless groups ([`rememberedWorktrees`](src/ui/agent-rail-model.ts)
+  `current`) so their bare rows are its way back in. **`⌘T` raises the same
+  menu FREE-STANDING** under the stage strip with a one-line destination
+  heading and an `Open another project…` row, built from a
+  [`MenuSubject`](src/ui/agent-rail-card-model.ts) `current` the chord derives
+  from the same scans the rail reads ([`subjectForWorkspace`](src/ui/agent-rail-model.ts)
+  `current`); with no workspace it raises the Open board. `new-tab` keeps its
+  id and chords and is labelled `New Agent…`. A shell is `New split here`,
+  nowhere else. The sidebar's `+ New` (DL-27.14) is untouched. Renderer-wide
+  for the strip and `⌘T` halves, so they reach BOTH hosts; the rail half is
+  Electron-only. **Evidence: targeted suites (menu, subject, card, rail, model,
+  strip, bar, drag, app), both typechecks, `generate:menu:check`, the
+  design-language gate and Prettier — no full suite, no build, no host pass, no
+  owner eye review, and four consequences are recorded for the owner's veto in
+  the fork queue below.** See
+  [proposal](openspec/changes/rail-create-consolidation/proposal.md) `decided`
+  and [docs/CONTEXT.md](docs/CONTEXT.md#one-create-control-per-checkout--2026-09-02)
+  `current`.
+- **The rail asks the agents and says how much it knows (2026-09-03).** All
+  four stages of the
+  [agent-signal contract layer](docs/specs/2026-09-03-agent-signal-contract-layer-design.md)
+  `decided`, built in one pass on "implement this spec, skip plan". DL-27.3
+  amended: every mark carries its CONFIDENCE — an inferred `asked`/`done`
+  (output timing, the process table) is a hollow ring, an explicit one (OSC
+  9;4, a BEL, a hook, the registry) is filled — and the rail has a sixth
+  word, **`ended`**, a 7px square for an agent whose process left the pane,
+  which used to wear `asked`'s yellow as an inferred `completed`. Main polls
+  [`claude agents --json`](electron/agent-registry/claude-registry.ts)
+  `current` on demand and the renderer joins it on `pty_info`'s pid, so a
+  Claude pane's session is a FACT and its `waiting` is Claude's own word; every
+  shell learns `DECK_PANE_ID`/`DECK_HOOK_TOKEN`/`DECK_HOOK_PORT`, main runs a
+  loopback [hook endpoint](electron/agent-hooks/hook-server.ts) `current` behind
+  a pure, tested [validator](electron/agent-hooks/hook-request.ts) `current`,
+  writes `<userData>/agent-hooks/claude.json` (never `~/.claude`), and a launch
+  is [augmented at arm time](src/lib/launch-augment.ts) `current` — `claude
+  --settings '<file>' --session-id <minted>`, `codex -c
+  tui.notification_condition=always`, `opencode --port <reserved>` — with the
+  journal keeping the user's own command. `Stop`'s `last_assistant_message`
+  goes straight to the rail; `StopFailure`/`session.error` are the only
+  producers of `failed`; a contract state older than 120 s turns inferred;
+  `cursor-agent` classifies as an agent on both hosts. `agentSignalAdapters`
+  (default on) switches each adapter under Settings → Agents. **Evidence:
+  both typechecks, both builds, the menu check, the DL gate, targeted suites
+  and the full `npm test` (counts in the 2026-09-03 checkpoint); three hand
+  checks outside any host (registry pid = tty foreground leader,
+  `--settings` hooks are additive, opencode's SSE shapes). No `electron:dev`
+  pass, no owner eye review, and the owner has not picked among the gallery's
+  mark candidates.** See
+  [docs/CONTEXT.md](docs/CONTEXT.md#the-rail-says-how-much-it-knows--2026-09-03)
+  `current`.
+- **The explorer shows its root, and that row carries the tab's four actions
+  (2026-08-25).** New DL-19.9; DL-19.5 amended. The tree never said what it was
+  rooted at — `flattenTree` emitted the root's CHILDREN at depth 0 — so two
+  worktrees of one repository showed two identical columns of `src` /
+  `electron` / `package.json`. The root is a `TreeRow` now, at index 0, drawn
+  with a caret and a `--text-primary` name and NO folder icon, and it is in the
+  MODEL rather than in separate DOM above the scroller because the spacer
+  height, the window, the roving tabindex, `scrollIntoView` and every arrow key
+  are all index arithmetic over one array. `rootExpanded` is a new
+  per-workspace field and could not be folded into `expanded`, which already
+  means "this child directory is open". **Focus moved from an index to a
+  path** ([`resolveFocusIndex`](src/files/tree-focus.ts) `current`), because a
+  create re-sorts the rows and the design's §5.3 asks focus to land on a created
+  ENTRY, which is an identity. The four controls are a trailing cluster on that
+  row, **always visible** — the drawn hover-reveal was declined — and each is a
+  17px square rather than `.iconbtn`'s 24px box, which overflows a 22px row by
+  1px above and below. Refresh re-lists every visible directory WITHOUT clearing
+  the cache (clearing destroys the map `visibleDirectories` reads, so only the
+  root would reload); Collapse All empties `expanded`, leaves the root open, and
+  is a CONTROLLER operation because only the controller may call
+  `refreshWatch()`. Creating goes out over one new Electron-only channel,
+  [`create_entry`](electron/fs/create-entry.ts) `current` — `open(…, "wx")` or
+  a non-recursive `mkdir`, so it can never overwrite, a symlink included — and
+  its name validator is one pure module BOTH processes import, accepting a
+  leading dot and refusing the Windows device names on every platform. The
+  naming modal joins `browserPanelObscured`; failures land on the DL-19.5
+  status line and never in a second dialog. **Root binding is stated, not
+  fixed:** `resolveRoot` accepts any absolute non-UNC existing path and
+  `registerExplorer` takes the renderer's `root` verbatim, which is a property
+  of every EXISTING explorer channel; the owner's decision was accept and
+  record, so it is a drift row below rather than a boundary this claims to
+  hold. Electron-only. Focused suites 441/441 (`src/files`, `app`,
+  `create-entry`, the IPC contract), `tsc -p tsconfig.electron.json` and
+  `npm run electron:build` green, plus a browser measurement on the gallery's
+  new `explorer tree` specimen. **Owed: a native `electron:dev` pass and the
+  owner eye review** — nothing here has been pressed in a running app; Windows
+  is Gate C. See
+  [spec](docs/specs/2026-08-25-explorer-root-row-and-actions-design.md)
+  `decided` and [plan](docs/plans/2026-08-25-explorer-root-row-and-actions.md)
+  `building`.
 - **Chrome gallery is current:** `gallery.html` mounts real components through `src/gallery/`;
   run `npm run prototype:gallery`. Gallery code must never enter the shipping bundle. Its
   window-chrome section is narrowed to the one selected direction on purpose; parked
@@ -798,6 +715,164 @@ registry. Record a resolved fork in this queue with a one-line reason; move it t
 
 Open queue:
 
+- **The agent-signal contract layer, all four stages (2026-09-03,
+  owner-approved by "implement this spec, skip plan"; the spec's own §1 table
+  enumerates the forks and its §10 defaults stand).** Seven fork-listed
+  categories at once. **Process classification** — `cursor-agent` joins
+  `AGENT_BY_BINARY` and `info.rs`'s `PaneAgent`. **Rules in
+  `docs/DESIGN-LANGUAGE.md`** — DL-27.3 gains a confidence dimension (hollow
+  = inferred) and the sixth word `ended`; drawn as candidates in the gallery
+  for the owner's eye, A shipping. **R4 seams** — the tracker gains
+  `phaseConfidence`, `exitCode`, `sessionId`, `detail`, `noteRegistry`,
+  `noteContract`, `noteMintedSession`, `tick`, and `noteProcess` takes a seed;
+  `PaneView` gains the same facts; `PtyClient.listenExit` carries the exit
+  code; `ResumeRequest` gains `exact`; `SessionPane` gains `sessionId`. **Tab
+  materialization** — `launcher.arm` moved behind an async `armLaunch` that
+  augments the command (only when the host answers `agent_signal_config`;
+  Tauri and the test harness arm synchronously as before). **IPC** —
+  `agent_registry`, `agent_signal_config`, `opencode_attach` join `CHANNELS`,
+  `hook:event` joins `EVENTS`, each Electron-only and pinned by the wire and
+  contract tests. **PTY env** — `buildEnv` takes a per-pane
+  `{ paneId, hookToken, hookPort }` and the pane id is allocated before the
+  spawn. **Settings schema** — `agentSignalAdapters`. Chosen over headless
+  integration, global hook injection and opt-in-only adapters, all three
+  rejected by the owner (spec §3.1). Departures recorded in `docs/CONTEXT.md`:
+  `ended` comes from the agent → shell poll, not `noteExit`; the endpoint's
+  generation check is a pure module; opencode's port is main-reserved and
+  renderer-typed; the registry poll is demand-driven. NOT touched: PTY spawn,
+  kill and resize, the window coordinator, layout, close/quit coordination,
+  the keymap, any sibling repo, and any file under the user's `~/.claude`,
+  `~/.codex`, `~/.config/opencode` or `~/.gemini`. **No host pass and no owner
+  eye review yet; Windows has no hook script (Gate C).**
+- **Every checkout has one create control, the header and strip `+` are gone,
+  and `⌘T` states its destination (2026-09-02, owner-settled by interview,
+  planned as `openspec/changes/rail-create-consolidation`, implemented the same
+  day).** Three fork-listed categories. **Rules in `docs/DESIGN-LANGUAGE.md`** —
+  DL-27.18 is RETIRED (a project header carries no launcher), DL-27.25 is
+  amended (the open card's `New agent` row and the bare row open the actions
+  menu instead of spawning a shell; a folder git does not know ends with the
+  same row; a remembered project prints its checkouts as rowless groups; the
+  menu's heading returns for the keyboard-raised placement only), and DL-13.7
+  is amended (a popover may be KEYBOARD-raised when its trigger is a chord). **A
+  renderer surface main must see** — none new: the free-standing menu sets the
+  existing `railCardMenuOpen`. **Tab-adjacent routing** — `TabManager.newTab()`
+  is UNCHANGED; `App.openTaskLauncher` answers it with `railKeyboardMenuFor`
+  (a module signal in `chrome/events.ts`) or the Open board, never by calling
+  `newTab()` back, which removes the recursion the deferral's `null` branch had
+  when no tab was active. Chosen over `⌘T` revealing the sidebar and pinning
+  the card's menu (a chord that resizes the layout, and top-tab mode has no
+  sidebar), over reviving `AgentQuickPicker` (a second row vocabulary for one
+  list) and over keeping `⌘T` as "shell in the active checkout" (the implicit
+  destination the owner named as the defect). **Four consequences recorded for
+  the owner's veto, not asked:** top-tab mode loses every mouse create control
+  and its mouse route to the board (covered by the free-standing list's
+  `Open another project…` row; the alternative was keeping `.tab-add` in
+  `TabBar` only); a second shell TAB in a checkout that already has one is no
+  longer reachable from the rail (`New split here` adds a PANE; the alternative
+  is a `New shell tab` menu row); Tauri loses the strip `+` and gains the
+  free-standing menu with fewer rows (renderer-wide paths); and the
+  `taskOperationPending` guard the old `+` controls carried does not apply to
+  the menu's rows, which the strip's `+` never had either. NOT touched: PTY
+  ownership, process classification, the window coordinator, tab
+  materialization, layout, close/quit coordination, IPC, the settings schema,
+  the keymap (the `new-tab` id and chords are unchanged; only its label is
+  `New Agent…`), or any sibling repo. **Evidence: targeted suites, both
+  typechecks, `generate:menu:check`, the design-language gate and Prettier over
+  the touched files, plus a Playwright pass on the gallery's new
+  free-standing-menu specimen in both themes — which found and fixed one
+  pre-existing defect (the menu focused its first row while still
+  `visibility: hidden`, so focus stayed on the trigger; it waits for the
+  placement now). No full `npm test`, no `npm run build`, no host pass and no
+  owner eye review.**
+- **A merged segment's press pins its menu instead of guessing a pane
+  (2026-09-02, owner-chosen from three options after a live report).** One
+  fork-listed category: **a rule in `docs/DESIGN-LANGUAGE.md`** — DL-13.7's
+  hover-raised popover gains a press that PINS it when the trigger stands for
+  several things (`×N`, `+N`), and spec §16's "§15.1 — closes on press" is
+  narrowed to presses that focus a pane. Reproduced first on the real
+  `WorktreeCard` in a browser harness: hover mounted the menu, the press
+  unmounted it, and `pointerenter` never re-fired under a stationary pointer.
+  Chosen over keeping the menu up after focusing the loudest pane (spec §15.1's
+  own argument against a menu beside a terminal being typed in) and over
+  relabelling only. Single-pane segments and the menu's rows keep press =
+  focus. NOT touched: PTY ownership, process classification, the window
+  coordinator, tab materialization, layout, close/quit coordination, IPC, the
+  settings schema, the keymap, or any sibling repo; **no host pass and no owner
+  eye review yet.**
+- **The card head stops repeating the project, and the actions menu stops
+  repeating the card (2026-08-30, owner-asked from two screenshots, plan
+  approved as `openspec/changes/rail-card-menu-agents-and-naming`).** One
+  fork-listed category: **a rule in `docs/DESIGN-LANGUAGE.md`** — DL-27.25's
+  "the head states checkout plus branch" is amended, because for the PRIMARY
+  checkout that is the project name printed twice: it sits at the repository
+  root, so its basename IS the word the cluster header prints above it. The
+  primary checkout is named by its BRANCH now, every other by its folder, and
+  the badge takes whichever fact the label did not (`Primary`, `Worktree`, or
+  the branch) — which also closes the same repetition one tier down, where
+  `git worktree add ../fix-login fix-login` made folder and branch one word.
+  The same amendment records the actions menu losing its `Actions for …` /
+  `Runs in …` heading and its agent group gaining a third state. Chosen over
+  rewriting `RailWorktreeGroup.name` in `buildAgentRail` (`name` is a FACT four
+  readers and the gallery share; a label is display) and over `labelled: false`
+  for a single-checkout repository (that routes the group to `FlatEntries`,
+  deleting the card box, the strip, the `+` and the menu — far more than the
+  repeated word). **Not a fork, and named so it is not mistaken for one:**
+  `CardActions.agentsResolved` is a prop, not a settings field or an R4 seam;
+  `onManageAgents` reuses the quick picker's own Settings route; and swapping
+  two `ACTION_GLYPHS` names stays inside DL-14.1. NOT touched: PTY ownership,
+  process classification, the window coordinator, tab materialization, layout,
+  close/quit coordination, IPC, the settings schema, the keymap, or any sibling
+  repo.
+- **The explorer's root row adds a DL rule, amends another, adds one IPC
+  channel and one state field (2026-08-25, owner-approved by the spec's §1
+  table).** Two fork-listed categories: **rules in
+  `docs/DESIGN-LANGUAGE.md`** — DL-19.9 is new (a docked panel's tab hangs its
+  own actions off the row that names what it is showing, sized to the row
+  rather than to chrome), and DL-19.5 is amended so a dialog the USER pressed a
+  control to open may use the shared `Modal` shell, which the naming modal
+  needs and the rule as written forbade; and **IPC** — `create_entry` joins
+  `CHANNELS` as an Electron-only flat channel beside `create_directory`, with
+  the contract fixture that pins its four keys. The per-workspace
+  `rootExpanded` is state, not a settings field: it is window-scoped like the
+  rest of `FileSurfaceState` and is deliberately NOT persisted, so it never
+  becomes the only restored explorer state. Chosen over an explorer-owned 26px
+  action row (spends tree height permanently and needs a nested-scroller fix),
+  over the four controls in the shared `dock-panel__header` (`DockPanel`
+  deliberately knows nothing about what its tabs contain, and at DL-19.4's
+  360px floor it puts eight icon buttons in one row), over reusing
+  `write_file` (renames over its target, so New File would silently truncate)
+  and `create_directory` (not bounded to a root, and refuses every name
+  starting with `.`), and over an inline editable row in the tree (a virtual
+  row inside the windowing math plus its own focus and error handling). NOT
+  touched: PTY ownership, process classification, the window coordinator, tab
+  materialization, layout, close/quit coordination, the settings schema, the
+  keymap, any R4 seam beyond `flattenTree`'s own signature, or any sibling repo.
+- **The card's strip became controls, which opens tab materialization and moves
+  four DL rules (2026-08-27, owner-approved by "implement this spec").** Three
+  fork-listed categories. **Tab materialization** —
+  `TabManager.splitInWorkspace(path)` is the spec's own §11.1 resolution:
+  `split-row`/`split-column` act on the ACTIVE pane and the card that raised
+  the menu may not own it, so doing it honestly is materialize-then-split,
+  which is `TabManager`'s business (the `launchTask` precedent). The rail
+  passes a PATH and receives a boolean, exactly as `onNewTabIn` already does,
+  so no pane id leaves the terminal layer. Chosen over renaming the row
+  `New shell here` and routing it through `onNewTabIn` — unambiguous and
+  seamless, but it answers a different question than the owner's reference
+  asked. One departure from the spec's wording, named: an empty checkout
+  materializes and STOPS rather than also splitting the tab it just made, since
+  a fresh tab's single pane IS the pane the row promised.
+  **Rules in `docs/DESIGN-LANGUAGE.md`** — DL-13.7 (a hover-raised popover, with
+  the four mechanics a click contract gives for free) and DL-13.8 (a two-line
+  menu row) are new; DL-13.1's 12px `--radius-surface` is scoped to stage-level
+  surfaces so a rail-anchored popover takes the card's 6px; DL-27.3's fold now
+  ranks agent KINDS on a closed card; DL-27.25's "non-interactive segments" is
+  reversed. **Renderer state that main must see** — `railCardMenuOpen` joins
+  `chrome/events.ts` and `browserPanelObscured`, because both surfaces are
+  placed over the stage where the browser's `WebContentsView` is a native layer
+  above the renderer. NOT touched: PTY ownership, process classification, the
+  window coordinator, layout, close/quit coordination, IPC (no channel was
+  added — every row rides an existing one), the settings schema, the keymap, or
+  any sibling repo.
 - **Recent activity rows carry a status mark, lose the agent label, drop two
   type rungs and stop being a boot-time snapshot (2026-08-26, owner-asked, in
   two passes the same day).** One fork-listed category, repeatedly: **rules in
@@ -1232,16 +1307,24 @@ _(Heading retained for the global living-doc convention.)_
 | The landing stage mirrors the shipped app                                     | `building` | unverified | Landed 2026-08-20 across 21 tasks, marketing-only (no `src/`, no DL rule). `npm run build:landing` clean, `vitest run marketing/` 159/159 (38 before), and 42 headless screenshots at 1440/768/390 in both motion modes with every in-page check passing — but `frontend-design-bar` (gate 3) and the owner eye review (gate 5) are owner-side and NOT run, the capture is Linux chromium rather than macOS type, and `prefers-reduced-motion` was emulated — [detail](docs/CONTEXT.md#the-landing-stage-draws-the-shipped-app--2026-08-20) `current` |
 | `marketing/**` has a lint gate                                                | `current`  | **false**  | Measured 2026-08-20 and never true: `marketing/**` sits in `.prettierignore` AND in `.oxlintrc.json`'s `ignorePatterns`, so `npx oxlint marketing/` answers "No files found to lint" and `prettier --check` reports clean without reading the file (proven with `--ignore-path /dev/null`). Every "prettier clean" claim over this tree is vacuous. Not fixed: the sheets are written at 80 columns against prettier's 100, so `--write` would reformat the tree against its own convention — [detail](docs/CONTEXT.md#the-landing-stage-draws-the-shipped-app--2026-08-20) `current` |
 | The rendered marketing video matches the app                                  | `decided`  | **false**  | Knowingly stale in SHAPE since the Electron chrome landed, and since 2026-08-20 in COLOUR too: `tokens.css`'s `:root` is shared, so the live video page took the re-derived palette while `marketing/video/out/` still holds the old render. The video entry links and paints (896.2 x 555.8, no console error) and keeps drawing the July shell BY CHOICE — `stage-driver.js` hard-requires `[data-ws-avatar]`. Nothing was re-rendered — [detail](docs/CONTEXT.md#the-landing-stage-draws-the-shipped-app--2026-08-20) `current` |
-| A project cluster can be dragged into place                                    | `building` | unverified | Built 2026-08-22 from the [spec](docs/specs/2026-08-22-rail-workspace-reorder-design.md) `decided` (new DL-27.20): `RailStreamGroup.orderKey`, a pure `rail-order.ts`, a delegated pointer controller on the rail's list, and a `railOrder` settings field. Renderer-only, so it reaches BOTH hosts. Targeted suites green (147 assertions across `rail-order`, `rail-cluster-drag`, `settings-schema`, `agent-rail-model`, plus the two reorder cases in `agent-rail.test.tsx`), and `tsc --noEmit` / prettier / oxlint / the design-language gate clean against every file this touches — the four failures in those runs were read and attributed to concurrent sessions. **The full `npm test` (3776/0) and `npm run build` ran green on 2026-08-24 with the whole batch; still owed: a host pass and owner eye review — no cluster has ever actually been dragged.** A code review and a four-angle simplify ran over it: six correctness findings fixed (the worst deleted a cluster from the rail on a duplicated `orderKey`), two cleanups taken, and one declined — the controller reads the rail's DOM instead of taking injected geometry, so spec §8's "mirroring `new-pane-drag.ts`'s deps shape" is not yet true. Cross-window drag is phase 2 and unbuilt; there is no keyboard equivalent — [detail](docs/CONTEXT.md#a-project-cluster-goes-where-the-user-puts-it--2026-08-22) `current` |
+| A project cluster can be dragged into place                                    | `building` | unverified | Built 2026-08-22 from the [spec](docs/specs/2026-08-22-rail-workspace-reorder-design.md) `decided` (new DL-27.20). Full `npm test` (3776/0) and `npm run build` ran green on 2026-08-24 with the whole batch, after a code review fixed six correctness findings; **still owed: a host pass and owner eye review — no cluster has ever actually been dragged.** Cross-window drag is phase 2 and unbuilt; there is no keyboard equivalent — [detail](docs/CONTEXT.md#a-project-cluster-goes-where-the-user-puts-it--2026-08-22) `current` |
 | The rail's close model is native-verified                                     | `building` | unverified | Built 2026-08-22 from the [spec](docs/specs/2026-08-22-rail-close-model-design.md) `decided` (new DL-27.21): every agent row carries its own ✕ closing that PANE, a live project header closes every tab of the repository under one busy dialog and then drops its history entries, and the leaf became a container plus hit layer. Renderer-only apart from one `disposeTab` branch, so it reaches BOTH hosts. `npx tsc --noEmit` is clean and the six affected suites are green (183 tests: close-coordinator, agent-rail, agent-rail-model, app, tab-lifecycle, rail-order) — the full `npm test` (3776/0), `npm run build` and the design-language gate ran green on 2026-08-24 with the whole batch, but there is **no `electron:dev` or `tauri dev` pass and no owner eye review**; no agent has been closed from a leaf and no project from a header in a running app — [detail](docs/CONTEXT.md#every-rail-row-closes-what-it-names--2026-08-22) `current` |
 | Closing the last tab closes the window                                        | `current`  | **false**  | True until 2026-08-22 and deliberately reversed (close model table row 3): `disposeTab`'s empty branch raises the Open board and leaves the window standing, so electron-migration spec §9.5's "the last SURFACE closes THIS window" no longer describes the tab path. `removeEmptyTab`'s pane-MOVED path still closes the window, and the `surfaces.total() > 0` branch still shows a document instead of the board. Pinned by `tab-manager.tab-lifecycle.test.ts` (the old assertion was inverted, not deleted); never seen in a running host — [detail](docs/CONTEXT.md#every-rail-row-closes-what-it-names--2026-08-22) `current` |
 | Deck sends usage analytics by default                                         | `building` | unverified | Built 2026-08-22 as the spec's opt-in client, then REVERSED to default-on by the owner (decided 2026-08-23, committed 2026-08-24 as `cdc07a0`): no consent question, `declined` is the only value never inferred away, unreadable still fails closed, and the consent modal survives behind `USAGE_CONSENT_ASKED=false`. Suite-verified — the telemetry suites' first execution was 62/62 (2026-08-23) and the full `npm test` is 3776/0 with both typechecks and `npm run build` green — but **no host pass and no owner eye review**, and the Worker, D1 and privacy page DO NOT EXIST, so every install of the next release would POST into a hostname that does not resolve today, and Settings links a page that 404s; rollout §12 steps 1-2 are prerequisites now — [plan](docs/plans/2026-08-22-anonymous-usage-telemetry.md) |
 | Markdown opens rendered, and its policy holds                                  | `building` | unverified | Built 2026-08-23 from the [spec](docs/specs/2026-08-23-markdown-rendered-view-design.md) `decided` (new DL §31): `.md` opens rendered, ⌘⇧V flips it, Monaco colorizes the fences, mermaid loads only for a document that has one, and the §6 policy (escaped raw HTML, no `href` anywhere, dead `javascript:`/`data:`/out-of-root links, local-only images, no network fetch) is unit-asserted as pure functions. `npm test` 3755 passed / 8 failed with every failure reproduced as another session's uncommitted work and green on a pristine `HEAD` worktree; `src/files` 278/278; both typechecks, `npm run build` and `generate:menu:check` clean; `marked` and `mermaid` measured as their own lazy chunks. **Owed: a native `electron:dev` pass and the owner eye review** — nothing has been rendered in a running host, so no diagram has been drawn, no image read off disk, no link clicked and no colorized fence seen in either theme. Electron-only by inheritance (no Tauri file surface); Windows is Gate C — [detail](docs/CONTEXT.md#markdown-opens-rendered--2026-08-23) `current` |
 | “No telemetry” is public copy                                                 | `deprecated` | retired  | Retired 2026-08-22 with the opt-in client, re-worded with the default-on reversal (`cdc07a0`, 2026-08-24): README (both spots) and the landing proof point now say analytics is on by default with no code, paths or prompts and a Settings → Privacy switch; the tour's proof is `cat src/telemetry/payload.ts`, whose quoted lines state only what is absent. The 1.0.0 `CHANGELOG.md` entry keeps the old claim as a frozen release record on purpose — [spec §9](docs/specs/2026-08-22-anonymous-usage-telemetry-design.md) `decided` |
 | The rail says which agent holds the keyboard                                  | `building` | unverified | Built 2026-08-23 (new DL-27.22) after the owner reported a rail with no active item: a multi-agent tab renders headless, so DL-27.8's row wash had nowhere to land. `PaneView.focused` projects `activePaneId()`, `ManagerCallbacks.onActivePaneChange` is what tells the tab layer focus moved, and the model ANDs the two so at most one leaf in the rail is washed. `npx tsc --noEmit`, `npm run build`, prettier and the five affected suites are green (156 tests across `agent-rail`, `agent-rail-model`, `terminal-manager`, `tab-manager.tab-lifecycle` and `tabs-store`), plus a gallery pass on the REAL rail measuring exactly one washed row at `--tab-active-bg` with `aria-current="true"`. **Owed: a native `electron:dev` pass and the owner's eye review** — no pane has been focused in a running app; the gallery screenshot shows the wash inside DL-27.19's frame on `deck-dark` only, and no light theme was checked. Renderer-only apart from one callback, so it reaches BOTH hosts — [plan](docs/plans/2026-08-23-rail-focused-pane-marker.md) `building` |
-| The unread mark radiates, and the ripple holds its geometry                   | `building` | unverified | Landed 2026-08-25 (DL-27.3 amended, DL-1.2's second scoped motion exception): the `asked` dot gained a 13px disc expanding to 2.1x on a 1.8s loop, chosen by the owner from three candidates drawn in the gallery first. `npm test` 3941 passed / 2 failed with BOTH failures reproduced as another session's uncommitted `src/ui/sidebar-banner.tsx` deletion and green (12/12) on a pristine `HEAD` worktree; `npx tsc --noEmit`, `npm run build`, `npm run electron:build`, Prettier and the design-language gate (18/18) green, `asr-unread-ripple` present in the shipped bundle with zero `gxu-` leak, plus a browser pass on the REAL rail — the mark box still 14×14 and the row still 34px in every state, `::after` present on `asked` ALONE with the other four drawing none, the full 2.1x circle painting uncut inside `.asr-rail__list`, `--status-unread` resolving to `#946200` on `deck-light`, and Playwright media emulation proving both branches (`reduce` → a 15px hairline ring with zero running animations; `no-preference` → the 13px disc with `asr-unread-ripple` running). **No native `electron:dev` pass and no owner eye review — no ripple has run in the app itself, only in a browser gallery.** One limit accepted rather than fixed: while a sidebar-collapse drag is ARMED but unreleased, the collapsed 10px mark track puts the dot ~11px from the list edge, so the last ~20% of the fade clips on the left for those frames; a RELEASED collapse is `SIDEBAR_HIDDEN_WIDTH = 0` and paints nothing at all — [detail](docs/CONTEXT.md#the-unread-mark-radiates--2026-08-25) `current` |
-| The rail groups a project's rows by checkout                                  | `building` | unverified | Built 2026-08-25 from the [spec](docs/specs/2026-08-25-rail-worktree-tier-design.md) `decided` (new DL-27.23, DL-27.24): `RailWorktreeGroup` is a tier between the cluster and its rows, `RailStreamGroup.rows` became `worktrees`, `RailTabRow.worktree` and its CSS are deleted, and a checkout Deck's history knows keeps a header with no rows. Renderer-only, so it reaches BOTH hosts by code — but the DATA is Electron-only: `git_repository` does not exist under Tauri, where every scan answers `plain` and a project renders as one unlabelled implicit group, which is today's behaviour preserved and a named parity gap. `npm test` 3954 passed / 0 failed / 3 skipped, `npx tsc --noEmit`, `npm run build`, `npm run electron:build` and the design-language gate (18/18, two new rule assertions) all green, plus a gallery pass on the REAL rail measuring three tiers on one left edge (39px in every tier), six sub-headers, both tiers' launchers in one column (x=222 in a 275px rail), exactly one washed row, a history-only group rendering its `+`, and zero horizontal overflow. **Owed: a native `electron:dev` pass and the owner eye review** — no worktree has been grouped in a running app and no sub-header `+` has opened the launcher; Windows is Gate C — [detail](docs/CONTEXT.md#the-rail-groups-its-rows-by-checkout--2026-08-25) `current` |
+| The unread mark radiates, and the ripple holds its geometry                   | `building` | unverified | Landed 2026-08-25 (DL-27.3 amended, DL-1.2's second scoped motion exception): the `asked` dot gained a 13px disc expanding to 2.1x on a 1.8s loop, chosen by the owner from three candidates drawn in the gallery first. `npm test` 3941/2 (both failures attributed to another session and green on a pristine `HEAD` worktree), both typechecks, both builds, Prettier and the design-language gate (18/18) green, plus a browser pass on the REAL rail measuring the geometry and both reduced-motion branches. **No native `electron:dev` pass and no owner eye review — no ripple has run in the app itself, only in a browser gallery.** One limit accepted rather than fixed: while a sidebar-collapse drag is ARMED but unreleased, the fade clips on the left for those frames — [detail](docs/CONTEXT.md#the-unread-mark-radiates--2026-08-25) `current` |
+| The Electron rail groups live work by checkout card                           | `building` | unverified | The 2026-08-25 worktree tier became the DL-27.25 card on 2026-08-27: shell-only tabs remain selectable/closable, checkout labels are unique, selected shells mark their card active, heuristic model pills are withheld, and each busy agent spends one transform-only pulse. Tauri is explicitly routed to the legacy repository rail; archived restores are serialized, and journal suspension is reference-counted across restore and quit/close. Focused suites 224/224, both typechecks, both builds, menu and design-language gates green; full suite 4074/1/5 skipped (known Woven Flag assertion; packaged cleanup passed 8/8 in-suite). **Owed: rendered Gallery/native evidence, owner eye review and Windows Gate C** — [detail](docs/CONTEXT.md#the-electron-rail-card-keeps-every-live-route-truthful--2026-08-27) `current` |
 | A rail row names the worktree it runs in                                      | `current`  | **false**  | True from 2026-08-16 to 2026-08-25 and deliberately reversed: the checkout is the labelled group above the row (DL-27.23), and a suffix printed the branch once per agent in that checkout — the noise the primary-only rule existed to prevent. `RailTabRow.worktree` and `.asr-row__worktree` are DELETED, not parked, so restoring the suffix means restoring the field first. The composed `project · branch` string still reaches every accessible name and tooltip through `whereOf` — [detail](docs/CONTEXT.md#the-rail-groups-its-rows-by-checkout--2026-08-25) `current` |
-| A Recent activity row reports what its agent is doing, and stays current     | `building` | unverified | Built 2026-08-26 on the owner's ask, in two passes (DL-33.2 amended twice, DL-33.5 new, DL-4.4 records a metadata-rung group label): a fourth 14px track carries the rail's own `RailStatusMark` — `working` is the sidebar's dot-ring `WorkspaceSpinner`, not a second spinner — and the state comes from the pane running that EXACT session id through the tail store's confirmed pairings, never from the listing, so a row whose session no pane holds takes the quiet dot. The visible agent label is DELETED (the glyph names the agent; the word survives in the row's hidden prefix, `Resume Claude — <title>:`), and the type dropped to heading 11px / sentence 10.5px / `View all` 10.5px. [`recent-activity-sync.ts`](src/sessions/recent-activity-sync.ts) `current` replaced the boot-only load: `paneTails` and `tabViews` plus window focus drive it, a burst collapses into one scan and two scans keep a 4s floor, because a scan is two directory walks on the process that owns every PTY. `npm test` 4016 passed / 1 failed (the `Woven Flag` assertion another session left behind in `scripts/gallery-entry.test.ts` after deleting that specimen from `chrome-section.tsx` — neither file is touched here), `npx tsc --noEmit`, `npm run build`, Prettier and the design-language gate green, plus a gallery pass on the REAL block measuring all five states, a 30px row, an 11px/10.5px ladder, no agent label and zero horizontal overflow. **Owed: a native `electron:dev` pass and the owner eye review** — no live pane has been watched updating a row, the 4s scan cadence has never run against a real `~/.claude` corpus, and only `deck-dark` was looked at |
+| The closed card's strip is a set of controls                                  | `building` | unverified | Built 2026-08-27 from the [spec](docs/specs/2026-08-27-rail-card-strip-actions-design.md) `decided` (DL-27.25 reversed in its strip half; DL-27.3 amended; DL-13.1 scoped; DL-13.7/DL-13.8 new): segments are agent KINDS with `×N` and each is a `<button>` that focuses its loudest pane; hover or focus raises the panes behind it, and a trailing `+` plus a right-click open an actions menu built entirely on existing seams (**no new IPC**). One fork opened and resolved: `TabManager.splitInWorkspace`. **Evidence: NONE beyond the code and two new unit files (`agent-rail-card-strip.test.ts`, `worktree-card-menus.test.ts`) — no `npm test`, no `tsc --noEmit`, no `npm run build`, no design-language gate, no `electron:dev` pass and no owner eye review were run, per this repo's standing "gates only when asked" rule.** Known follow-on risk NOT checked: `agent-rail.test.tsx` asserts the old `<span role="img">` strip, which this change replaces with buttons — [detail](docs/CONTEXT.md#the-strip-becomes-the-way-in--2026-08-27) `current` |
+| A Recent activity row reports what its agent is doing, and stays current     | `building` | unverified | Built 2026-08-26 on the owner's ask, in two passes (DL-33.2 amended twice, DL-33.5 new, DL-4.4 records a metadata-rung group label): a fourth 14px track carries the rail's own `RailStatusMark`, and the state comes from the pane running that EXACT session id through the tail store's confirmed pairings, never from the listing. The visible agent label is DELETED (the glyph names the agent; the word survives in the row's hidden prefix). [`recent-activity-sync.ts`](src/sessions/recent-activity-sync.ts) `current` replaced the boot-only load: `paneTails`, `tabViews` and window focus drive it, with a 4s floor because a scan is two directory walks on the process that owns every PTY. `npm test` 4016/1 (the `Woven Flag` assertion another session left behind), typecheck, build, Prettier and the design-language gate green, plus a gallery pass on the REAL block. **Owed: a native `electron:dev` pass and the owner eye review** — no live pane has been watched updating a row, the 4s cadence has never run against a real `~/.claude` corpus, and only `deck-dark` was looked at — [detail](docs/CONTEXT.md#recent-agent-activity--2026-08-25) `current` |
+| The explorer names its root and can create, refresh and collapse | `building` | unverified | Built 2026-08-25 from the [spec](docs/specs/2026-08-25-explorer-root-row-and-actions-design.md) `decided` (new DL-19.9; DL-19.5 amended): the root is row 0 of the model, the four actions ride it, focus is a path, and `create_entry` is one Electron-only channel both processes validate against. Focused suites 441/441 across `src/files`, `src/ui/app.test.tsx`, `electron/fs/create-entry.test.ts` and the IPC contract; `npx tsc -p tsconfig.electron.json` and `npm run electron:build` green; a browser measurement on the gallery's `explorer tree` specimen at the 360px floor (every row 22px, each control a 17px square with 2.5px clearance, zero horizontal overflow, a caret and no type glyph on the root, a long name ellipsising while the cluster holds, a collapsed root keeping all four controls). **The shared checkout's `npm test` is 4192/6 and `npm run build` does not run at all — every one of those failures and both type errors belong to other sessions' in-flight rail-card work, and a pristine `HEAD` worktree cannot compile because committed code imports modules they have not committed. Owed: a native `electron:dev` pass and the owner eye review** — no entry has been created, no tooltip seen and no status line read in a running app; Windows is Gate C |
+| An explorer channel's `root` is a workspace this window has open | `current` | **false** | `resolveRoot` accepts any absolute non-UNC existing path and `registerExplorer` takes the renderer's `root` verbatim; the guard proves containment, not authorization. Pre-existing across ALL explorer channels and not introduced by `create_entry`; **accepted by owner decision 2026-08-25** (spec §9) rather than fixed, because binding roots to the owning window changes every explorer channel's authorization and is an R6 contract move of its own. The exposure is bounded: `wx` and a non-recursive `mkdir` cannot overwrite |
+| Hidden files can be shown and hidden from the UI | `decided` | backlog | `setShowHidden` has no UI control. The create flow turns it ON as a side effect of creating a hidden name and says so on the status line; there is no way back short of reopening the workspace (spec §12) |
+| The explorer restores each workspace's scroll position | `current` | **false** | `FileSurfaceState.scrollTop` / `setScrollTop` are never read or written by `FileTreeView`, which keeps its own local state — so scroll leaks between workspaces when the component survives a `workspacePath` change. Made more visible by the root row and Collapse All; not fixed (spec §12) |
+| Every checkout has one create control, and `⌘T` states its destination | `building` | unverified | Built 2026-09-02 from `openspec/changes/rail-create-consolidation` (DL-27.18 RETIRED; DL-27.25 and DL-13.7 amended): the header `+` and the tab strip `+` are gone in both layouts, the `New agent` row, the bare row and a folder's flat entries raise the checkout's actions menu instead of spawning a shell, a remembered project prints its checkouts as rowless groups, and `⌘T` raises the same menu free-standing with a destination heading and an `Open another project…` row. Targeted suites 439/439 across 13 files, both typechecks, `generate:menu:check`, the design-language gate and Prettier clean. **Owed: the full `npm test`, `npm run build`, an `electron:dev` pass, the owner eye review, and the owner's answer on four recorded consequences (top-tab mode, second shell tab, Tauri, the `taskOperationPending` guard)** — [detail](docs/CONTEXT.md#one-create-control-per-checkout--2026-09-02) `current` |
+| The rail's marks say explicit vs inferred, a dead agent reads `ended`, and Claude/opencode report through their own channels | `building` | unverified | Built 2026-09-03 from the [spec](docs/specs/2026-09-03-agent-signal-contract-layer-design.md) `decided`, all four stages in one pass (DL-27.3 amended; `cursor-agent` classified on both hosts; `agent_registry`, `agent_signal_config`, `opencode_attach` and `hook:event` added; `agentSignalAdapters` in settings). Both typechecks, both builds, the menu check, the DL gate, Prettier, targeted suites and the full `npm test` (counts in the day's checkpoint); `cargo test --lib info::tests` 9/9; three hand checks outside a host — the registry pid is the tty's foreground leader, `claude --settings` ADDS hooks beside the user's own and its `Stop` carries `last_assistant_message`, opencode 1.18.25's SSE frame and `/doc` event shapes. **Owed: every audit-§8 live check in a running `electron:dev` (#0, #1, #4, #5, #11 with latency, #2, #6, #7, #8, #12, the endpoint-killed run, the freeze-and-degrade run), the owner's pick among the gallery's mark candidates, the owner eye review; Windows has no hook script and skips the Claude adapter by design (Gate C)** — [detail](docs/CONTEXT.md#the-rail-says-how-much-it-knows--2026-09-03) `current` |
+| A rail row's `asked` for a codex/opencode/gemini pane is a documented signal | `current` | **false** | Unchanged in substance by 2026-09-03 and now DRAWN so: their `asked` is still the `completed` → `asked` fold over "3 s of silence after a streak" (audit §4.8), kept by the owner's §10.1 default, but it is a hollow mark and its accessible name says `(inferred)`. Codex's BEL now rings in a focused pane too (`-c tui.notification_condition=always`), and opencode's busy/idle/permission come from its server when launched through Deck — so the claim is false only for gemini, agy, cursor-agent, custom agents, and any pane launched outside Deck's augmentation |
 
-Updated 2026-08-26.
+Updated 2026-09-03.

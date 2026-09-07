@@ -5,7 +5,7 @@ User-facing release notes. The release workflow's `promote` job publishes the
 platform-limitations header), so each section is written for users, reviewed in
 the release PR, and frozen at the tag — never an auto-generated commit list.
 
-## 1.0.1
+## 1.1.0
 
 This update makes starting new work more deliberate and improves terminal
 startup on Windows.
@@ -16,22 +16,38 @@ startup on Windows.
   process census in front of a new shell, split or docked pane. Background
   inspection stays paused through shell startup and resumes on its normal
   interval after the prompt is ready.
-- ✍️ **One task draft, wherever you start.** The Open Board and Quick Launch
-  share the same prompt, workspace, agent, model and effort. Choosing a
-  workspace fills the draft without starting a process; the launch action
-  opens the agent with the task ready for you to review and submit.
 - 📝 **Markdown opens rendered.** Markdown files now open as formatted
   documents; ⌘⇧V switches between the rendered view and source.
 - 🎯 **A clearer agent rail.** The rail keeps each row paired with its own
-  session, marks the pane holding the keyboard, and lets you reorder or close
-  project groups.
+  session, groups each checkout into a card without losing shell tabs, marks
+  the pane holding the keyboard, and lets you reorder or close project groups.
+- ➕ **One `+` per checkout, and it always asks which agent.** Every checkout
+  card carries exactly one create control — the `+` on its strip, or its
+  `New agent` row when the card is open — and pressing it lists the agents you
+  can run there instead of silently opening a shell. The project header's `+`
+  and the tab strip's `+` are gone; `⌘T` (`Ctrl+Shift+T`) opens the same list
+  for the checkout you are working in, names that checkout at the top, and
+  ends with `Open another project…`. A plain shell is `New split here`.
 - 🧹 **The sidebar banner is gone.** The decorative artwork at the foot of the
   sidebar and its Appearance setting have been removed. The sidebar's action
   footer now closes the column, and any banner image you had chosen is no
   longer read.
+- 📁 **The file explorer names its folder, and that row acts.** The tree now
+  shows the folder it is rooted at as its first row, carrying New File, New
+  Folder, Refresh and Collapse All. A new file or folder is created in the
+  focused directory, falling back to the workspace root.
 - 📊 **Usage analytics are on by default.** Deck reports limited daily usage
   counts — never code, paths, prompts or agent output. Turn it off at any time
   in Settings → Privacy.
+- 🔍 **The rail asks the agents instead of guessing, and says when it guessed.**
+  A Claude pane's session and its "waiting for permission" now come from
+  Claude's own session list and from hooks Deck installs for that pane alone
+  (never in your `~/.claude`); an opencode pane reports busy, idle, errors and
+  permission prompts from its own server; Codex rings its notification whether
+  or not the pane is focused. A mark Deck only inferred from output timing is
+  drawn hollow, an agent whose process ended shows a small square instead of
+  reading as a finished run, and Cursor panes finally count as agents. Each
+  adapter can be switched off per agent under Settings → Agents.
 
 ### Upgrading
 
