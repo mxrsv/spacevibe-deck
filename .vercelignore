@@ -17,6 +17,7 @@
 !/marketing
 /marketing/*
 !/marketing/landing-prototype
+!/marketing/public
 
 # The tour panels import the shared brand marks from here.
 !/marketing/stage
