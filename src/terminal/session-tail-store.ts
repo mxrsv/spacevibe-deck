@@ -161,6 +161,27 @@ export function noteResumedPane(workspacePath: string | null, agent: string): vo
   resumeClaims.set(key, (resumeClaims.get(key) ?? 0) + 1);
 }
 
+/**
+ * A sentence the CLI itself handed over — Claude's `Stop` hook carries
+ * `last_assistant_message` (agent-signal contract layer, stage 2) — for the
+ * pane that ran it. Written straight into the store under that session,
+ * ahead of any transcript read: the file is documented as lagging the turn
+ * (trust audit §4.6), and this is the fix the audit named. A later
+ * `session_tail` answer for the same session keeps it (a null tail for the
+ * same id keeps what is on screen); a different session replaces it.
+ */
+export function noteExplicitTail(paneId: number, sessionId: string, text: string): void {
+  const sentence = text.trim();
+  if (sentence === "") {
+    return;
+  }
+  paneSessions.set(paneId, sessionId);
+  const tails = new Map(paneTails.value);
+  tails.set(paneId, sentence);
+  paneTails.value = tails;
+  publishPairings();
+}
+
 /** Whether this pane is (or hereby becomes) the holder of a resume mark. */
 function claimsResume(pane: PaneView, workspacePath: string | null): boolean {
   if (resumedPaneIds.has(pane.paneId)) {
@@ -283,10 +304,18 @@ function entriesOf(tabs: readonly TabView[]): readonly TailEntry[] {
       // must be spent here rather than left lying around for the next FRESH
       // pane in that workspace to pick up.
       const resumed = claimsResume(pane, tab.workspacePath);
-      if (!pane.hasRun && !resumed) {
+      // A FACT from a contract-layer source (the Claude registry, stage 1):
+      // the pane's session is known, not guessed, so the ask is exact — the
+      // main process pins that id and never ranks for this pane (spec §10.7).
+      // A pane the registry knows is asked even before it has run: its
+      // conversation exists, and a session that has said nothing yet answers
+      // an empty tail on its own.
+      const fact =
+        typeof pane.sessionId === "string" && pane.sessionId !== "" ? pane.sessionId : null;
+      if (!pane.hasRun && !resumed && fact === null) {
         continue;
       }
-      const preferredId = paneSessions.get(pane.paneId);
+      const preferredId = fact ?? paneSessions.get(pane.paneId);
       entries.push({
         paneId: pane.paneId,
         request: {
@@ -296,6 +325,7 @@ function entriesOf(tabs: readonly TabView[]): readonly TailEntry[] {
           // Absent on the first ask for this pane; from then on it is what
           // keeps the answer stable instead of re-guessed every few seconds.
           ...(preferredId === undefined ? {} : { preferredId }),
+          ...(fact === null ? {} : { exact: true }),
         },
       });
     }

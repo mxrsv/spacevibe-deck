@@ -88,9 +88,11 @@
   text-align: left;
 }
 
-/* `BareCheckout` renders a plain `<div>` when `onNewTabIn` is unwired (DL-19.7: the control the
-   host cannot drive degrades to a static row, never an inert-looking button) and a real
-   `<button>` otherwise — this rule covers both, `cursor` only where the element is one. */
+/* `BareCheckout` renders a plain `<div>` when the actions menu is unwired (DL-19.7: the control
+   the host cannot drive degrades to a static row, never an inert-looking button) and a real
+   `<button>` otherwise — one that OPENS the checkout's agent list since
+   `rail-create-consolidation` (2026-09-02). This rule covers both, `cursor` only where the
+   element is one. */
 button.asr-bare {
   cursor: pointer;
 }
@@ -692,6 +694,35 @@ button.asr-bare:hover {
    future caller renders the badge unconditionally. */
 .asr-card__dot[data-state="idle"] {
   display: none;
+}
+
+/* `ended` — DL-27.3's sixth word (2026-09-03): the agent's process left the pane. The rail's
+   mark is a small square (the stop glyph) in the quiet gray; at this badge's 5px there is no
+   room for a second shape to read, so the badge keeps the disc and takes the `done` gray with
+   the `--sidebar-bg` ring HOLLOWED OUT of it — a 1.5px gray ring around the plane behind it.
+   That reads as "was here, is gone" beside a filled `done`, which is the distinction the
+   word draws. Same opaque mix as `done` for the same reason: a translucent ring on a 5px badge
+   composites into whatever plane it sits on. */
+.asr-card__dot[data-state="ended"] {
+  background: var(--sidebar-bg);
+  border-color: color-mix(in srgb, var(--tone) 42%, var(--sidebar-bg));
+}
+
+/* Confidence (DL-27.3, amended 2026-09-03): an `asked` or `done` Deck INFERRED — off output
+   timing or the process table, rather than heard from the CLI — is drawn hollow here too, the
+   same rule `.asr-row__mark` follows one file up: the badge's fill becomes the plane behind it
+   and its 1.5px `--sidebar-bg` ring takes the state's colour. At 5px that is the whole mark,
+   and it is enough: a hollow yellow badge and a filled one sit side by side on a busy checkout
+   and read as "one of these is a guess". `explicit` is unchanged; `unknown` never reaches a
+   drawn state on this badge (an unknown pane is `idle`, which paints nothing). */
+.asr-card__dot[data-state="asked"][data-confidence="inferred"] {
+  background: var(--sidebar-bg);
+  border-color: var(--status-unread);
+}
+
+.asr-card__dot[data-state="done"][data-confidence="inferred"] {
+  background: var(--sidebar-bg);
+  border-color: color-mix(in srgb, var(--tone) 42%, var(--sidebar-bg));
 }
 
 /* -------------------------------------------------------------------- the loading track */
