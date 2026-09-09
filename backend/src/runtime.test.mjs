@@ -60,6 +60,24 @@ test(
     assert.equal(rows.results.length, 1);
     assert.deepEqual(JSON.parse(rows.results[0].agents), { claude: 3 });
     const repository = createUsageRepository(db);
+
+    // `expire` puts the aggregate insert and the raw delete in one `db.batch`,
+    // and the whole retention design rests on that being a transaction: if the
+    // delete failed alone, the next sweep would re-aggregate rows already
+    // counted and double them permanently — `usage_aggregates` keeps no
+    // `daily_id`, so nothing could recompute it. The SQLite twin proves this
+    // against its own BEGIN/COMMIT shim, which is the shim's behaviour, not
+    // D1's. Force the failure here, on the real thing.
+    await db
+      .prepare(
+        "CREATE TRIGGER refuse_delete BEFORE DELETE ON usage_days BEGIN SELECT raise(ABORT, 'refused'); END",
+      )
+      .run();
+    await assert.rejects(() => repository.expire(Date.now() + RAW_RETENTION_MS));
+    assert.equal((await db.prepare("SELECT count(*) AS n FROM usage_aggregates").first()).n, 0);
+    assert.equal((await db.prepare("SELECT count(*) AS n FROM usage_days").first()).n, 1);
+    await db.prepare("DROP TRIGGER refuse_delete").run();
+
     await repository.expire(Date.now() + RAW_RETENTION_MS);
     await repository.expire(Date.now() + RAW_RETENTION_MS);
     assert.equal((await db.prepare("SELECT count(*) AS n FROM usage_days").first()).n, 0);

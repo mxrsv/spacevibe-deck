@@ -71,6 +71,10 @@ test("deployment disables logs, traces, public preview URLs and exposes only the
   assert.equal(config.preview_urls, false);
   assert.deepEqual(config.routes, [{ pattern: "api.deck.spacevibe.dev", custom_domain: true }]);
   assert.equal(config.ratelimits[0].name, "INGEST_LIMITER");
+  // The 35-day retention ceiling is only held by the sweep running DAILY; a
+  // drifted schedule would keep raw rows past it and nothing else would notice,
+  // because logs and traces are off by design.
+  assert.deepEqual(config.triggers.crons, ["0 3 * * *"]);
 });
 
 test("privacy routes publish the dated notice and include its source in the deployment", async () => {
