@@ -42,6 +42,11 @@ the release PR, and frozen at the tag — never an auto-generated commit list.
 
 ### Agents
 
+- **Quick Launch tiles instead of stacking columns.** A launched agent now splits the
+  [roomiest pane](src/lib/pane-tiling.ts) of the tab along its longer side, so the second,
+  third and fourth agent fill the tab evenly instead of halving one pane into ever
+  narrower strips. A divider you dragged yourself still decides where the next pane lands.
+
 - **Agent context above each terminal pane.** The
   [compact header](src/terminal/pane-agent-header.tsx) shows the agent logo and
   the same latest message as the sidebar. Claude Code panes offer an Effort
