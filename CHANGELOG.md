@@ -22,6 +22,9 @@ the release PR, and frozen at the tag — never an auto-generated commit list.
   and pricing details. API-equivalent estimates distinguish missing history,
   measured zero and unpriced tokens.
 
+- **Usage shows the overview only.** The Daily and Breakdown tabs are gone, and
+  the [Usage panel](src/ui/usage/usage-body.tsx) opens straight onto the overview.
+
 ### Sidebar
 
 - **Plain folders get a card like a repository.** A workspace that is not a git
