@@ -567,6 +567,11 @@ is reworked — **do not "fix" them opportunistically inside an unrelated change
 | `.workspace-row.is-selected`, `.preset-chip.is-selected`, `.mock-pane.is-selected` | —        | inset hairlines, allowed under DL-1.3                                                                                                                                                                                                                                          |
 | `.wsitem__spinner`                                                                 | DL-1.2   | looping animation — the rail's `working` mark shares it since the owner's 2026-08-19 reversal; opacity-only (`wschase`) since 2026-08-20, so only the loop's infinity remains outside the rule                                                                                 |
 
+**Closed 2026-10-03** — `.space-bar__run` used a literal `6px` radius. It now
+reuses DL-20.1's `--radius-tab` in [space styles](../src/styles/20-mission-control.css),
+preserving the same 6px value. The [radius gate](../scripts/design-language.test.ts)
+checks that chrome uses the existing radius roles.
+
 **Opened 2026-08-16** by the icon-set swap, and it is one debt, not a
 violation: DL-1.1 justifies the icon dependency partly on tree-shaking "a
 bounded cost, re-measured at each build against a gzip ceiling", and that
