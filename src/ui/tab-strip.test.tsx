@@ -427,22 +427,29 @@ describe("TabStrip mounted outside the tab bar (sidebar layout)", () => {
     });
   });
 
-  it("holds each project's marks in one named capsule", () => {
+  it.each([false, true])("holds project marks in named capsules with scope=%s", (scoped) => {
     tabViews.value = [
       tab({ key: 1, workspacePath: "/w/alpha" }),
       tab({ key: 2, workspacePath: "/w/alpha" }),
       tab({ key: 3, workspacePath: "/w/beta" }),
     ];
-    mount();
+    mount({ scopeToActiveRepository: scoped });
 
     const capsules = [...host.querySelectorAll<HTMLElement>('.space-bar__run[role="group"]')];
-    expect(capsules.map((capsule) => capsule.getAttribute("aria-label"))).toEqual([
-      "alpha",
-      "beta",
-    ]);
-    expect(capsules.map((capsule) => capsule.querySelectorAll(".space-mark").length)).toEqual([
-      2, 1,
-    ]);
+    expect(capsules.map((capsule) => capsule.getAttribute("aria-label"))).toEqual(
+      scoped ? ["alpha"] : ["alpha", "beta"],
+    );
+    expect(capsules.map((capsule) => capsule.querySelectorAll(".space-mark").length)).toEqual(
+      scoped ? [2] : [2, 1],
+    );
+    if (scoped) {
+      act(() => {
+        activeTabIndex.value = 2;
+      });
+      const next = [...host.querySelectorAll<HTMLElement>('.space-bar__run[role="group"]')];
+      expect(next.map((capsule) => capsule.getAttribute("aria-label"))).toEqual(["beta"]);
+      expect(markKeys()).toEqual([3]);
+    }
   });
 
   it("renders a mark per space and a chip per surface, and no add button, with no .tabbar in the tree", () => {

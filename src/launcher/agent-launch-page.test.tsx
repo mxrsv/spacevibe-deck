@@ -4,7 +4,10 @@ import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AgentLaunchPage, type AgentLaunchPageProps } from "./agent-launch-page";
 
-vi.mock("../ui/controls/deck-icon", () => ({ DeckIcon: () => <span /> }));
+vi.mock("../ui/controls/deck-icon", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../ui/controls/deck-icon")>()),
+  DeckIcon: () => <span />,
+}));
 
 let host: HTMLDivElement;
 beforeEach(() => {
