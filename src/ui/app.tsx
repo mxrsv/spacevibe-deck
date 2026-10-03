@@ -1,3 +1,4 @@
+import { createMenuActionHandler } from "../terminal/action-availability";
 import { AgentLaunchPage } from "../launcher/agent-launch-page";
 import { agentLaunchPage, agentLaunchPageAvailable } from "../launcher/agent-launch-page-store";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
@@ -927,22 +928,25 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
     // the very action the keymap would have — same dispatch table, via
     // `runAction`. The payload crosses an IPC boundary as a plain string, so
     // it is validated rather than cast.
-    void listen<string>("menu:action", (event) => {
-      if (isUpdateMenuAction(event.payload)) {
-        void runUpdateMenuAction(event.payload, {
-          controller: updater,
-          openUrl: (url) => defaultLinkClient.openUrl(url),
-          notify: async (body, kind) => {
-            await message(body, { title: "SpaceVibe Deck", kind });
-          },
-          report: (diagnostic, error) => console.error(`${diagnostic}:`, error),
-        });
-        return;
-      }
-      if (isShortcutAction(event.payload)) {
-        tabsRef.current?.runAction(event.payload);
-      }
-    }).then((fn) => unsubs.push(fn));
+    void listen<string>(
+      "menu:action",
+      createMenuActionHandler((action) => {
+        if (isUpdateMenuAction(action)) {
+          void runUpdateMenuAction(action, {
+            controller: updater,
+            openUrl: (url) => defaultLinkClient.openUrl(url),
+            notify: async (body, kind) => {
+              await message(body, { title: "SpaceVibe Deck", kind });
+            },
+            report: (diagnostic, error) => console.error(`${diagnostic}:`, error),
+          });
+          return;
+        }
+        if (isShortcutAction(action)) {
+          tabsRef.current?.runAction(action);
+        }
+      }),
+    ).then((fn) => unsubs.push(fn));
     return () => unsubs.forEach((fn) => fn());
   }, []);
   /* oxlint-enable react-hooks/exhaustive-deps */
