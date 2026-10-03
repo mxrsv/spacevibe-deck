@@ -4,6 +4,7 @@
   "version": "2.2.0",
   "type": "module",
   "scripts": {
+    "release:cut": "node scripts/release-cut.mjs",
     "generate:menu": "tsx scripts/generate-menu.ts",
     "generate:menu:check": "tsx scripts/generate-menu.ts --check",
     "lint": "oxlint && prettier --check .",
