@@ -1,0 +1,86 @@
+/* The recommended zone (registered 2026-10-03). Scoped under `.sfr-*`;
+   gallery-only, nothing here may move into src/styles/. */
+
+.sfr-zone {
+  position: relative;
+  display: grid;
+  gap: 18px;
+  margin-top: 18px;
+  padding: 28px 20px 20px;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+}
+
+.sfr-zone__badge {
+  position: absolute;
+  top: -9px;
+  left: 16px;
+  margin: 0;
+  padding: 0 8px;
+  background: var(--bg);
+  color: var(--accent);
+  font-size: var(--type-micro);
+  font-weight: 600;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+}
+
+.sfr-item {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--hair);
+}
+
+.sfr-item__head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.sfr-item__head h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.sfr-item__n {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--hair-strong);
+  border-radius: 50%;
+  color: var(--text-muted);
+  font-size: var(--type-micro);
+}
+
+.sfr-item__status {
+  margin-left: auto;
+  padding: 1px 8px;
+  border: 1px solid var(--hair-strong);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: var(--type-micro);
+}
+
+.sfr-item__status[data-status="shipped"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.sfr-item__why {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--type-meta);
+}
+
+.sfr-item__demo {
+  min-width: 0;
+}
+
+.sfr-left {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--type-micro);
+}

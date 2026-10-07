@@ -227,10 +227,14 @@ const WORKTREES: readonly RailWorktreeGroup[] = [
  * ones the shipped rail nests `WorktreeCard` inside, reused so the spacing
  * around each card matches the app without a line of gallery-only CSS.
  */
-function CardRail({ initialOpenKey }: { readonly initialOpenKey: string | null }) {
-  const openKeys = useSignal<ReadonlySet<string>>(
-    initialOpenKey === null ? new Set() : new Set([initialOpenKey]),
-  );
+function CardRail({
+  initialOpenKeys,
+  groups = WORKTREES,
+}: {
+  readonly initialOpenKeys: readonly string[];
+  readonly groups?: readonly RailWorktreeGroup[];
+}) {
+  const openKeys = useSignal<ReadonlySet<string>>(new Set(initialOpenKeys));
 
   function toggle(key: string): void {
     const next = new Set(openKeys.value);
@@ -245,7 +249,7 @@ function CardRail({ initialOpenKey }: { readonly initialOpenKey: string | null }
       <div class="asr-rail__list">
         <section class="asr-stream" aria-label="Open agents">
           <div class="asr-cluster">
-            {WORKTREES.map((group) => (
+            {groups.map((group) => (
               <WorktreeCard
                 key={group.key}
                 project={PROJECT}
@@ -272,11 +276,16 @@ function CardRail({ initialOpenKey }: { readonly initialOpenKey: string | null }
  * sidebar column. Reused rather than reinvented for the same reason the rail
  * classes above are.
  */
-function studyRail(initialOpenKey: string | null, dataBusy?: string) {
+function studyRail(
+  initialOpenKey: string | null,
+  dataBusy?: string,
+  groups?: readonly RailWorktreeGroup[],
+  initialOpenKeys: readonly string[] = initialOpenKey === null ? [] : [initialOpenKey],
+) {
   return (
     <div class="asr-study" data-busy={dataBusy}>
       <div class="asr-study__stage">
-        <CardRail initialOpenKey={initialOpenKey} />
+        <CardRail initialOpenKeys={initialOpenKeys} groups={groups} />
       </div>
     </div>
   );
@@ -392,6 +401,85 @@ export function railFocusMarkSpecimen() {
       {FOCUS_MARKS.map((mark) => (
         <CardColumn key={mark.id} title={mark.title} note={mark.note}>
           <div data-focus={mark.id}>{studyRail(AI_TERMINAL_KEY)}</div>
+        </CardColumn>
+      ))}
+    </div>
+  );
+}
+
+/** The active-workspace candidates (owner, 2026-10-03: the focused card barely differs from its open neighbours). */
+const ACTIVE_MARKS: readonly {
+  readonly id: string;
+  readonly title: string;
+  readonly note: string;
+}[] = [
+  {
+    id: "now",
+    title: "Before — a 1px frame at 72%",
+    note: "what shipped until H was picked. An open card and the active card share `--tab-active-bg` and a hairline; the only difference is a 1px worktree-colour frame, which is why three open cards read as three equals.",
+  },
+  {
+    id: "frame",
+    title: "A — a heavier frame",
+    note: "the same frame at 2px and full strength. No new colour and no new surface; a thicker edge is the cheapest answer, and the one most likely to still read as 'one of three' at a glance.",
+  },
+  {
+    id: "tint",
+    title: "B — a tinted plane",
+    note: "the card fills with its own worktree colour at 14% over the open plane, framed at full strength. The colour the user already picked for the checkout becomes the one coloured block in the column; every other card stays neutral.",
+  },
+  {
+    id: "recede",
+    title: "C — the others step back",
+    note: "no change to the active card at all: every OTHER open card drops to the resting plane, a quiet hairline and 72% opacity. Focus is carried by what recedes, the same idea as the I column of the focused row. Spends nothing and adds no signifier.",
+  },
+  {
+    id: "all",
+    title: "D — recede + tint + heavy frame",
+    note: "B and C together, with A's 2px frame: the active card is coloured, framed and the only one at full strength, the rest are quiet. The loudest option, and the one that most needs a look in a light theme.",
+  },
+  {
+    id: "spine",
+    title: "E — a spine on the leading edge",
+    note: "a 3px worktree-colour bar down the card's left edge, the open hairline kept around the rest. The editor-tab answer: it reads in peripheral vision from the terminal, and it survives the card being scrolled half out of the rail.",
+  },
+  {
+    id: "band",
+    title: "F — a coloured head band",
+    note: "only the head row changes: it bleeds to the card's edges and fills with the worktree colour at 22%. The agent rows below stay on the open plane, so the colour labels the checkout without tinting the rows it holds.",
+  },
+  {
+    id: "name",
+    title: "G — the name carries it",
+    note: "no plane and no frame change: the active branch name turns bold in its worktree ink and every other open card's name drops to muted. The quietest option that still differs; it only works if the eye is already on the names.",
+  },
+  {
+    id: "invert",
+    title: "H — the head inverts (ships)",
+    note: "the production sheet since 2026-10-03 (DL-27.25 amended): the focused agent row's own inversion (DL-27.22) applied to the card's head, so 'focused' has one look at both levels. Two inverted blocks sit in one card — the head and the focused row.",
+  },
+];
+
+/**
+ * The active workspace card (owner, 2026-10-03, from a screenshot of the real
+ * app: three open checkouts, one focused, and the focused one reads the same).
+ * Three open cards on the rail's own sheet, every column an override of the
+ * production card in `gallery.css`. All three are primary checkouts so the
+ * frame is the solid one the owner's screenshot shows, not the dashed linked-
+ * worktree one.
+ */
+const ACTIVE_STUDY: readonly RailWorktreeGroup[] = WORKTREES.slice(1).map((group) => ({
+  ...group,
+  primary: true,
+}));
+
+export function railActiveWorkspaceSpecimen() {
+  const openKeys = ACTIVE_STUDY.map((group) => group.key);
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", gap: "24px" }}>
+      {ACTIVE_MARKS.map((mark) => (
+        <CardColumn key={mark.id} title={mark.title} note={mark.note}>
+          <div data-active-mark={mark.id}>{studyRail(null, undefined, ACTIVE_STUDY, openKeys)}</div>
         </CardColumn>
       ))}
     </div>

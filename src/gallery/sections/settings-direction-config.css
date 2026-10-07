@@ -1,0 +1,67 @@
+/* D / Config */
+.gsd {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.gsd-body {
+  flex: 1;
+  width: min(620px, 100%);
+  margin: 0 auto;
+  padding: 34px 20px 18px;
+}
+.gsd-group + .gsd-group {
+  margin-top: 22px;
+}
+.gsd-group h3 {
+  margin: 0 0 6px 36px;
+  font-weight: 400;
+  color: var(--gsp-faint);
+}
+.gsd-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  padding-right: 6px;
+  border-radius: 6px;
+}
+.gsd-row:hover {
+  background: var(--gsp-wash);
+}
+.gsd-line {
+  width: 26px;
+  text-align: right;
+  color: color-mix(in srgb, var(--gsp-faint) 70%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+.gsd-key {
+  color: var(--gsp-ink);
+}
+.gsd-leader {
+  flex: 1;
+  height: 1px;
+  margin-top: 8px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--gsp-hair) 0 2px,
+    transparent 2px 6px
+  );
+}
+.gsd-dock {
+  border-top: 1px solid var(--gsp-line);
+}
+.gsd-dock .gsp-preview {
+  border: 0;
+  border-radius: 0 0 10px 10px;
+}
+.gsd-dock .gsp-terminal {
+  padding: 10px 18px;
+  line-height: 1.6;
+}
+.gsd-dock .gsp-line--dim,
+.gsd-dock .gsp-line--success,
+.gsd-dock .gsp-line--normal {
+  display: none;
+}

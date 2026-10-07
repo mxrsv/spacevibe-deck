@@ -367,6 +367,64 @@
   color: var(--bg);
 }
 
+/* ---------- Confirmation (`ask()`, DL §29) ---------- */
+/* Close, quit, discard, reset: the in-app replacement for the OS message box.
+   Its layer is a `<body>` child outside `.window`, so it sits above the
+   popovers (999/1000) and carries the type `.window` would have given it. */
+.confirm-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1001;
+}
+.confirm-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(380px, 86vw);
+  padding: 20px;
+  color: var(--text-primary);
+  font-family: var(--ui-font);
+  /* DL-29.6: the chrome plane, like every panel on this scrim. */
+  background: var(--sidebar-bg);
+  border: 1px solid var(--seam-raised);
+  border-radius: var(--radius-surface);
+  outline: none;
+  animation: rise-in 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.confirm-dialog__title {
+  margin: 0;
+  font-size: var(--type-title);
+}
+.confirm-dialog__message {
+  margin: 0;
+  font-size: var(--type-body);
+  color: var(--text-muted);
+  /* The update copy appends its consequences as a "\n\n" paragraph. */
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.confirm-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 6px;
+}
+.confirm-dialog__actions button {
+  font: inherit;
+  font-size: var(--type-body);
+  padding: 6px 14px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--hair-strong);
+  background: none;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+.confirm-dialog__actions button.is-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--bg);
+}
+
 /* "What Deck sends →" / "Read the full privacy notice →": a link, not a
    decision — plain ink, no frame. Shared with Settings → Privacy, which is
    why the class is feature-named rather than panel-named. */

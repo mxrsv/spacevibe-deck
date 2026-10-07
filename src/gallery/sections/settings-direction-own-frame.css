@@ -1,0 +1,84 @@
+/* Shared base for the Settings studies that own their whole frame (D Config, E Canvas,
+   F Palette). Deck's own voice: one mono face, one flat size, hierarchy by tone. */
+.gsp-frame--d,
+.gsp-frame--e,
+.gsp-frame--f {
+  --gsp-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --gsp-hair: color-mix(in srgb, var(--gsp-ink) 14%, transparent);
+  --gsp-wash: color-mix(in srgb, var(--gsp-ink) 5%, transparent);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 730px;
+  font: 12px/1.5 var(--gsp-mono);
+  border-radius: 10px;
+}
+.gsp-frame--d button,
+.gsp-frame--e button,
+.gsp-frame--f button,
+.gsp-frame--f input {
+  font: inherit;
+}
+.gso-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 40px;
+  padding: 0 18px 0 84px; /* reserves the traffic-light footprint, DL-11.1 */
+  border-bottom: 1px solid var(--gsp-line);
+  background: var(--gsp-sidebar);
+  color: var(--gsp-muted);
+}
+.gso-head kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--gsp-hair);
+  border-radius: 4px;
+  font: inherit;
+  color: var(--gsp-faint);
+}
+
+/* Value pill (DL-5.2): the value inside a 1px hairline, glyph faint until hover. */
+.gsp-frame .gsr-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 9px;
+  border: 1px solid var(--gsp-hair);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--gsp-ink);
+  transition: border-color var(--gsp-duration) var(--gsp-ease);
+}
+.gsp-frame .gsr-pill:hover {
+  border-color: color-mix(in srgb, var(--gsp-ink) 32%, transparent);
+}
+.gsr-pill i {
+  font-style: normal;
+  color: var(--gsp-faint);
+}
+.gsr-pill:hover i {
+  color: var(--gsp-ink);
+}
+.gsr-pill[data-value="off"] {
+  color: var(--gsp-faint);
+}
+.gsr-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.gsr-step button {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--gsp-muted);
+}
+.gsr-step button:hover:not(:disabled) {
+  background: var(--gsp-wash);
+  color: var(--gsp-ink);
+}
+.gsr-step output {
+  min-width: 42px;
+  text-align: center;
+}

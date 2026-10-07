@@ -1,0 +1,192 @@
+/* E / Canvas */
+.gse {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+.gse-stage {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 780px);
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
+  padding: 40px;
+  background: radial-gradient(circle, var(--gsp-hair) 1px, transparent 1.5px) 0 0 / 22px 22px;
+}
+.gse-window {
+  width: 100%;
+  border: 1px solid var(--gsp-line);
+  border-radius: 10px;
+  background: var(--gsp-terminal);
+  color: var(--gsp-terminal-ink);
+  box-shadow: 0 24px 60px #00000040;
+}
+.gse-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 38px;
+  padding: 0 8px 0 14px;
+  border-bottom: 1px solid var(--gsp-line);
+  border-radius: 10px 10px 0 0;
+  background: var(--gsp-sidebar);
+  color: var(--gsp-muted);
+}
+.gse-work {
+  display: flex;
+  height: 340px;
+}
+.gse-work--top {
+  flex-direction: column;
+}
+.gse-pane {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.gse-terminal {
+  flex: 1;
+  padding: 14px 18px;
+  overflow: hidden;
+  line-height: 1.7;
+  white-space: nowrap;
+}
+.gse-terminal .gsp-line--path,
+.gse-terminal .gsp-line--dim {
+  color: var(--gsp-faint);
+}
+.gse-terminal .gsp-line--success {
+  color: var(--gsp-muted);
+}
+
+/* Hotspots */
+.gsp-frame .gse-hot {
+  position: relative;
+  display: flex;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  outline: 1px dashed transparent;
+  outline-offset: -3px;
+  transition: outline-color var(--gsp-duration) var(--gsp-ease);
+}
+.gse-hot:hover,
+.gse-hot:focus-visible {
+  outline-color: var(--gsp-faint);
+  z-index: 2;
+}
+.gse-hot::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  padding: 2px 8px;
+  border-radius: 5px;
+  background: var(--gsp-ink);
+  color: var(--gsp-bg);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--gsp-duration) var(--gsp-ease);
+}
+.gse-hot:hover::after,
+.gse-hot:focus-visible::after {
+  opacity: 1;
+}
+.gse-mode {
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+}
+.gse-mode::after {
+  left: auto;
+  right: 0;
+  bottom: auto;
+  top: calc(100% + 6px);
+}
+.gse-rail {
+  flex-direction: column;
+  gap: 2px;
+  width: 150px;
+  flex-shrink: 0;
+  padding: 10px 8px;
+  border-right: 1px solid var(--gsp-line);
+  background: var(--gsp-sidebar);
+  color: var(--gsp-muted);
+}
+.gse-work--top .gse-rail {
+  flex-direction: row;
+  width: auto;
+  padding: 6px 10px;
+  border-right: 0;
+  border-bottom: 1px solid var(--gsp-line);
+}
+.gse-rail span {
+  padding: 3px 8px;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+.gse-rail span[data-active] {
+  background: var(--gsp-ink);
+  color: var(--gsp-bg);
+}
+.gse-pane-head {
+  align-items: center;
+  height: 28px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--gsp-line);
+  color: var(--gsp-muted);
+}
+.gse-pane-head span {
+  margin-left: auto;
+  color: var(--gsp-faint);
+}
+.gse-status {
+  gap: 14px;
+  padding: 4px 14px;
+  border-top: 1px solid var(--gsp-line);
+  border-radius: 0 0 10px 10px;
+  color: var(--gsp-muted);
+}
+.gse-status span:last-child {
+  margin-left: auto;
+}
+.gsp-frame .gse-ghost {
+  align-items: center;
+  margin: 6px 10px;
+  padding: 3px 10px;
+  border: 1px dashed var(--gsp-hair);
+  border-radius: 5px;
+  color: var(--gsp-faint);
+  outline: 0;
+}
+.gse-ghost:hover {
+  border-color: var(--gsp-faint);
+  color: var(--gsp-ink);
+}
+
+/* Typeface + size live on the terminal they change. */
+.gse-type {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid var(--gsp-line);
+  border-radius: 8px;
+  background: var(--gsp-sidebar);
+  color: var(--gsp-terminal-ink);
+  font-size: 12px;
+  font-family: var(--gsp-mono);
+}
+.gse-hint {
+  margin: 0;
+  color: var(--gsp-faint);
+}

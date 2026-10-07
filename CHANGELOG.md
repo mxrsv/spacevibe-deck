@@ -5,6 +5,16 @@ User-facing release notes. The release workflow's `promote` job publishes the
 platform-limitations header), so each section is written for users, reviewed in
 the release PR, and frozen at the tag — never an auto-generated commit list.
 
+## Unreleased
+
+- [Appearance](src/ui/settings/sections/appearance-section.tsx) and
+  [Agents](src/ui/settings/sections/agents-section.tsx) use the Studio layout,
+  with pictured appearance choices and a live sample workspace.
+- [Settings saves](src/settings/settings-store.ts) merge only changed fields so
+  edits from different windows do not overwrite unrelated preferences.
+- [Settings descriptions](src/ui/settings/settings-categories.ts) clarify always-on
+  analytics, browser page restoration and what resetting defaults keeps.
+
 ## 2.2.0
 
 This update turns terminal tabs into spaces with a Mission Control overview,

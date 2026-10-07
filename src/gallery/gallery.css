@@ -1963,3 +1963,232 @@
   > :not(.asr-card__hit, .asr-row__actions) {
   opacity: 0.55;
 }
+
+/*
+ * The active-workspace candidates (`railActiveWorkspaceSpecimen`), on the owner's report of
+ * 2026-10-03 that the focused card barely differs from the other open ones. `now` is the
+ * production sheet and needs no rule. The card pins its worktree colour inline, so each rule
+ * reads it with the same `--green` fallback the production frame uses.
+ */
+[data-active-mark] .asr-card {
+  --asr-wt: var(--worktree-color, var(--green));
+}
+
+/* H (the head inverts) shipped on 2026-10-03 and IS the production sheet, so its column needs
+   no rule. Every other column is a historical comparison and gets the pre-H head back; F keeps
+   the band's geometry. The doubled class outweighs the production selectors; the candidates
+   below tie with these and win by coming later. */
+:where([data-active-mark]:not([data-active-mark="invert"], [data-active-mark="band"]))
+  .asr-card.asr-card[data-active="true"]
+  .asr-card__head {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border-radius: var(--asr-card-pill-radius);
+  background: none;
+}
+
+:where([data-active-mark]:not([data-active-mark="invert"]))
+  .asr-card.asr-card[data-active="true"]
+  .asr-card__head {
+  color: inherit;
+}
+
+:where([data-active-mark]:not([data-active-mark="invert"]))
+  .asr-card.asr-card[data-active="true"]
+  .asr-card__head
+  .asr-card__name {
+  color: var(--text-primary);
+}
+
+:where([data-active-mark]:not([data-active-mark="invert"]))
+  .asr-card.asr-card[data-active="true"]
+  .asr-card__head
+  .asr-card__chevron {
+  color: var(--text-muted);
+}
+
+:where([data-active-mark]:not([data-active-mark="invert"]))
+  .asr-card.asr-card[data-active="true"]
+  .asr-card__head
+  .asr-card__badge {
+  background: color-mix(in srgb, var(--asr-wt) 15%, transparent);
+  color: color-mix(in srgb, var(--asr-wt) 78%, var(--text-primary));
+}
+
+:where([data-active-mark]:not([data-active-mark="invert"]))
+  .asr-card.asr-card[data-active="true"]
+  .asr-card__mark::before {
+  background: var(--worktree-color, color-mix(in srgb, var(--tone) 26%, transparent));
+}
+
+:where([data-active-mark]:not([data-active-mark="invert"]))
+  .asr-card.asr-card[data-active="true"]
+  .asr-card__mark[data-live="true"]::before {
+  background: var(--worktree-color, var(--asr-card-busy));
+}
+
+/* A and D: the frame at full strength and 2px. Hover is named too, because the production
+   hover rule is one specificity step above a plain attribute selector. */
+:is([data-active-mark="frame"], [data-active-mark="all"]) .asr-card[data-active="true"],
+:is([data-active-mark="frame"], [data-active-mark="all"]) .asr-card[data-active="true"]:hover {
+  box-shadow: inset 0 0 0 2px var(--asr-wt);
+}
+
+/* B and D: the card's own colour as the plane. */
+:is([data-active-mark="tint"], [data-active-mark="all"]) .asr-card[data-active="true"] {
+  background: color-mix(in srgb, var(--asr-wt) 14%, var(--tab-active-bg));
+}
+
+[data-active-mark="tint"] .asr-card[data-active="true"],
+[data-active-mark="tint"] .asr-card[data-active="true"]:hover {
+  box-shadow: inset 0 0 0 1px var(--asr-wt);
+}
+
+/* C and D: an open card that is not the active one returns to the resting plane. */
+:is([data-active-mark="recede"], [data-active-mark="all"])
+  .asr-card[data-open="true"]:not([data-active="true"]) {
+  background: var(--tab-rest-bg);
+  box-shadow: inset 0 0 0 1px var(--hair);
+  opacity: 0.72;
+}
+
+/* E: a spine on the leading edge, the open card's own hairline kept around the rest. */
+[data-active-mark="spine"] .asr-card[data-active="true"],
+[data-active-mark="spine"] .asr-card[data-active="true"]:hover {
+  box-shadow:
+    inset 3px 0 0 0 var(--asr-wt),
+    inset 0 0 0 1px var(--hair-strong);
+}
+
+/* F: production's head band (H's geometry), filled with the worktree colour at 22%. */
+[data-active-mark="band"] .asr-card[data-active="true"] .asr-card__head {
+  background: color-mix(in srgb, var(--asr-wt) 22%, transparent);
+}
+
+/* G: only the type changes — the active name takes its worktree ink, the others go muted. */
+[data-active-mark="name"] .asr-card[data-active="true"] .asr-card__head .asr-card__name {
+  color: color-mix(in srgb, var(--asr-wt) 72%, var(--text-primary));
+  font-weight: 700;
+}
+
+[data-active-mark="name"]
+  .asr-card[data-open="true"]:not([data-active="true"])
+  .asr-card__head
+  .asr-card__name {
+  color: var(--text-muted);
+}
+
+/*
+ * The focused pane's header candidates (`paneHeadFocusSpecimen`), on the owner's report of
+ * 2026-10-03. Every rule selects on `.pane-slot.is-active`, the class `layout-engine.ts`
+ * already puts on the focused pane of a multi-pane tab, so a pick moves into
+ * `pane-agent-header.css` without a selector change. `now` is production and needs no rule.
+ */
+.gx-headfocus {
+  display: flex;
+  flex-direction: column;
+  gap: var(--stage-gutter, 4px);
+  padding: var(--stage-gutter, 4px);
+  background: var(--sidebar-bg);
+}
+
+.gx-headfocus .pane-slot {
+  flex: none;
+}
+
+.gx-headfocus__term {
+  margin: 0;
+  padding: 8px 12px;
+  overflow: hidden;
+  color: var(--text-muted);
+  font: 12px/1.5 monospace;
+  white-space: pre;
+}
+
+/* G (the header joins its terminal) shipped on 2026-10-03 and IS the production sheet, so its
+   column needs no rule. Every other column is a historical comparison and gets the pre-G values
+   back. The doubled class outweighs the production selectors; the candidates below tie with
+   these and win by coming later. */
+:where([data-head-mark]:not([data-head-mark="sheet"])) .pane-slot.is-active.is-active > .pane {
+  border-color: var(--seam-split);
+}
+
+:where([data-head-mark]:not([data-head-mark="sheet"]))
+  .pane-slot.is-active.is-active
+  .pane--agent-header
+  > .pane__bar {
+  background: var(--chrome-2);
+  border-bottom-color: var(--seam-divider);
+}
+
+/* A: one step up the ladder. */
+[data-head-mark="lift"] .pane-slot.is-active .pane--agent-header > .pane__bar {
+  background: var(--tab-active-bg);
+}
+
+[data-head-mark="lift"] .pane-slot.is-active .pane-agent-header__message {
+  font-weight: 600;
+}
+
+/* B: the rail row's own inversion. Ink is the chrome colour, as in DL-27.22. */
+[data-head-mark="invert"] .pane-slot.is-active .pane--agent-header > .pane__bar {
+  background: color-mix(in srgb, var(--text-primary) 74%, var(--sidebar-bg));
+}
+
+[data-head-mark="invert"] .pane-slot.is-active .pane-agent-header {
+  color: var(--sidebar-bg);
+}
+
+[data-head-mark="invert"] .pane-slot.is-active .pane-agent-header__control button {
+  border-color: color-mix(in srgb, var(--sidebar-bg) 30%, transparent);
+  background: color-mix(in srgb, var(--sidebar-bg) 14%, transparent);
+  color: var(--sidebar-bg);
+}
+
+/* C: an accent edge under the header, drawn inside the bar so it moves nothing. */
+[data-head-mark="edge"] .pane-slot.is-active .pane--agent-header > .pane__bar {
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+/* D: every other header recedes. */
+[data-head-mark="recede"]
+  .pane-slot:not(.is-active)
+  .pane-agent-header
+  > :is(.pane-agent-header__identity, .pane-agent-header__message, .pane-agent-header__control) {
+  opacity: 0.55;
+}
+
+/*
+ * F: the card's own edge carries focus. Only the colour of the 1px `.pane` border DL-18.12
+ * already draws changes, so nothing moves, and a real border is the one line xterm's canvases
+ * cannot paint over (an inset hairline on `.pane` would vanish under the terminal). The colour
+ * is the rail's inverted fill (DL-27.22), restated because its variable is scoped to the row.
+ * G is this plus the header joining its terminal, and ships from the production sheet.
+ */
+[data-head-mark="frame"] .pane-slot.is-active .pane {
+  border-color: color-mix(in srgb, var(--text-primary) 74%, var(--sidebar-bg));
+}
+
+/* H: the logo sits on a small inverted tile, the rail row at the size of a mark. The tile is
+   drawn behind the glyph inside the header's existing 8px gap, so the message never moves. */
+[data-head-mark="tile"] .pane-slot.is-active .pane-agent-header__identity {
+  position: relative;
+  isolation: isolate;
+  color: var(--sidebar-bg);
+}
+
+[data-head-mark="tile"] .pane-slot.is-active .pane-agent-header__identity::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  z-index: -1;
+  border-radius: var(--radius-tight);
+  background: color-mix(in srgb, var(--text-primary) 74%, var(--sidebar-bg));
+}
+
+/* I: the card's edge in the keyboard-focus colour. F's geometry, but it says "the keys go here"
+   in DL-21.3's language instead of echoing the rail's selection. */
+[data-head-mark="ring"] .pane-slot.is-active .pane {
+  border-color: var(--accent);
+}

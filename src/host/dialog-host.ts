@@ -1,4 +1,8 @@
-/** Native dialogs — the replacement for `@tauri-apps/plugin-dialog`. */
+/**
+ * Dialogs — the replacement for `@tauri-apps/plugin-dialog`. Message boxes
+ * and pickers are native; the confirmation is drawn in-app (see `ask`).
+ */
+import { confirm } from "../ui/confirm-dialog";
 import { invoke } from "./bridge";
 
 export interface AskOptions {
@@ -8,9 +12,15 @@ export interface AskOptions {
   readonly cancelLabel?: string;
 }
 
-/** Confirm dialog; true when the user accepted. */
+/**
+ * Confirm dialog; true when the user accepted.
+ *
+ * The one facade here that reaches into `src/ui/`: the OS message box
+ * sometimes painted without its text, so the confirmation is a Deck modal on
+ * both hosts, and every caller keeps this signature.
+ */
 export function ask(text: string, options?: AskOptions): Promise<boolean> {
-  return invoke<boolean>("dialog_ask", { message: text, ...options });
+  return confirm(text, options);
 }
 
 /** Message dialog with a single dismiss button. */

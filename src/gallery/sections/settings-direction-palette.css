@@ -1,0 +1,105 @@
+/* F / Palette */
+.gsf {
+  position: relative;
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 92px;
+}
+.gsf-backdrop {
+  position: absolute;
+  inset: 0;
+}
+.gsf-backdrop .gsp-preview {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  border: 0;
+  border-radius: 10px;
+}
+.gsf-backdrop .gsp-preview-work {
+  flex: 1;
+}
+.gsf-backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--gsp-bg) 42%, transparent);
+}
+.gsf-sheet {
+  position: relative;
+  z-index: 1;
+  width: min(580px, calc(100% - 40px));
+  border: 1px solid var(--gsp-line);
+  border-radius: 10px;
+  background: var(--gsp-sidebar);
+  box-shadow: 0 26px 70px #00000066;
+  overflow: hidden;
+}
+.gsf-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 46px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--gsp-line);
+  color: var(--gsp-faint);
+}
+.gsf-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--gsp-ink);
+}
+.gsf-search input::placeholder {
+  color: var(--gsp-faint);
+}
+.gsf-list {
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+}
+.gsf-item {
+  display: grid;
+  grid-template-columns: 92px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 6px;
+  color: var(--gsp-ink);
+}
+.gsf-group {
+  color: var(--gsp-faint);
+}
+/* Selected row inverts (the same signifier as the focused agent row). */
+.gsf-item[aria-selected="true"] {
+  background: var(--gsp-ink);
+  color: var(--gsp-bg);
+}
+.gsf-item[aria-selected="true"] .gsf-group,
+.gsf-item[aria-selected="true"] .gsr-pill i {
+  color: color-mix(in srgb, var(--gsp-bg) 60%, transparent);
+}
+.gsp-frame .gsf-item[aria-selected="true"] .gsr-pill {
+  color: var(--gsp-bg);
+  border-color: color-mix(in srgb, var(--gsp-bg) 35%, transparent);
+}
+.gsf-item[aria-selected="true"] .gsr-step button {
+  color: var(--gsp-bg);
+}
+.gsf-empty {
+  padding: 18px 10px;
+  color: var(--gsp-faint);
+}
+.gsf-foot {
+  display: flex;
+  gap: 18px;
+  padding: 9px 16px;
+  border-top: 1px solid var(--gsp-line);
+  color: var(--gsp-faint);
+}

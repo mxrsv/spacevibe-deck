@@ -9,6 +9,15 @@ import { lazy } from "preact/compat";
 const AgentBoardSection = lazy(() =>
   import("./sections/agent-board-section").then((m) => m.AgentBoardSection),
 );
+const SpaceGroupingSection = lazy(() =>
+  import("./sections/space-grouping").then((m) => m.SpaceGroupingSection),
+);
+const SpaceFlowBeforeAfterSection = lazy(() =>
+  import("./sections/space-flow-before-after").then((m) => m.SpaceFlowBeforeAfterSection),
+);
+const SpaceFlowRecommendedSection = lazy(() =>
+  import("./sections/space-flow-recommended").then((m) => m.SpaceFlowRecommendedSection),
+);
 const BoardSection = lazy(() => import("./sections/board-section").then((m) => m.BoardSection));
 const ChromeSection = lazy(() => import("./sections/chrome-section").then((m) => m.ChromeSection));
 const ExplorerTreeSection = lazy(() =>
@@ -29,6 +38,9 @@ const PopoversSection = lazy(() =>
 );
 const RowsSection = lazy(() => import("./sections/rows-section").then((m) => m.RowsSection));
 const SeamSection = lazy(() => import("./sections/seam-section").then((m) => m.SeamSection));
+const SettingsRedesignSection = lazy(() =>
+  import("./sections/settings-redesign").then((m) => m.SettingsRedesignSection),
+);
 const SettingsDirectionSection = lazy(() =>
   import("./sections/settings-direction").then((m) => m.SettingsDirectionSection),
 );
@@ -63,6 +75,31 @@ export interface GallerySection {
  * `window chrome`, next to the shell it cross-checks.
  */
 export const GALLERY_SECTIONS: readonly GallerySection[] = [
+  /* Registered 2026-10-04: the proposed Settings structure on in-memory data
+     (docs/plans/2026-10-04-settings-redesign.md); remove once it ships or is dropped. */
+  {
+    id: "settings-redesign",
+    label: "★ settings redesign · prototype",
+    Section: SettingsRedesignSection,
+  },
+  /* Registered 2026-10-03 for the owner to compare ways to tell one folder's
+     spaces from the next on the strip (DL-35.3); park it the
+     `unread-mark-variants` way once a direction is chosen. */
+  { id: "space-grouping", label: "space grouping", Section: SpaceGroupingSection },
+  /* Registered 2026-10-03: the recommended form of each space-workflow proposal,
+     together, first in the list; the comparisons stay in `space-flow`. */
+  {
+    id: "space-recommended",
+    label: "★ recommended · space workflow",
+    Section: SpaceFlowRecommendedSection,
+  },
+  /* Registered 2026-10-03: before / after for the five space-workflow proposals
+     that followed the grouping study; park it once they are chosen or dropped. */
+  {
+    id: "space-flow",
+    label: "space workflow · before / after",
+    Section: SpaceFlowBeforeAfterSection,
+  },
   { id: "tokens", label: "direction tokens", Section: TokensSection },
   { id: "rows", label: "config rows", Section: RowsSection },
   {

@@ -1,0 +1,130 @@
+/* Terminal specimen used by the three gallery-only Settings compositions. */
+.gsp-preview {
+  overflow: hidden;
+  border: 1px solid var(--gsp-line);
+  border-radius: 8px;
+  background: var(--gsp-terminal);
+  color: var(--gsp-terminal-ink);
+}
+.gsp-native .gsp-preview {
+  margin: 0 13px 13px;
+}
+.gsp-preview-head {
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--gsp-line);
+  background: var(--gsp-sidebar);
+  color: var(--gsp-muted);
+  font-size: 9px;
+}
+.gsp-traffic {
+  display: flex;
+  gap: 4px;
+}
+.gsp-traffic i {
+  width: 6px;
+  height: 6px;
+  border: 1px solid var(--gsp-faint);
+  border-radius: 50%;
+  opacity: 0.65;
+}
+.gsp-preview-work {
+  display: flex;
+}
+.gsp-preview-work--top {
+  flex-direction: column;
+}
+.gsp-preview-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 39px;
+  flex-shrink: 0;
+  padding: 13px 11px;
+  border-right: 1px solid var(--gsp-line);
+  background: var(--gsp-sidebar);
+  color: var(--gsp-muted);
+}
+.gsp-preview-rail > span {
+  display: none;
+  font-size: 9px;
+}
+.gsp-preview-work--top .gsp-preview-rail {
+  width: auto;
+  flex-direction: row;
+  align-items: center;
+  padding: 7px 12px;
+  border-right: 0;
+  border-bottom: 1px solid var(--gsp-line);
+}
+.gsp-preview-work--top .gsp-preview-rail > span {
+  display: block;
+}
+.gsp-preview-pane {
+  flex: 1;
+  min-width: 0;
+}
+.gsp-pane-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--gsp-line);
+  color: var(--gsp-muted);
+  font-size: 9px;
+}
+.gsp-pane-name > span {
+  margin-left: auto;
+  color: var(--gsp-faint);
+}
+.gsp-terminal {
+  padding: 18px;
+  font-family: ui-monospace, monospace;
+  line-height: 1.85;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+.gsp-line--path,
+.gsp-line--dim {
+  color: var(--gsp-faint);
+}
+.gsp-line--prompt {
+  margin-top: 10px;
+}
+.gsp-line--success {
+  color: var(--gsp-muted);
+}
+.gsp-cursor-line {
+  margin-top: 11px;
+}
+.gsp-cursor {
+  display: inline-block;
+  width: 7px;
+  height: 13px;
+  vertical-align: -2px;
+  background: var(--gsp-ink);
+}
+.gsp-preview-status {
+  display: flex;
+  gap: 13px;
+  padding: 5px 12px;
+  border-top: 1px solid var(--gsp-line);
+  font-size: 8px;
+  color: var(--gsp-muted);
+}
+.gsp-preview-status > span:last-child {
+  margin-left: auto;
+}
+.gsp-frame--a .gsp-terminal {
+  padding: 11px 16px;
+  line-height: 1.55;
+}
+.gsp-frame--a .gsp-line--dim,
+.gsp-frame--a .gsp-line--success,
+.gsp-frame--a .gsp-line--normal {
+  display: none;
+}

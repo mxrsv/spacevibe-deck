@@ -12,9 +12,11 @@ import {
 import { railSimplicityLadderSpecimen, railStructureSpecimen } from "../rail-structure-variants";
 import {
   railColorRuleSpecimen,
+  railActiveWorkspaceSpecimen,
   railFocusMarkSpecimen,
   railWorktreeCardsSpecimen,
 } from "../rail-worktree-cards";
+import { paneHeadFocusSpecimen } from "../pane-head-focus";
 import { SIDEBAR_WIDTH_MIN } from "../../settings/settings-schema";
 import { SectionHead, Specimen } from "../specimen";
 
@@ -52,6 +54,20 @@ export function NavigationSection() {
         surface="none"
       >
         {railFocusMarkSpecimen()}
+      </Specimen>
+      <Specimen
+        name="Worktree card · the active workspace"
+        note="three open checkouts on the rail, one focused, drawn nine ways after the owner reported on 2026-10-03 that the focused card reads the same as its neighbours. H, the head that inverts, was picked and ships (DL-27.25 amended); Before is what shipped until then, and the other columns are a historical comparison, each one override in gallery.css."
+        surface="none"
+      >
+        {railActiveWorkspaceSpecimen()}
+      </Specimen>
+      <Specimen
+        name="Pane header · the focused agent"
+        note="the pane the rail row points at, three panes stacked and the first one focused, nine ways after the owner reported on 2026-10-03 that the focused pane's header looks like every other. G, the header that joins its terminal, was picked and ships (DL-18.11, DL-18.12 and DL-32.7 amended); the other columns are a historical comparison, each one override in gallery.css on `.pane-slot.is-active`."
+        surface="none"
+      >
+        {paneHeadFocusSpecimen()}
       </Specimen>
       <Specimen
         name="Row-structure candidates"
