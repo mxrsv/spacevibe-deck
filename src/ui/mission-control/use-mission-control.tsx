@@ -11,7 +11,11 @@ import { currentSpaceLayout } from "../spaces/space-order";
 import { createSpaceSlider, type SlideDirection } from "../spaces/space-slide";
 import { useSpaceSwipe } from "../spaces/use-space-swipe";
 import { MissionControl, WINDOW_ROWS, type MissionExit } from "./mission-control";
-import { dismissMissionControl, missionControlOpen } from "./mission-control-store";
+import {
+  dismissMissionControl,
+  MISSION_CONTROL_DISABLED,
+  missionControlOpen,
+} from "./mission-control-store";
 
 /**
  * `App`'s half of spaces and Mission Control (DL §35): the chord, the slide
@@ -94,7 +98,8 @@ export function useMissionControl(deps: MissionControlDeps): MissionControlHandl
 
   const open = (): void => {
     const tabs = deps.tabs();
-    if (tabs === null || tabViews.value.length === 0 || deps.blocked()) return;
+    if (MISSION_CONTROL_DISABLED || tabs === null || tabViews.value.length === 0 || deps.blocked())
+      return;
     slider.finish();
     generation.current += 1;
     exiting.current = false;

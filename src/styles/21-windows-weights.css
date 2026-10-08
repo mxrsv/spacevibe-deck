@@ -74,7 +74,6 @@
    `.asr-needs__chip` only mounts in the gallery; it is answered here because
    the shipped sheet still carries it. */
 .window--windows .asr-checkout__name,
-.window--windows .asr-checkout__tag,
 .window--windows .asr-card__row .asr-card__name,
 .window--windows .asr-needs__chip,
 .window--windows .update-action,

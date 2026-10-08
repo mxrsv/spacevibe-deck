@@ -29,6 +29,7 @@ import { sessionEntries } from "../sessions/sessions-store";
 import { TabStripMenu, type StripMenuAction, type StripMenuAnchor } from "./tab-strip-menu";
 import { createTabStripDrag } from "./tab-strip-drag";
 import { closeChips, closeTargets, type TabCloseTarget } from "./tab-strip-close";
+import { MISSION_CONTROL_DISABLED } from "./mission-control/mission-control-store";
 import { SpaceBar } from "./spaces/space-bar";
 import { buildSpaces, type Space } from "./spaces/space-model";
 import { currentSpaceLayout } from "./spaces/space-order";
@@ -268,7 +269,7 @@ export function TabStrip(props: TabStripProps) {
 
   return (
     <>
-      {spaces.length > 0 && (
+      {!MISSION_CONTROL_DISABLED && spaces.length > 0 && (
         <SpaceBar
           spaces={spaces}
           menuKey={owner?.kind === "terminal" ? (owner.terminalKey ?? null) : null}

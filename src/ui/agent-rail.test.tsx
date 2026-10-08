@@ -875,7 +875,7 @@ describe("AgentRail worktree groups (DL-27.23/DL-27.24, amended by the card)", (
     expect(branches()).toEqual(["main", "side"]);
   });
 
-  it("tags a folder git does not know `folder`", async () => {
+  it("draws a folder git does not know without a label line", async () => {
     configureRepositoryClient({
       scan: async () => ({ kind: "plain", reason: "not a git repository" }),
     });
@@ -888,15 +888,15 @@ describe("AgentRail worktree groups (DL-27.23/DL-27.24, amended by the card)", (
     await settle();
 
     // DL-27.23, amended 2026-09-23: the one implicit group takes the same
-    // shape a checkout does, named by the folder and tagged `folder`, so an
-    // added folder does not read as a different kind of thing.
+    // shape a checkout does, but prints no name of its own: the header above
+    // already says it.
     expect(host.querySelectorAll(".asr-checkout")).toHaveLength(1);
     expect(host.querySelector(".asr-cluster__head .asr-cluster__name")?.textContent).toBe("main");
-    expect(branches()).toEqual(["main"]);
-    expect(host.querySelector(".asr-checkout__tag")?.textContent).toBe("folder");
+    expect(branches()).toEqual([]);
     expect(rows()).toHaveLength(1);
-    // Its create control is the label line's `+`, and the list it raises has
-    // no branch to fork from.
+    // The label line prints no name, but its `+` stays: the one way to open another agent in a
+    // folder git does not know.
+    expect(host.querySelector(".asr-checkout__name")).toBeNull();
     expect(host.querySelectorAll(".asr-checkout__add")).toHaveLength(1);
     expect(host.querySelector(".asr-cluster__add")).toBeNull();
     click(host.querySelector(".asr-checkout__add"));
@@ -1106,7 +1106,7 @@ describe("AgentRail remembered projects (2026-08-20)", () => {
     expect(host.querySelector(".asr-cluster__add")).toBeNull();
     const heads = host.querySelectorAll<HTMLElement>(".asr-cluster__head");
     const remembered = heads[1].closest<HTMLElement>(".asr-cluster");
-    expect(remembered?.querySelector(".asr-checkout__tag")?.textContent).toBe("folder");
+    expect(remembered?.querySelector(".asr-checkout__name")).toBeNull();
     const row = remembered?.querySelector<HTMLElement>(".asr-checkout__add");
     expect(row).not.toBeNull();
     // The header itself is still a still label — no toggle, no live close.

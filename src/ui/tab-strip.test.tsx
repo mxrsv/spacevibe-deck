@@ -20,6 +20,7 @@ import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { activeTabIndex, tabViews, type TabView, type PaneView } from "../terminal/tabs-store";
 import { TabStrip } from "./tab-strip";
+import * as missionControlStore from "./mission-control/mission-control-store";
 import { stripPreferences, EMPTY_STRIP_PREFERENCES, setStripPinned } from "../lib/strip-order";
 import { initializeDesktopEnvironment, resetDesktopEnvironmentForTests } from "../lib/platform";
 import {
@@ -89,6 +90,8 @@ describe("TabStrip mounted outside the tab bar (sidebar layout)", () => {
   let fileController: FileSurfaceController;
 
   beforeEach(() => {
+    // Retained feature coverage; TabBar also checks the disabled production flag.
+    vi.spyOn(missionControlStore, "MISSION_CONTROL_DISABLED", "get").mockReturnValue(false);
     resetDesktopEnvironmentForTests();
     initializeDesktopEnvironment({ platform: "macos", homeDir: "/Users/deck" });
     document.body.innerHTML = "";
@@ -107,6 +110,7 @@ describe("TabStrip mounted outside the tab bar (sidebar layout)", () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     act(() => {
       render(null, host);
     });

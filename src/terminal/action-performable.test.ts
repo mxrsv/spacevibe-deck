@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as missionControlStore from "../ui/mission-control/mission-control-store";
 import { isActionPerformable, type PerformableContext } from "./action-performable";
 
 const context = (overrides: Partial<PerformableContext> = {}): PerformableContext => ({
@@ -84,7 +85,27 @@ describe("isActionPerformable", () => {
   });
 });
 
-describe("toggle-mission-control", () => {
+describe("toggle-mission-control with the production flag", () => {
+  it.each(["terminal", "surface", "overlay"] as const)(
+    "leaves the chord alone over %s while Mission Control is disabled",
+    (stageOwner) => {
+      expect(missionControlStore.MISSION_CONTROL_DISABLED).toBe(true);
+      expect(
+        isActionPerformable(
+          "toggle-mission-control",
+          context({ stageOwner, hasTerminalTab: true, missionControlOpen: true }),
+        ),
+      ).toBe(false);
+    },
+  );
+});
+
+describe("toggle-mission-control when enabled", () => {
+  beforeEach(() => {
+    vi.spyOn(missionControlStore, "MISSION_CONTROL_DISABLED", "get").mockReturnValue(false);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
   it("consumes the chord while a terminal tab is open", () => {
     expect(isActionPerformable("toggle-mission-control", context({ hasTerminalTab: true }))).toBe(
       true,

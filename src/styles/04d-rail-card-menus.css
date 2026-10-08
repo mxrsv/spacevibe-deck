@@ -74,8 +74,8 @@
 /* `.asr-act__head`, `__for`, `__scope`, `__branch` and `__badge` were DELETED
    with the menu's heading (owner, 2026-08-30): the card the menu hangs off
    already states the checkout and its branch 6px away, so the head opened the
-   surface by repeating its own anchor. The worktree word lives on the
-   checkout's label line (`.asr-checkout__tag`, 04c, DL-27.28), and the scope is
+   surface by repeating its own anchor. The worktree is told by
+   its branch glyph on the label line (DL-27.28), and the scope is
    still said once by `.asr-act__foot` below. */
 
 /* Two lines, so the glyph spans both rows and the text stacks beside it. This

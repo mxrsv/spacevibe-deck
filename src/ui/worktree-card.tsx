@@ -1,5 +1,5 @@
 import { useRef, useState } from "preact/hooks";
-import { Folder, GitBranch, Plus, TerminalWindow, X } from "@phosphor-icons/react";
+import { GitBranch, Plus, TerminalWindow, X } from "@phosphor-icons/react";
 import { DeckIcon, CHROME_ICON } from "./controls/deck-icon";
 import { CardAgentRow, CardLoad, whereOf } from "./worktree-card-row";
 import { CardActionsMenu, type CardActions } from "./worktree-card-menus";
@@ -180,18 +180,20 @@ function CardEntryRow({
 }
 
 /**
- * The label line's text: a branch glyph (DL-14.1) or a folder's, the branch
- * name, and the `worktree` tag on a linked worktree (DL-27.28).
+ * The label line's text: a branch glyph (DL-14.1) and the branch name
+ * (DL-27.28). A folder git does not know prints nothing: the project header
+ * above already says its name, and a repeat read as a second folder.
  */
 function LineLabel({ group }: { readonly group: RailWorktreeGroup }) {
-  const line = checkoutLine(group);
+  if (!group.labelled) {
+    return null;
+  }
   return (
     <>
       <span class="asr-checkout__glyph" aria-hidden="true">
-        <DeckIcon icon={group.labelled ? GitBranch : Folder} size={CHROME_ICON} />
+        <DeckIcon icon={GitBranch} size={CHROME_ICON} />
       </span>
-      <span class="asr-checkout__name">{line.name}</span>
-      {line.tag !== null && <span class="asr-checkout__tag">{line.tag}</span>}
+      <span class="asr-checkout__name">{checkoutLine(group).name}</span>
     </>
   );
 }

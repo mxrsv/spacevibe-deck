@@ -139,18 +139,6 @@ button.asr-checkout__focus:focus-visible,
    2026-10-07, withdrew its full-ink, heavier-weight mark because it read as a second project name.
    The focused row is now the rail's only "you are here" mark (DL-27.28). */
 
-/* The `worktree` tag (and DL-27.23's `folder` word): a quiet outlined pill, so it reads as a
-   kind beside the name rather than as a second name. */
-.asr-checkout__tag {
-  box-sizing: border-box;
-  padding: 0 5px;
-  border-radius: var(--asr-card-pill-radius);
-  box-shadow: inset 0 0 0 1px var(--hair);
-  color: var(--text-faint);
-  font: 500 var(--type-micro) / 1.5 var(--ui-font);
-  white-space: nowrap;
-}
-
 /* The checkout's one create control (DL-27.26, amended 2026-10-07), the size of a row's close
    so the two trailing controls share one right edge. Revealed on hover or focus of its label
    line, as the mock's `.co-add` is (DL-27.28, amended): by `opacity`, never `display`, so it

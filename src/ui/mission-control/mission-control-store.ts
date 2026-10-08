@@ -11,6 +11,14 @@ import { signal } from "@preact/signals";
  */
 export const missionControlOpen = signal(false);
 
+/**
+ * Mission Control is OFF for now (owner, 2026-10-07): no chord, no strip marks
+ * or breadcrumb, nothing opens. The surface, the slide and their tests stay in
+ * the tree, so restoring it is flipping this one constant. Typed `boolean`, not
+ * left a literal, so a dead-code pass cannot delete the half it exists to keep.
+ */
+export const MISSION_CONTROL_DISABLED: boolean = true;
+
 /** Close without animation — a tab switch or a closing tab outruns the zoom. */
 export function dismissMissionControl(): void {
   missionControlOpen.value = false;

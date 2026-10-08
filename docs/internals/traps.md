@@ -152,6 +152,7 @@ pass cannot delete the half they exist to keep.
 | `USAGE_CONSENT_ASKED`      | [`src/telemetry/usage-notice.ts`](../../src/telemetry/usage-notice.ts) | `false` | No consent question is asked; analytics is on by default and the modal mounts nowhere |
 | `PANE_TREE_HIDDEN`         | [`src/ui/agent-rail.tsx`](../../src/ui/agent-rail.tsx)             | `true`    | A multi-agent tab renders flat framed rows instead of a parent row with elbow guides    |
 | `AGENT_BOARD_RETIRED`      | [`src/ui/agent-board-store.ts`](../../src/ui/agent-board-store.ts) | `true`    | A journaled Agent Board is not restored; Mission Control owns the Board's entry points  |
+| `MISSION_CONTROL_DISABLED` | [`src/ui/mission-control/mission-control-store.ts`](../../src/ui/mission-control/mission-control-store.ts) | `true` | Mission Control cannot open: ⌘⇧O passes through to the pane, the strip draws no space marks or breadcrumb; the View menu item stays but does nothing |
 
 Two more retirements follow the same pattern without a constant: the theme gallery, colour
 overrides and theme import are unmounted from Settings but still build and still resolve a

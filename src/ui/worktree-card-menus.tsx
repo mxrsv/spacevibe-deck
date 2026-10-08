@@ -697,8 +697,8 @@ export function CardActionsMenu(props: CardActionsMenuProps) {
           that states both, so the menu opened by repeating its own anchor. The
           scope still gets said once — in the footer — and the surface's
           `aria-label` above still names project, checkout and branch for a
-          reader who cannot see the card. The worktree word now lives on the
-          checkout's label line as its tag (`checkoutLine`, DL-27.28).
+          reader who cannot see the card. A linked worktree is told by its
+          branch glyph on the checkout's label line (DL-27.28).
 
           The FREE-STANDING placement has no card beside it, so the one thing
           the owner asked of every create control — "I must see which checkout

@@ -62,23 +62,23 @@ describe("checkoutLabel", () => {
 });
 
 describe("checkoutLine (DL-27.28)", () => {
-  it("names the primary checkout by its branch, untagged", () => {
-    expect(checkoutLine(PRIMARY)).toEqual({ name: "main", tag: null });
+  it("names the primary checkout by its branch", () => {
+    expect(checkoutLine(PRIMARY)).toEqual({ name: "main" });
   });
 
-  it("names a linked worktree by its branch and tags it", () => {
-    expect(checkoutLine(WORKTREE)).toEqual({ name: "feat/rail-card", tag: "worktree" });
-    expect(checkoutLine(SELF_NAMED)).toEqual({ name: "fix-login", tag: "worktree" });
+  it("names a linked worktree by its branch", () => {
+    expect(checkoutLine(WORKTREE)).toEqual({ name: "feat/rail-card" });
+    expect(checkoutLine(SELF_NAMED)).toEqual({ name: "fix-login" });
   });
 
-  it("keeps a folder git does not know on its folder name, tagged folder (DL-27.23)", () => {
+  it("keeps a folder git does not know on its folder name", () => {
     // The synthetic checkout of a plain folder: primary, basename as branch.
     const folder = {
       ...group({ name: "scratch", branch: "scratch", primary: true }),
       labelled: false,
     };
     expect(checkoutLabel(folder)).toBe("scratch");
-    expect(checkoutLine(folder)).toEqual({ name: "scratch", tag: "folder" });
+    expect(checkoutLine(folder)).toEqual({ name: "scratch" });
   });
 });
 

@@ -320,25 +320,19 @@ export function checkoutLabel(group: RailWorktreeGroup): string {
 }
 
 /**
- * A checkout's label line in the rail tree (DL-27.28): its branch, tagged
- * `worktree` when it is a linked worktree. A folder git does not know has no
- * branch, so it keeps its folder name and DL-27.23's `folder` word — the
- * project header above already printed that name, and the tag is what says
- * no repository stands behind it.
+ * A checkout's label line in the rail tree (DL-27.28): its branch. A folder
+ * git does not know has no branch; its name is the project header's, so the
+ * rail draws no label line for it while a session is open.
  *
  * Separate from `checkoutLabel`, which names a checkout in accessible names
  * and on the Agent Board: a linked worktree there is still its folder.
  */
 export interface CheckoutLine {
   readonly name: string;
-  readonly tag: "worktree" | "folder" | null;
 }
 
 export function checkoutLine(group: RailWorktreeGroup): CheckoutLine {
-  if (!group.labelled) {
-    return { name: group.name, tag: "folder" };
-  }
-  return { name: group.branch, tag: group.primary ? null : "worktree" };
+  return { name: group.labelled ? group.branch : group.name };
 }
 
 /**

@@ -185,11 +185,11 @@ describe("WorktreeCard label line (DL-27.28)", () => {
     expect(onFocusPane).not.toHaveBeenCalled();
   });
 
-  it("names a linked worktree by its branch and tags it `worktree`", () => {
+  it("names a linked worktree by its branch, with no tag", () => {
     mount({ group: group({ panes: [pane()] }) });
 
     expect(line()?.querySelector(".asr-checkout__name")?.textContent).toBe("feature/ai-terminal");
-    expect(line()?.querySelector(".asr-checkout__tag")?.textContent).toBe("worktree");
+    expect(line()?.querySelector(".asr-checkout__tag")).toBeNull();
     expect(line()?.querySelector(".asr-checkout__glyph [data-deck-icon-size]")).not.toBeNull();
     expect(focusButton()?.getAttribute("title")).toBe(WHERE);
     expect(focusButton()?.getAttribute("aria-label")).toBe(`Focus ${WHERE}`);
@@ -679,22 +679,22 @@ describe("WorktreeCard folder git does not know (DL-27.23, amended 2026-09-23)",
       ...overrides,
     });
 
-  it("draws the same tree as a checkout, tagged `folder`", () => {
+  it("prints no name or glyph on its label line", () => {
     mount({
       project: "scratch",
       group: folder({ panes: [pane({ paneId: 1 }), pane({ paneId: 2 })] }),
     });
 
-    expect(line()?.querySelector(".asr-checkout__name")?.textContent).toBe("scratch");
-    expect(line()?.querySelector(".asr-checkout__tag")?.textContent).toBe("folder");
+    expect(line()?.querySelector(".asr-checkout__name")).toBeNull();
+    expect(line()?.querySelector(".asr-checkout__glyph")).toBeNull();
     expect(host.querySelectorAll(".asr-card__row")).toHaveLength(2);
   });
 
-  it("is its label line alone when nothing is open in it", () => {
+  it("is a nameless label line alone when nothing is open in it", () => {
     mount({ project: "scratch", group: folder() });
 
     expect(host.querySelector(".asr-card__row")).toBeNull();
-    expect(line()?.querySelector(".asr-checkout__tag")?.textContent).toBe("folder");
+    expect(line()?.querySelector(".asr-checkout__name")).toBeNull();
   });
 });
 

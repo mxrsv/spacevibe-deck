@@ -12,6 +12,7 @@
  * Deliberately pure: it reads a context value, never a signal, so the rules
  * are testable without mounting a tab manager.
  */
+import { MISSION_CONTROL_DISABLED } from "../ui/mission-control/mission-control-store";
 import type { KeymapPlatform } from "../lib/keybindings";
 import type { ShortcutAction } from "./keymap";
 
@@ -104,6 +105,7 @@ const PREDICATES: ReadonlyMap<ShortcutAction, Predicate> = new Map<ShortcutActio
   [
     "toggle-mission-control",
     (context) =>
+      !MISSION_CONTROL_DISABLED &&
       context.hasTerminalTab === true &&
       (context.stageOwner !== "overlay" || context.missionControlOpen === true),
   ],

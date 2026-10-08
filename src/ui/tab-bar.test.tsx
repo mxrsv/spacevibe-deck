@@ -9,6 +9,7 @@ import {
   type TabView,
 } from "../terminal/tabs-store";
 import { TabBar } from "./tab-bar";
+import * as missionControlStore from "./mission-control/mission-control-store";
 import { initializeDesktopEnvironment, resetDesktopEnvironmentForTests } from "../lib/platform";
 import {
   createFileSurfaceController,
@@ -60,6 +61,8 @@ describe("TabBar", () => {
   let fileController: FileSurfaceController;
 
   beforeEach(() => {
+    // Exercise the retained space-mark behavior independently of the release flag.
+    vi.spyOn(missionControlStore, "MISSION_CONTROL_DISABLED", "get").mockReturnValue(false);
     resetDesktopEnvironmentForTests();
     document.body.innerHTML = "";
     host = document.createElement("div");
@@ -71,6 +74,7 @@ describe("TabBar", () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     act(() => {
       render(null, host);
     });
@@ -100,6 +104,25 @@ describe("TabBar", () => {
       render(<TabBar {...props} />, host);
     });
   };
+
+  it("hides space marks and the breadcrumb with the production flag, keeping file chips usable", () => {
+    vi.restoreAllMocks();
+    expect(missionControlStore.MISSION_CONTROL_DISABLED).toBe(true);
+    tabViews.value = [tab({ key: 1, name: "Alpha" })];
+    openFileTab("/repo", "/repo/a.ts", { keep: true });
+    const props = baseProps();
+    mount(props);
+
+    expect(host.querySelector(".space-bar")).toBeNull();
+    expect(host.querySelector(".space-mark")).toBeNull();
+    expect(host.querySelector(".space-bar__name-slot")).toBeNull();
+    expect(host.querySelector(".tab--file .tab__label")?.textContent).toBe("a.ts");
+    act(() => {
+      host.querySelector<HTMLButtonElement>(".tab--file .tab__close")!.click();
+    });
+    expect(host.querySelector(".tab--file")).toBeNull();
+    expect(props.onCloseTab).not.toHaveBeenCalled();
+  });
 
   it("carries no add button in top-tab mode either", () => {
     // `rail-create-consolidation` (2026-09-02): the strip's `+` is gone in BOTH

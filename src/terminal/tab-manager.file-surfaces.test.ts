@@ -10,6 +10,7 @@ import type { FileClient } from "../files/file-client";
 import { agentQuickPickerOpen, boardOpen, persistError, settingsOpen } from "../chrome/events";
 import { resetAgentBoardStore } from "../ui/agent-board-store";
 import { missionControlOpen } from "../ui/mission-control/mission-control-store";
+import * as missionControlStore from "../ui/mission-control/mission-control-store";
 import { activeTabIndex, tabViews, statusInfo } from "./tabs-store";
 import { settings } from "../settings/settings-store";
 import { stripPreferences, EMPTY_STRIP_PREFERENCES } from "../lib/strip-order";
@@ -1236,8 +1237,12 @@ describe("performable chords (Ctrl+C copies or falls through)", () => {
  * ranks as an overlay (or it could open and never close), leaves the key alone
  * with no terminal tab, and a tab switch dismisses it.
  */
-describe("the Mission Control toggle (Cmd+Shift+O)", () => {
+describe("the Mission Control toggle (Cmd+Shift+O) when enabled", () => {
+  beforeEach(() => {
+    vi.spyOn(missionControlStore, "MISSION_CONTROL_DISABLED", "get").mockReturnValue(false);
+  });
   afterEach(() => {
+    vi.restoreAllMocks();
     missionControlOpen.value = false;
   });
 
