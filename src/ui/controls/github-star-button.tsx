@@ -13,8 +13,8 @@ export interface GithubStarButtonProps {
   /**
    * `board` is the Open Board's standing call to action — a row of its own
    * under the primary actions. `header` is the Settings header's control,
-   * shaped exactly like `Back` beside it because DL-3.7 keeps that whole
-   * surface achromatic.
+   * shaped exactly like `Back` beside it and neutral, because DL-3.7 gives
+   * the accent to control state only.
    */
   readonly variant: GithubStarVariant;
   readonly disabled?: boolean;

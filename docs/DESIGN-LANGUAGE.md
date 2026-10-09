@@ -247,17 +247,18 @@ from the active terminal theme (`--bg --fg --accent --red --green --yellow
   `#25272c`; both shipped as their luminance twins `#e7e7e7` / `#272727`
   (14.33 → 14.35:1 and 13.82 → 13.82:1), so a mode designed after this rule
   obeys it at birth rather than being retrofitted.
-- **DL-3.7** **Settings chrome is achromatic (2026-08-19).** Inside
-  `.settings-screen`, no state is carried by hue: an enabled toggle, a
-  selected segment, a step icon, a hover and a focus ring all sit on the
-  neutral `--text-*` / `--tone` / `--hair-*` ladders. `--green` for "on"
-  (DL-3.2) and `--accent` for focus (DL-21.3) are both overridden here, and
-  that is the point — a preference surface is where the terminal palette's
-  colour is furthest from being the subject, and it is also where a user who
-  cannot separate the two hues most needs the state to be legible without
-  them. `--red` on a destructive action (DL-3.2, DL-11.5) is NOT overridden:
-  that is a warning, not a state. The rule stops at this surface; everywhere
-  else §3 is unchanged.
+- **DL-3.7** **Settings control state rides `--accent` (owner, 2026-10-09).**
+  Inside `.settings-screen`, an enabled switch, the open category, a selected
+  segment or mode card, a hovered pill, the primary action and the focus ring
+  all take the theme's `--accent`; `--green` is not used for "on". From
+  2026-08-19 the surface was achromatic, and the owner read the result as flat:
+  on, selected and idle were all the same grey. The legibility argument behind
+  that rule survives as a constraint rather than a ban — every accent state also
+  has a shape cue (the switch thumb's position, a filled pill, a frame, a tick,
+  a heavier label), so a user who cannot separate the hue still reads it.
+  `--red` on a destructive action (DL-3.2, DL-11.5) is a warning, not a state,
+  and is unchanged. The rule stops at this surface; everywhere else §3 is
+  unchanged.
 
 ## 4. Typography
 
@@ -467,7 +468,7 @@ cfg-group                     ← group label (ui-font 14px muted, sentence-case
 cfg-row
 ├─ cfg-row__key
 │  ├─ cfg-row__label          ← ui-font 12.5px primary
-│  └─ cfg-row__desc           ← ui-font 10.5px faint (optional)
+│  └─ cfg-row__desc           ← ui-font 10.5px faint (optional; 11px muted in Settings)
 └─ cfg-row__value             ← right-aligned slot
    └─ cfg-btn …               ← the single interactive pill
 ```
@@ -497,7 +498,7 @@ fit is a design decision, not an implementation detail.
 | `step`   | `− 14px +` in one pill       | −/+ zones inside the pill             |
 | `color`  | `▪ #16161e`                  | invisible native color input overlay  |
 | `picker` | `custom …`                   | opens a native OS dialog (file/image) |
-| `toggle` | `on` (green) / `off` (faint) | click flips; `role="switch"`          |
+| `toggle` | accent switch (Settings)     | click flips; `role="switch"`          |
 | `action` | `↺ reset` (red for danger)   | click runs the action                 |
 
 `picker` differs from `menu`: its source is a native OS dialog (e.g. an image
@@ -505,14 +506,19 @@ file), not a fixed `<select>` list. Its value reads `default` / `custom`; a
 custom pick shows the `↺` clear button (DL-6.1); any failure shows inline via
 `.cfg-custom--error` (DL-6.2).
 
-**Amended 2026-10-04 (owner, B — Studio):** Appearance and Agents use neutral
-rail-and-thumb switches for boolean values; checked state retains `role="switch"`
-and `aria-checked`. Other categories retain the text pills. Appearance mode
-uses one labelled radiogroup of pictured cards in the group body rather than a
-config row (§5 exception), following §24, with the same keyboard and conversion
-confirmation contracts as the segmented picker. The selected card has a neutral
-frame and selection wash. Anchors: [Studio styles](../src/styles/11-settings-studio.css)
-and [mode selector](../src/ui/settings/theme-mode-selector.tsx).
+**Amended 2026-10-09 (owner):** every Settings category draws a boolean as a
+rail-and-thumb switch — accent rail and thumb at the far end when on, recessed
+rail when off (DL-3.7); the `on`/`off` word stays in the DOM and `role="switch"`
+with `aria-checked` is the value. Outside Settings the text pill remains.
+A row's one primary action (the update pill) is filled with the accent; other
+pills rest on a faint fill with the strong hairline. Appearance mode uses one
+labelled radiogroup of pictured cards in the group body rather than a config row
+(§5 exception, 2026-10-04 B — Studio), following §24, with the same keyboard
+and conversion confirmation contracts as the segmented picker. The selected card
+has an accent frame and wash. Anchors:
+[Settings styles](../src/styles/11-settings-screen.css),
+[Studio styles](../src/styles/11-settings-studio.css) and
+[mode selector](../src/ui/settings/theme-mode-selector.tsx).
 
 - **DL-6.1** An overridden-from-default value may show a small `↺` clear
   button beside the pill — the only permitted second element in a value slot.
@@ -782,12 +788,11 @@ inset: 0` and covers the sidebar, the rail and the frame row; the Open board
   [`app.test.tsx`](../src/ui/app.test.tsx) `current`, which asserts the
   exemption together with both ways out rather than just deleting the old
   assertion.
-- **DL-11.2** The active rail item is marked by DL-21.1's selection wash — the
-  same signifier as every other "this one" in the app. No shadow, no fill
-  (DL-1.3), and no accent bar: this rule mandated one until 2026-08-14, at which
-  point §21 made the wash the single selection signifier. The rule's intent is
-  unchanged and was always the point — "active" reads the same everywhere; only
-  the mark it names has moved.
+- **DL-11.2** **Amended 2026-10-09 (owner), Settings rail only:** the open
+  category is a 14% `--accent` wash, a 3px × 14px accent tick at its leading
+  edge, and a 600 label. DL-21.1's neutral wash alone read as a hover that had
+  stuck, on the one surface DL-3.7 now gives the accent to. Other full-window
+  rails (usage, sessions) keep DL-21.1's selection wash. No shadow (DL-1.3).
 - **DL-11.3** **RETIRED 2026-08-19 (owner): a rail item is its label, and
   nothing else.** The rule read "one 16px `DeckIcon` per rail item, chosen for
   what the item _is_ rather than for variety" — and the honest reading of the
@@ -820,7 +825,7 @@ inset: 0` and covers the sidebar, the rail and the frame row; the Open board
   Two things survive the move: it is **last** in the registry, because the one
   stop that throws work away belongs where a reader expects it rather than
   between `Shortcuts` and `About`; and the row itself keeps `--red` (DL-3.2),
-  which DL-3.7's achromatic Settings surface explicitly does not override —
+  which DL-3.7's accent states explicitly do not replace —
   that is a warning about consequence, not a control state.
   A screen with no destructive action simply has no such category; the slot is
   not filled with something else to keep the shape symmetrical.
@@ -1946,11 +1951,9 @@ looking at rendered specimens across four themes.
 - **DL-21.3** Focus-visible stays a 2px `--accent` outline (DL-5.2), and it
   composes with either wash rather than replacing it. Focus is where the
   keyboard is; selection is what the app is showing. A surface can be both.
-  **One scoped exception, added 2026-08-19: inside `.settings-screen` the
-  outline is `--text-muted`.** The geometry is unchanged — still 2px, still
-  composing with the wash — only the colour, because DL-3.7 makes that whole
-  surface achromatic and an accent ring would be the one hue left standing in
-  it. Everywhere else the ring is `--accent`.
+  The `--text-muted` ring Settings carried from 2026-08-19 went with DL-3.7's
+  achromatic rule on 2026-10-09; Settings' header buttons (`Back`, the star)
+  still use it, because they are not control state.
 - **DL-21.4** Disabled stays `--text-faint` on the unchanged surface (DL-3.4).
   It reads quietly in the dark presets and that is accepted: `--text-faint` is
   one shared token, and loudening it here would move every disabled control in

@@ -44,7 +44,7 @@ interface ToggleRowProps {
   disabled?: boolean;
 }
 
-/** toggle value kind: `on` (green) / `off` (faint), click flips (DL-6). */
+/** toggle value kind: `on` / `off`, click flips (DL-6); Settings draws it as an accent switch. */
 export function ToggleRow({ label, desc, checked, onToggle, disabled }: ToggleRowProps) {
   return (
     <ConfigRow label={label} desc={desc}>

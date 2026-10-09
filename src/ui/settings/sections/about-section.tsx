@@ -112,7 +112,7 @@ export function AboutSection() {
       <ConfigRow label="Check for updates" desc={desc}>
         <button
           type="button"
-          class={`cfg-btn ${busy.value || working ? "cfg-btn--disabled" : ""}`}
+          class={`cfg-btn ${busy.value || working ? "cfg-btn--disabled" : "cfg-btn--primary"}`}
           disabled={controller === null || busy.value || working || cannotRetry}
           onClick={() => void handleUpdateAction()}
         >

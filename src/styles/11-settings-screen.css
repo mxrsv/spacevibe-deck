@@ -27,7 +27,8 @@
   border: none;
   border-radius: var(--radius-control);
   background: transparent;
-  color: var(--text-faint);
+  position: relative;
+  color: var(--text-muted);
   /* Navigation, not data — prose font (DL-4.1 / DL-11.4). Mono here reads as
      a terminal value and fights the native chrome around it. */
   font-family: var(--ui-font);
@@ -47,12 +48,26 @@
   color: var(--text-primary);
 }
 
-/* DL-21.1: the open category is the selection wash — the same mark the active
-   tab and the active rail row use. The 2px accent bar DL-11.2 mandated until
-   2026-08-14 is retired. */
+/* DL-11.2 (amended 2026-10-09, owner): the open category is an accent wash
+   with a short accent tick at its leading edge, and its label goes to 600.
+   The neutral wash alone read as a hover that stuck. Scoped to this rail;
+   DL-21.1 still governs every other "this one" in the app. */
 .settings-nav__item.is-active {
-  background: var(--tab-active-bg);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
   color: var(--text-primary);
+  font-weight: 600;
+}
+
+.settings-nav__item.is-active::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 3px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--accent);
+  transform: translateY(-50%);
 }
 
 .settings-nav__item:focus-visible {
@@ -186,9 +201,9 @@
    borrows `.settings-screen__back`'s shape deliberately: the two are one
    leading cluster, and the header is not a split row — the traffic lights own
    the far left and a lone control on the far right would read as a close.
-   Achromatic (DL-3.7), so the ask carries no hue of its own on this surface;
-   `--text-primary` at rest is the whole emphasis it gets, one step above the
-   muted `Back` next to it. */
+   It stays neutral: DL-3.7 gives the accent to control state, and the ask is
+   not a state. `--text-primary` at rest is the whole emphasis it gets, one
+   step above the muted `Back` next to it. */
 .settings-screen__star {
   display: inline-flex;
   align-items: center;
@@ -336,55 +351,148 @@
   line-height: 1.5;
 }
 
-/* Settings chrome is achromatic (DL-3.7). The terminal palette may be as
-   colourful as it likes; its green "on" and blue focus ring do not belong on
-   a preference control, where colour would be the only thing separating an
-   enabled toggle from a disabled one. Neutral contrast carries the state
-   instead — which is also what makes it legible to a user who cannot
-   distinguish the two hues. */
-.settings-screen .cfg-btn--on,
-.settings-screen .cfg-step__btn {
-  color: var(--text-primary);
+/* ── Settings controls carry the accent (DL-3.7, amended 2026-10-09) ────────
+ * The surface used to be achromatic, and the owner read it as flat: an "on"
+ * switch, a selected category and an action all looked like the same grey.
+ * State now rides the theme's `--accent` — the app-wide focus colour — while
+ * the shape (thumb position, filled pill, frame) still carries it on its own
+ * for a user who cannot separate the hue. `--red` keeps its warning job. */
+
+/* The value pill reads as a button, not a caption in a box: a resting fill one
+   step above the surface, the strong hairline, and an accent edge on hover. */
+.settings-screen .cfg-btn {
+  box-sizing: border-box;
+  min-height: 26px;
+  padding: 4px 11px;
+  border-color: var(--hair-strong);
+  background: var(--state-hover-bg);
+  transition:
+    color var(--duration) var(--ease),
+    background var(--duration) var(--ease),
+    border-color var(--duration) var(--ease);
 }
 
-.settings-screen .cfg-btn:hover .cfg-btn__hint {
-  color: var(--text-primary);
+.settings-screen .cfg-btn:hover {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
-/* An unavailable pill drops the hover wash on its caret too (DL-23.6). The
-   rule above out-specifies `.cfg-btn--disabled:hover .cfg-btn__hint`, so
-   without this the caret of the Windows "Open with" pill would light up under
-   the pointer. Reached only by that pill, which only Windows renders, and
-   scoped under `.window--windows` like every Windows-only rule. */
+.settings-screen .cfg-btn:active:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+/* The one action a row exists for (the update pill): filled with the accent,
+   ink from `--bg` the way `.theme-card__mark` inks its check. */
+.settings-screen .cfg-btn--primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+.settings-screen .cfg-btn--primary:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 86%, var(--tone));
+}
+
+/* DL-21.4: a disabled pill gives every state cue back, the accent included. */
+.settings-screen .cfg-btn:disabled,
+.settings-screen .cfg-btn--disabled,
+.settings-screen .cfg-btn:disabled:hover,
+.settings-screen .cfg-btn--disabled:hover {
+  border-color: var(--hair);
+  background: transparent;
+  color: var(--text-faint);
+}
+
+/* An unavailable pill drops the hover accent on its caret too (DL-23.6).
+   Reached only by the Windows "Open with" pill, scoped like every
+   Windows-only rule. */
 .window--windows .settings-screen .cfg-btn--unavailable:hover .cfg-btn__hint {
   color: var(--text-faint);
 }
 
-/* The clear-override button (DL-6.1), mounted here by the shortcut rows and
-   the logo row. Accent ink plus a 14% accent wash on hover was the loudest
-   colour left on the surface.
+/* DL-6 toggle: a rail-and-thumb switch in every category. The `on`/`off` word
+   stays in the DOM for the accessible name and the tests; `aria-checked` is
+   the value. On fills the rail with the accent and slides the thumb, so the
+   state survives without the hue. */
+.settings-screen .cfg-btn[role="switch"] {
+  width: 34px;
+  min-width: 34px;
+  height: 20px;
+  min-height: 20px;
+  padding: 0;
+  border-radius: 999px;
+  border-color: var(--hair-strong);
+  background: var(--input-bg);
+  font-size: 0;
+}
 
-   KNOWN LIMIT, and the reason this list is a list: DL-3.7 is stated as a rule
-   and enforced by enumeration, so every control added to Settings has to be
-   remembered here. The deeper fix is redefining `--accent` / `--green` once,
-   scoped to `.settings-screen`, which would close the whole class instead of
-   one member — deliberately NOT done yet, because it repaints controls across
-   this surface and no owner eye review of it exists. */
-.settings-screen .cfg-clear {
+.settings-screen .cfg-btn[role="switch"]::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  transition:
+    transform var(--duration) var(--ease),
+    background var(--duration) var(--ease);
+}
+
+.settings-screen .cfg-btn[role="switch"]:hover {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  background: var(--input-bg);
+}
+
+.settings-screen .cfg-btn[role="switch"][aria-checked="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.settings-screen .cfg-btn[role="switch"][aria-checked="true"]::after {
+  transform: translateX(14px);
+  background: var(--bg);
+}
+
+.settings-screen .cfg-btn[role="switch"]:disabled,
+.settings-screen .cfg-btn[role="switch"].cfg-btn--disabled {
+  border-color: var(--hair);
+  background: transparent;
+}
+
+.settings-screen .cfg-btn[role="switch"]:disabled::after,
+.settings-screen .cfg-btn[role="switch"].cfg-btn--disabled::after {
+  background: var(--text-faint);
+}
+
+/* A label names the setting; its description explains it. Both were a step
+   too faint to read at a glance: the key keeps the body size, the line under
+   it moves up from micro/faint to meta/muted. */
+.settings-screen .cfg-row__key {
+  gap: 3px;
+}
+
+.settings-screen .cfg-row__desc {
+  font-size: var(--type-meta);
+  line-height: 1.4;
   color: var(--text-muted);
 }
 
-.settings-screen .cfg-clear:hover {
-  background: var(--state-hover-bg);
+.settings-screen .cfg-group {
   color: var(--text-primary);
 }
 
-.settings-screen .cfg-btn:focus-visible,
-.settings-screen .cfg-btn--overlay:focus-within,
-.settings-screen .cfg-step__btn:focus-visible,
-.settings-screen .settings-nav__item:focus-visible,
-.settings-screen .text-input:focus-visible {
-  outline-color: var(--text-muted);
+/* The surface's first row had no group label above it, so its hover wash
+   ran into the surface's top edge. Room on both ends keeps it inset. */
+.settings-screen__fields:not(.settings-screen__fields--studio) {
+  padding-block: 6px;
+}
+
+.settings-screen .cfg-step__btn {
+  color: var(--accent);
 }
 
 /* ── The binary segmented value kind (DL-6.5, 2026-08-19) ───────────────────
@@ -431,13 +539,13 @@
    wash alone, inside a track that is itself a wash, was not reliably the
    one that looked chosen. */
 .segmented__option.is-selected {
-  border-color: var(--hair-strong);
-  background: var(--tab-active-bg);
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
   color: var(--text-primary);
 }
 
 .segmented__option:focus-visible {
-  outline: 2px solid var(--text-muted);
+  outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
 

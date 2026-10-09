@@ -46,8 +46,8 @@
   min-width: 0;
 }
 
-/* The agent's brand mark. The ONE coloured thing on an achromatic Settings
-   surface (DL-3.7), at the owner's explicit request on 2026-08-19: a list
+/* The agent's brand mark. Coloured beside Settings' accent states (DL-3.7),
+   at the owner's explicit request on 2026-08-19: a list
    where every row opens with the same grey glyph has to be read rather than
    recognised. An agent with no mark wears a letter avatar instead, the same
    fallback the quick picker's chips use. */
@@ -374,8 +374,8 @@
 }
 
 /* The star marks the command its agent actually launches with. Neutral, not
-   yellow: DL-3.7 keeps this surface achromatic, and the brand marks are the
-   one sanctioned exception. */
+   yellow: DL-3.7 gives this surface the accent for state only, and the brand
+   marks are the one other colour. */
 .lp-star {
   display: inline-flex;
   align-items: center;

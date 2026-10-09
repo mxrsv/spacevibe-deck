@@ -132,7 +132,7 @@ export function SettingsScreen({ open, onClose }: SettingsScreenProps) {
             (owner): it named the surface a second time — the rail and the
             section title both already do — and the header is a leading
             cluster, so the slot it held is where a real control belongs.
-            Achromatic like everything else on this screen (DL-3.7); it is
+            Neutral, because it is not control state (DL-3.7); it is
             shaped after `Back` beside it so the two read as one cluster
             rather than as an action and an advertisement. */}
         <GithubStarButton variant="header" />
