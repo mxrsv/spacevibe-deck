@@ -4,6 +4,7 @@ import path from "node:path";
 import { homedir } from "node:os";
 import { writeFileAtomically } from "../fs/write";
 import { CLAUDE_HOOK_EVENTS, NOTIFICATION_MATCHER, shellQuote } from "./claude-hooks-file";
+import { openHooksLock } from "./hooks-file-lock";
 
 type Document = Record<string, unknown>;
 
@@ -132,9 +133,9 @@ export async function updateClaudeUserSettings(
 ): Promise<void> {
   const target = await resolveSettings(file);
   await fs.mkdir(path.dirname(target), { recursive: true });
-  // Cooperating Deck processes serialize merges; never steal a stale/unknown lock.
+  // Cooperating Deck processes serialize merges; only a lock past the stale age is reclaimed.
   const lockPath = `${target}.deck-hooks.lock`;
-  const lock = await fs.open(lockPath, "wx", 0o600);
+  const lock = await openHooksLock(lockPath);
   try {
     const before = await readOptional(target);
     const document: unknown = before === null ? {} : JSON.parse(before);

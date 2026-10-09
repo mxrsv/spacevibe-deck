@@ -16,7 +16,7 @@
  */
 import { useEffect, useRef, useState } from "preact/hooks";
 import { baseName } from "../../lib/path-name";
-import { requestPathOpen } from "../../chrome/events";
+import { reportPersistError, requestPathOpen } from "../../chrome/events";
 import { openUrl } from "../../host/shell-host";
 import { settings } from "../../settings/settings-store";
 import { themeModeOf } from "../../settings/themes";
@@ -156,7 +156,9 @@ export function MarkdownView(props: MarkdownViewProps) {
     if (target === "external") {
       // The same path an OSC 8 hyperlink takes, which re-validates the scheme
       // in main — the renderer is not the trust boundary.
-      void openUrl(href).catch(() => {});
+      openUrl(href).catch(() => {
+        reportPersistError("Couldn't open that link");
+      });
       return;
     }
     if (target === "workspace") {

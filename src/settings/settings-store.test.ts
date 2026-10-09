@@ -63,7 +63,13 @@ describe("settings persistence", () => {
   });
 
   it("surfaces a failed settings write to the user", async () => {
-    setMock.mockRejectedValueOnce(new Error("disk full"));
+    configureSettingsSync({
+      sendPatch: vi.fn(async () => {
+        throw new Error("disk full");
+      }),
+      listenMerged: async () => () => {},
+    });
+    await initSettings();
     updateSettings({ fontSize: 15 });
     await vi.waitFor(() => {
       expect(persistError.value).not.toBeNull();
@@ -75,19 +81,17 @@ describe("settings persistence", () => {
     expect(saveMock).toHaveBeenCalled();
   });
 
-  it("persists checkout colors and reloads them through the settings schema", async () => {
+  it("persists checkout colors as a patch and reloads them through the settings schema", async () => {
     const colors = { "/repo/main": "purple", "/other/main": "cyan" } as const;
+    const sync = createMemorySettingsSync();
+    configureSettingsSync(sync);
+    await initSettings();
     updateSettings({ worktreeColors: colors });
-    await vi.waitFor(() =>
-      expect(setMock).toHaveBeenCalledWith(
-        "settings",
-        expect.objectContaining({ worktreeColors: colors }),
-      ),
-    );
-    await vi.waitFor(() => expect(saveMock).toHaveBeenCalled());
-    const saved = setMock.mock.calls.at(-1)?.[1];
+    expect(sync.patches).toEqual([{ worktreeColors: colors }]);
+    // The patch is the only writer: the whole object never goes through `store_set`.
+    expect(setMock).not.toHaveBeenCalled();
     settings.value = DEFAULT_SETTINGS;
-    getMock.mockResolvedValueOnce(saved);
+    getMock.mockResolvedValueOnce({ ...DEFAULT_SETTINGS, worktreeColors: colors });
     await initSettings();
     expect(settings.value.worktreeColors).toEqual(colors);
   });

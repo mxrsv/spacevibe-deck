@@ -2,6 +2,7 @@ import { signal } from "@preact/signals";
 import { Store } from "../host/store-host";
 import {
   forgetAgent,
+  isUnknownWorkspacesVersion,
   pushRecent,
   removeRecents,
   validateWorkspaces,
@@ -20,12 +21,15 @@ export const workspacesData = signal<WorkspacesData>({
 });
 
 let store: Store | null = null;
+/** The file holds a version this build cannot read; it stays on disk untouched. */
+let unknownVersion = false;
 
 /** Load recents at startup — on failure fall back to empty, app keeps running. */
 export async function initWorkspaces(): Promise<void> {
   try {
     store = await Store.load(STORE_FILE, { defaults: {}, autoSave: false });
     const raw = await store.get<unknown>(STORE_KEY);
+    unknownVersion = isUnknownWorkspacesVersion(raw);
     workspacesData.value = validateWorkspaces(raw);
   } catch (err) {
     console.warn("Failed to load workspace recents, starting empty:", err);
@@ -69,6 +73,11 @@ export function removeWorkspaceRecents(paths: readonly string[]): void {
 function persist(next: WorkspacesData, failure: string): void {
   if (!store) {
     reportPersistError(`${failure} (storage unavailable)`);
+    return;
+  }
+  // Writing would replace Recents saved by a newer Deck with this session's few rows.
+  if (unknownVersion) {
+    reportPersistError(`${failure} (saved by a newer Deck)`);
     return;
   }
   store

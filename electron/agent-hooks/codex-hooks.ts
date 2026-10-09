@@ -4,6 +4,7 @@ import path from "node:path";
 import { homedir } from "node:os";
 import { writeFileAtomically } from "../fs/write";
 import { shellQuote } from "./claude-hooks-file";
+import { openHooksLock } from "./hooks-file-lock";
 
 type Document = Record<string, unknown>;
 export const CODEX_HOOK_EVENTS = ["SessionStart", "UserPromptSubmit", "Stop", "Interrupt"] as const;
@@ -122,7 +123,7 @@ export async function syncCodexHooks(
   if (!enabled && (await readOptional(target)) === null) return;
   await fs.mkdir(path.dirname(target), { recursive: true });
   const lockPath = `${target}.deck-hooks.lock`;
-  const lock = await fs.open(lockPath, "wx", 0o600);
+  const lock = await openHooksLock(lockPath);
   try {
     const before = await readOptional(target);
     const value: unknown = before === null ? {} : JSON.parse(before);

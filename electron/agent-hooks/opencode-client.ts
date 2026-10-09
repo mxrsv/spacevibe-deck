@@ -96,6 +96,8 @@ export function createOpencodeClients(deps: OpencodeClientDeps): OpencodeClients
   const reservePort = deps.reservePort ?? reserveLoopbackPort;
   const retryMs = deps.retryMs ?? OPENCODE_CONNECT_RETRY_MS;
   const attachments = new Map<number, Attachment>();
+  /** The latest in-flight `attach` per pane, so detach and a newer attach can void an older one. */
+  const pending = new Map<number, object>();
 
   function emit(paneId: number, event: string, sessionId: string, detail: string | null): void {
     deps.emitToOwner(paneId, {
@@ -181,7 +183,16 @@ export function createOpencodeClients(deps: OpencodeClientDeps): OpencodeClients
       if (existing !== undefined) {
         return existing.port;
       }
+      const token = {};
+      pending.set(paneId, token);
       const port = await reservePort();
+      // A detach (the pane exited) or a newer attach for this pane took the token while
+      // the port was being reserved; registering now would orphan a retrying attachment.
+      // The reservation is a released probe, so there is nothing to give back.
+      if (pending.get(paneId) !== token) {
+        return null;
+      }
+      pending.delete(paneId);
       if (port === null) {
         return null;
       }
@@ -198,6 +209,7 @@ export function createOpencodeClients(deps: OpencodeClientDeps): OpencodeClients
       return port;
     },
     detach(paneId) {
+      pending.delete(paneId);
       const attachment = attachments.get(paneId);
       if (attachment === undefined) {
         return;
@@ -210,6 +222,7 @@ export function createOpencodeClients(deps: OpencodeClientDeps): OpencodeClients
       attachments.delete(paneId);
     },
     closeAll() {
+      pending.clear();
       for (const paneId of [...attachments.keys()]) {
         this.detach(paneId);
       }

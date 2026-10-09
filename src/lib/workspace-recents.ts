@@ -21,6 +21,18 @@ export interface WorkspacesData {
 }
 
 /**
+ * A well-formed envelope whose `version` this build does not know — a file written by a
+ * newer Deck. `validateWorkspaces` reads it as empty, so the caller must not write over it.
+ */
+export function isUnknownWorkspacesVersion(raw: unknown): boolean {
+  if (typeof raw !== "object" || raw === null) {
+    return false;
+  }
+  const { version } = raw as Record<string, unknown>;
+  return typeof version === "number" && version !== 1 && version !== WORKSPACES_VERSION;
+}
+
+/**
  * Invalid envelope → empty list; invalid entries are dropped one by one.
  * Accepts both v1 (no combo fields) and v2 files — a v1 entry just comes back
  * with `lastPresetId`/`lastAgent` undefined, never dropped for lacking them.

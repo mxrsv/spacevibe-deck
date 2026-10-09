@@ -50,6 +50,8 @@ import {
   visibleDirectories,
   toggleViewMode,
 } from "./file-surface-store";
+import { reportPersistError } from "../chrome/events";
+import { baseName } from "../lib/path-name";
 import { isMarkdownPath } from "./markdown-policy";
 import { createPushingDirtyRegistry } from "./dirty-registry";
 import { defaultFileClient, type EntryKind, type FileClient } from "./file-client";
@@ -606,6 +608,7 @@ export function createFileSurfaceController(deps: FileSurfaceDeps = {}): FileSur
         console.error("Deck: could not save the file", error);
         // Stays dirty, deliberately: a failed save must keep the guard asking.
         dirty.set(path, "unknown");
+        reportPersistError(`Couldn't save ${baseName(path)}`);
       } finally {
         notify();
       }

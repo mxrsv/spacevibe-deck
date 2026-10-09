@@ -64,8 +64,10 @@ const RENDERER_DIR = path.join(__dirname, "..", "..", "dist");
 
 // Set by `scripts/electron-dev-watch.mjs`: when present, windows load the
 // Vite dev server instead of the built renderer, so `electron:dev:watch` gets
-// real renderer HMR without a full `npm run build` on every edit.
-const DEV_SERVER_URL = process.env.DECK_DEV_SERVER_URL;
+// real renderer HMR without a full `npm run build` on every edit. Ignored in a
+// packaged app: the window's preload exposes the PTY bridge, so an inherited
+// variable must not be able to point it at a remote page.
+const DEV_SERVER_URL = app.isPackaged ? undefined : process.env.DECK_DEV_SERVER_URL;
 // `.cjs` — see scripts/build-electron-main.mjs for why the host is CommonJS.
 const PRELOAD = path.join(__dirname, "preload.cjs");
 

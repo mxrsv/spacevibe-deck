@@ -11,6 +11,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { sanitizeGrabText } from "../src/browser/grab-format";
 
 /** Bytes read from any descriptor. Frontmatter sits at the top, so a
  * multi-megabyte SKILL.md must never be pulled into memory to find it. */
@@ -148,6 +149,20 @@ export function clampDescription(value: string | null): string {
 }
 
 /**
+ * An asset name as one printable line, or null when nothing is left.
+ *
+ * A name is composed into prompt text and pasted into a PTY, and it comes from
+ * a descriptor or directory name inside a project the user merely opened. A
+ * control character in it (`ESC[201~` closes xterm's bracketed paste early; a
+ * CR submits) would type into the agent, so C0/C1 are stripped here, at the
+ * source, and any whitespace run left behind collapses to one space.
+ */
+export function sanitizeAssetName(value: string): string | null {
+  const flattened = sanitizeGrabText(value).split(/\s+/).filter(Boolean).join(" ");
+  return flattened.length > 0 ? flattened : null;
+}
+
+/**
  * The first HEAD_BYTES of a regular file, or null.
  *
  * Symlinks are refused rather than followed: one can point straight out of the
@@ -280,10 +295,14 @@ function scanSkills(
       continue;
     }
     const { name: declared, description } = parseFrontmatter(head);
-    const base = declared ?? entry;
+    const base = sanitizeAssetName(declared ?? entry);
+    const safePrefix = prefix === null ? null : sanitizeAssetName(prefix);
+    if (base === null || (prefix !== null && safePrefix === null)) {
+      continue;
+    }
     out.push({
       kind: "skill",
-      name: prefix === null ? base : `${prefix}:${base}`,
+      name: safePrefix === null ? base : `${safePrefix}:${base}`,
       description: clampDescription(description),
       source,
     });
@@ -310,9 +329,13 @@ function scanAgents(
     }
     const description =
       extension === "toml" ? parseTomlDescription(head) : parseFrontmatter(head).description;
+    const name = sanitizeAssetName(stem);
+    if (name === null) {
+      continue;
+    }
     out.push({
       kind: "subagent",
-      name: stem,
+      name,
       description: clampDescription(description),
       source,
     });

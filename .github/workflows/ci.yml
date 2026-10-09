@@ -1,25 +1,33 @@
 name: CI
 
 # A change that touches only the landing (`marketing/**`) runs `landing.yml`
-# instead, and one that touches only prose runs nothing. The Tauri host is
-# feature-frozen, so its Rust checks run from `tauri.yml` only when
-# `src-tauri/**` changes. A change touching several of these runs each.
+# instead, and one that touches only prose runs nothing — except
+# `docs/DESIGN-LANGUAGE.md`, which `scripts/design-language.test.ts` reads at
+# test time, so editing it must run the suite. `paths` and `paths-ignore` cannot
+# be combined and `paths-ignore` cannot un-ignore, so each event is one ordered
+# `paths` list: everything, minus the ignored areas, plus that one file again.
+# The Tauri host is feature-frozen, so its Rust checks run from `tauri.yml` only
+# when `src-tauri/**` changes. A change touching several of these runs each.
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - "marketing/**"
-      - ".github/workflows/landing.yml"
-      - ".github/workflows/tauri.yml"
-      - "docs/**"
-      - "**/*.md"
+    paths:
+      - "**"
+      - "!marketing/**"
+      - "!.github/workflows/landing.yml"
+      - "!.github/workflows/tauri.yml"
+      - "!docs/**"
+      - "!**/*.md"
+      - "docs/DESIGN-LANGUAGE.md"
   pull_request:
-    paths-ignore:
-      - "marketing/**"
-      - ".github/workflows/landing.yml"
-      - ".github/workflows/tauri.yml"
-      - "docs/**"
-      - "**/*.md"
+    paths:
+      - "**"
+      - "!marketing/**"
+      - "!.github/workflows/landing.yml"
+      - "!.github/workflows/tauri.yml"
+      - "!docs/**"
+      - "!**/*.md"
+      - "docs/DESIGN-LANGUAGE.md"
   workflow_dispatch:
 
 # Several sessions push to `main` in quick succession; only the newest commit's
@@ -57,10 +65,15 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      # The steps below run even when Lint fails, so a red lint still leaves
+      # Test and Build evidence; `!cancelled()` keeps the job red, unlike
+      # `continue-on-error`.
       - name: Test
+        if: ${{ !cancelled() }}
         run: npm test
 
       - name: Build frontend
+        if: ${{ !cancelled() }}
         run: npm run build
 
       # `tsconfig.json` covers `src` only, and `tsconfig.electron.json` was
@@ -68,6 +81,7 @@ jobs:
       # merged green, and Vitest transpiles the test files without checking
       # them. This step is the whole typecheck of the Electron main process.
       - name: Typecheck and bundle the Electron main process
+        if: ${{ !cancelled() }}
         run: npm run electron:build
 
   # `backend/` is the analytics ingest Worker, and it is its own npm project
