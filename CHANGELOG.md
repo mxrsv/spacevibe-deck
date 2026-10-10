@@ -30,6 +30,9 @@ the release PR, and frozen at the tag — never an auto-generated commit list.
   again. An agent with no known command shows **Get**, which opens its website.
   Electron only.
 
+- **Changes counts stay in view.** The Changes switch in the file explorer shows how many
+  lines the checkout added and removed while you browse Files, not only once you open it.
+
 ## 2.9.0
 
 This update adds checkout changes and hidden files to the explorer, finds your dev servers,
