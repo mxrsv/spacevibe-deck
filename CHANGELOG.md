@@ -7,6 +7,10 @@ the release PR, and frozen at the tag — never an auto-generated commit list.
 
 ## Unreleased
 
+- **Undo no longer empties a file you just opened.** With a file already showing, opening
+  another and pressing ⌘Z cleared it, and saving then wrote an empty file. A freshly opened
+  file now has nothing to undo.
+
 - **A new Quick Launch page.** Agents are larger tiles: press one to split it beside your
   pane, or use the ⊕ in its corner for a new space. Hover or focus a tile to see the exact
   command it will run, and pick another launch profile for this visit from the chip beside
