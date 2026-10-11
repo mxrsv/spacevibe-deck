@@ -7,6 +7,14 @@ the release PR, and frozen at the tag — never an auto-generated commit list.
 
 ## Unreleased
 
+- **A new Quick Launch page.** Agents are larger tiles: press one to split it beside your
+  pane, or use the ⊕ in its corner for a new space. Hover or focus a tile to see the exact
+  command it will run, and pick another launch profile for this visit from the chip beside
+  it. Agents you have not installed show on the [page](src/launcher/agent-launch-page.tsx)
+  with Install. A launch that fails before it opens shows why, with Retry. The heading, the
+  Add agent card and the footer are gone; choose which agents show in Settings → Agents.
+  Electron only.
+
 - **Usage prices the newest models.** Claude Opus, Sonnet and Haiku 5.5, Fable 5.1 and
   the GPT-6 models Codex now runs had no price, so their tokens were left out of the
   estimate: Today showed dashes, and September and October read far below their real
@@ -229,7 +237,7 @@ easier to spot in the rail.
   They launch bare, without flag, model or effort controls (Droid keeps its
   autonomy level and spec mode).
 - **Add agents from Quick Launch.** An **Add agent** card on the
-  [launcher](src/launcher/quick-agent-editor.tsx) picks which agents appear
+  launcher picks which agents appear
   there, and it shares one list with Settings → Quick agents.
 - **Appearance and Agents settings have a new layout.**
   [Appearance](src/ui/settings/sections/appearance-section.tsx) shows each
