@@ -7,6 +7,14 @@ the release PR, and frozen at the tag — never an auto-generated commit list.
 
 ## Unreleased
 
+- **An agent run by another agent no longer takes over its pane's status.** When Claude ran
+  `codex exec` or `claude -p` from a tool call, the inner run could claim the pane, and the
+  outer turn's end was then ignored. Panes now start through Deck's own startup files, which
+  load yours first (zsh, bash and fish), so `claude`, `codex` and `opencode` typed in a pane
+  run through small Deck wrappers that tell the outer agent from the inner one. Your PATH
+  order, aliases and dotfiles are unchanged; a bash pane now loads your login files itself
+  instead of starting as a login shell. macOS and Linux, Electron only.
+
 - **Undo no longer empties a file you just opened.** With a file already showing, opening
   another and pressing ⌘Z cleared it, and saving then wrote an empty file. A freshly opened
   file now has nothing to undo.
