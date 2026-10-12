@@ -7,6 +7,14 @@ the release PR, and frozen at the tag — never an auto-generated commit list.
 
 ## Unreleased
 
+- **Codex reports its status by default.** Signals is now on for Codex too: a turn shows as
+  working when you send a prompt, an approval or a question shows as needing you, and the end
+  of a turn shows as done. In a Deck pane Codex now starts with
+  `--dangerously-bypass-hook-trust`, so enabled hooks run there without Codex's hook review,
+  and with `--no-daemon`, so those sessions do not appear in `codex agents` or remote control.
+  If you had switched Codex's Signals off, it comes back on once with this update; switch it
+  off again in Settings → Agents. Electron only, macOS and Linux.
+
 - **Claude Code reports its status by default.** Signals is now on for Claude Code, so the rail
   shows a turn as working the moment you send a prompt, keeps it working through quiet tool
   runs and large tool output, and clears a permission wait as soon as you answer it. Pressing
