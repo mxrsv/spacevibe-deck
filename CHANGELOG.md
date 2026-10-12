@@ -7,6 +7,14 @@ the release PR, and frozen at the tag — never an auto-generated commit list.
 
 ## Unreleased
 
+- **Claude Code reports its status by default.** Signals is now on for Claude Code, so the rail
+  shows a turn as working the moment you send a prompt, keeps it working through quiet tool
+  runs and large tool output, and clears a permission wait as soon as you answer it. Pressing
+  Escape or Ctrl+C in the pane clears the working mark at once instead of leaving it for two
+  minutes. If you had switched Claude Code's Signals off, it comes back on once with this
+  update; switch it off again in Settings → Agents if you prefer. Electron only, macOS and
+  Linux.
+
 - **An agent run by another agent no longer takes over its pane's status.** When Claude ran
   `codex exec` or `claude -p` from a tool call, the inner run could claim the pane, and the
   outer turn's end was then ignored. Panes now start through Deck's own startup files, which
