@@ -41,8 +41,9 @@ docs/plans/
 marketing/video/.frames/
 marketing/video/out/
 
-# Local agent configuration and worktree bookkeeping, per-machine.
-.claude/
+# Local agent configuration and worktree bookkeeping, per-machine. The skills link is shared.
+.claude/*
+!.claude/skills
 
 # Electron host build output + local run logs
 dist-electron/
