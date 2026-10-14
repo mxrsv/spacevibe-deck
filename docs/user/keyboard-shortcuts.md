@@ -67,6 +67,7 @@ unchanged. Nothing stops or restarts while it is open.
 | Toggle the side panel      | ⌘⇧J   | Ctrl+Shift+J |
 | File explorer              | ⌘⇧B   | Ctrl+Shift+B |
 | Token usage                | ⌘⇧U   | Ctrl+Shift+U |
+| Usage details page         | ⌘⇧R   | Ctrl+Shift+R |
 | Session history            | ⌘⇧Y   | Ctrl+Shift+Y |
 | Browser tab                | ⌘⇧I   | Ctrl+Shift+I |
 | Prompt Board               | ⌘⇧P   | Ctrl+Shift+P |

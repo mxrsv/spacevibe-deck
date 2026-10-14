@@ -765,3 +765,42 @@
   border: none;
   border-radius: 0;
 }
+
+/* ── Usage tab: the way into the details page (usage-dock-tab.tsx) ───────── */
+
+/* One quiet control above the summary. Right-aligned and muted so it reads as
+   a link out of the summary rather than a second heading (owner: minimal text). */
+.usage-dock__bar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 6px 10px 0;
+  flex-shrink: 0;
+}
+
+.usage-dock__details {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px 3px 8px;
+  border: 0;
+  border-radius: var(--radius-tab);
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--ui-font);
+  font-size: var(--type-meta);
+  cursor: pointer;
+  /* DL-21.5: state changes ride the shared motion pair. */
+  transition:
+    background var(--duration) var(--ease),
+    color var(--duration) var(--ease);
+}
+
+.usage-dock__details:hover {
+  background: var(--state-hover-bg);
+  color: var(--text-primary);
+}
+
+.usage-dock__details:focus-visible {
+  outline: 2px solid var(--text-muted);
+  outline-offset: 1px;
+}
