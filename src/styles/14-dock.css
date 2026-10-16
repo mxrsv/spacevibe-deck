@@ -7,16 +7,18 @@
    focus-visible is the standard 2px `--accent` outline (DL-21.3). The chips
    are icon-only, with their names retained in `aria-label` and said aloud —
    with their chords — by a §23 tooltip, which replaced the native `title` on
-   2026-08-19. They draw `DeckIcon` at `FEATURE_ICON` beside the panel toggle,
-   one rung up from chrome since the same day (DL-14.1–14.4). */
+   2026-08-19. They draw `DeckIcon` at `NAVIGATION_ICON`; the panel's hide
+   control remains a smaller secondary action (DL-14.2). */
 .dock-tabs {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--control-gap-navigation);
   margin-left: auto;
 }
 
 .dock-tabs__chip {
+  width: var(--control-size-navigation);
+  height: var(--control-size-navigation);
   color: var(--text-faint);
 }
 
@@ -167,15 +169,10 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  /* `--frame-h`, not a literal: the stage strip beside it is exactly that
-     tall, and the two rows sit side by side across one seam. At 28px the
-     dock's hairline landed 5px above the strip's `--seam-recessed` line, so
-     the boundary between chrome and work area broke in the middle of the
-     window (owner, 2026-08-16). One token now moves both. */
-  height: var(--frame-h);
-  /* This file has no global box-sizing reset, and the strip solves the same
-     problem the same way: border-box keeps the seam off the height, so the
-     two hairlines land on the same pixel row rather than one pixel apart. */
+  /* Navigation targets need their own row; the native window frame keeps
+     its existing height. The dock body takes the remaining space. */
+  height: calc(var(--control-size-navigation) + 2 * var(--control-gap-navigation));
+  /* Include the seam in the authored height; the app has no global reset. */
   box-sizing: border-box;
   padding: 0 4px;
   border-bottom: 1px solid var(--hair);
@@ -330,7 +327,7 @@
 }
 
 /* Design §4.2: `.asr-cluster__add`'s box exactly, because it solves exactly
-   this problem one row height up. NOT `.iconbtn` — its 24px box overflows a
+   this problem one row height up. NOT `.iconbtn` — its 28px box overflows a
    22px row by 1px above and below, and `ROW_HEIGHT` is the constant every
    index in the virtual list is computed from, so the row cannot grow. The
    `padding: 0` here is load-bearing: the UA gives every button 1px 6px, which

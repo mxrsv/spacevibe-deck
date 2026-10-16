@@ -2,7 +2,7 @@ import deckLogoUrl from "../../.github/assets/icon.svg";
 import { Plus, SidebarSimple } from "@phosphor-icons/react";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef } from "preact/hooks";
-import { CHROME_ICON, DeckIcon } from "./controls/deck-icon";
+import { ACTION_ICON, CHROME_ICON, DeckIcon } from "./controls/deck-icon";
 import { createNewPaneDragController, type NewPaneDropDeps } from "./new-pane-drag";
 import { appVersion } from "../updater/app-version";
 import { getDesktopEnvironment } from "../lib/platform";
@@ -26,7 +26,7 @@ interface SidebarToggleProps {
  * drives it from settings — one component, one look, two owners.
  *
  * `collapsed` drives the label and `aria-pressed` and NOTHING visual (DL-21.8):
- * a hidden sidebar is a change to the whole window, so painting the 24px button
+ * a hidden sidebar is a change to the whole window, so painting the button
  * as well said it twice. The ARIA state is the only readout a screen reader
  * gets, which is why it stays.
  */
@@ -41,7 +41,7 @@ export function SidebarToggle({ collapsed, onToggle }: SidebarToggleProps) {
       title={label}
       onClick={onToggle}
     >
-      <DeckIcon icon={SidebarSimple} size={CHROME_ICON} />
+      <DeckIcon icon={SidebarSimple} size={ACTION_ICON} />
     </button>
   );
 }

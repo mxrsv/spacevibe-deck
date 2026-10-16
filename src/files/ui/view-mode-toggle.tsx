@@ -23,7 +23,7 @@ import {
   tooltipTriggerProps,
   useTooltipVisibility,
 } from "../../ui/controls/action-tooltip";
-import { DeckIcon, FEATURE_ICON } from "../../ui/controls/deck-icon";
+import { ACTION_ICON, DeckIcon } from "../../ui/controls/deck-icon";
 import type { ViewMode } from "../markdown-policy";
 
 export interface ViewModeToggleProps {
@@ -52,7 +52,7 @@ export function ViewModeToggle({ mode, onToggle }: ViewModeToggleProps) {
         {...tooltipTriggerProps(tooltip, ref)}
         onClick={onToggle}
       >
-        <DeckIcon icon={rendered ? CodeSimple : Article} size={FEATURE_ICON} />
+        <DeckIcon icon={rendered ? CodeSimple : Article} size={ACTION_ICON} />
       </button>
       {tooltip.anchor !== null && (
         <ActionTooltip

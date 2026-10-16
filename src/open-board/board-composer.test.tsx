@@ -289,48 +289,33 @@ describe("BoardComposer", () => {
     expect(event.defaultPrevented).toBe(false);
   });
   it.each([
-    ["Create workspace…", "onCreateWorkspace"],
-    ["Create worktree…", "onCreateWorktree"],
-    ["Resume a session…", "onBrowseSessions"],
+    ["Create workspace", "onCreateWorkspace"],
+    ["Create worktree", "onCreateWorktree"],
+    ["Resume a session", "onBrowseSessions"],
     ["Manage agents", "onManageAgents"],
-  ] as const)("keeps %s available through More and closes after activation", (label, callback) => {
+  ] as const)("puts %s in the folder row as an icon button", (label, callback) => {
     const action = vi.fn();
     mount({ promptStaging: false, [callback]: action });
-    const menu = host.querySelector<HTMLDetailsElement>(".nt-board__more")!;
-    expect(menu.open).toBe(false);
-    menu.querySelector("summary")!.click();
-    expect(menu.open).toBe(true);
-    const button = Array.from(menu.querySelectorAll("button")).find(
-      (entry) => entry.textContent?.trim() === label,
-    )!;
+    const row = host.querySelector(".nt-agent-launcher__destination")!;
+    const button = row.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!;
+    expect(button.textContent?.trim()).toBe("");
     button.click();
     expect(action).toHaveBeenCalledTimes(1);
-    expect(menu.open).toBe(false);
+    expect(host.querySelector(".nt-board__more")).toBeNull();
     expect(host.querySelector(".nt-board__shortcuts")).toBeNull();
   });
 
-  it("dismisses More on Escape without forwarding it to the board", () => {
+  it("shows the action name in a tooltip on focus", () => {
     mount({ promptStaging: false });
-    const menu = host.querySelector<HTMLDetailsElement>(".nt-board__more")!;
-    const trigger = menu.querySelector("summary")!;
-    trigger.click();
-    const event = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
-    const outside = vi.fn();
-    host.addEventListener("keydown", outside);
-    menu.querySelector("button")!.dispatchEvent(event);
-    expect(menu.open).toBe(false);
-    expect(document.activeElement).toBe(trigger);
-    expect(event.defaultPrevented).toBe(true);
-    expect(outside).not.toHaveBeenCalled();
+    const button = host.querySelector<HTMLButtonElement>('[aria-label="Manage agents"]')!;
+    act(() => button.focus());
+    expect(host.querySelector('[role="tooltip"]')?.textContent).toBe("Manage agents");
   });
 
-  it("does not open More while a launch is pending", () => {
+  it("disables the folder-row actions while a launch is pending", () => {
     mount({ promptStaging: false, pending: "opening-agent" });
-    const menu = host.querySelector<HTMLDetailsElement>(".nt-board__more")!;
-    menu.querySelector("summary")!.click();
-    expect(menu.open).toBe(false);
-    expect(Array.from(menu.querySelectorAll("button")).every((button) => button.disabled)).toBe(
-      true,
-    );
+    const buttons = [...host.querySelectorAll<HTMLButtonElement>(".nt-board__actions button")];
+    expect(buttons.length).toBeGreaterThan(0);
+    expect(buttons.every((button) => button.disabled)).toBe(true);
   });
 });

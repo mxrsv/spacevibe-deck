@@ -127,9 +127,12 @@
   --md-h3: calc(var(--type-body) + 2px);
   --md-measure: 72ch;
 
-  /* DL-18: the single command row. 34px carries a 26px control comfortably
+  /* DL-18: the single command row. 34px carries a 28px control comfortably
      and clears the macOS traffic lights, which need ~28px of vertical room. */
   --frame-h: 34px;
+  --control-size-action: 28px;
+  --control-size-navigation: 24px;
+  --control-gap-navigation: 4px;
   /* DL-30.2: the migration notice's row. Taller than the frame row because it
      carries a sentence rather than controls, and it is the one surface in the
      window whose whole job is to be read. */

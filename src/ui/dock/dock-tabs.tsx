@@ -5,7 +5,7 @@ import {
   useTooltipVisibility,
   tooltipTriggerProps,
 } from "../controls/action-tooltip";
-import { FEATURE_ICON, DeckIcon } from "../controls/deck-icon";
+import { NAVIGATION_ICON, DeckIcon } from "../controls/deck-icon";
 import type { DockTabDescriptor, DockTabId } from "./dock-tab-registry";
 
 interface DockTabsProps {
@@ -53,7 +53,7 @@ function DockTabChip({ item, active, onSelect }: DockTabChipProps) {
         {...tooltipTriggerProps(tooltip, ref)}
         onClick={() => onSelect(item.id)}
       >
-        <DeckIcon icon={item.icon} size={FEATURE_ICON} filled />
+        <DeckIcon icon={item.icon} size={NAVIGATION_ICON} filled />
       </button>
       {tooltip.anchor !== null && (
         <ActionTooltip

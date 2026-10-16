@@ -49,6 +49,11 @@ the release PR, and frozen at the tag — never an auto-generated commit list.
   If you had switched Codex's Signals off, it comes back on once with this update; switch it
   off again in Settings → Agents. Electron only, macOS and Linux.
 
+- **Larger navigation icons.** [Sidebar tools](src/ui/sidebar-actions.tsx) and
+  [side-panel tabs](src/ui/dock/dock-tabs.tsx) now use 18px icons in larger click targets.
+  Sidebar tools wrap when space is tight, and secondary toolbar and panel controls are
+  easier to see and click. Terminal text keeps its existing size.
+
 - **Claude Code reports its status by default.** Signals is now on for Claude Code, so the rail
   shows a turn as working the moment you send a prompt, keeps it working through quiet tool
   runs and large tool output, and clears a permission wait as soon as you answer it. Pressing

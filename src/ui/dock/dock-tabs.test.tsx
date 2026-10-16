@@ -82,8 +82,7 @@ describe("DockTabs", () => {
     getTabs().forEach((tab) => {
       const icon = tab.querySelector("svg.deck-icon");
       expect(icon).not.toBeNull();
-      // `FEATURE_ICON`, one rung up from chrome since 2026-08-19 (DL-14.2):
-      // these three chips are feature entry points, not tab-bar furniture.
+      // Main surface navigation stays larger than secondary action controls.
       expect(icon?.getAttribute("width")).toBe("15");
     });
   });

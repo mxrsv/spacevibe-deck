@@ -96,7 +96,7 @@ describe("DeckIcon", () => {
   });
 
   it("draws at each control scale the chrome uses", () => {
-    for (const size of [13, 14, 15, 16] as const) {
+    for (const size of [13, 14, 15, 16, 18] as const) {
       act(() => render(<DeckIcon icon={Trash} size={size} />, host));
 
       const svg = host.querySelector("svg");

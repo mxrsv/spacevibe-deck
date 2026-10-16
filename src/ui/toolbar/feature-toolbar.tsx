@@ -6,7 +6,7 @@ import {
   useTooltipVisibility,
   tooltipTriggerProps,
 } from "../controls/action-tooltip";
-import { CHROME_ICON, DeckIcon, FEATURE_ICON, type DeckIconSize } from "../controls/deck-icon";
+import { ACTION_ICON, DeckIcon } from "../controls/deck-icon";
 import { isUnavailable, unavailableReason, type ToolbarItem } from "./toolbar-item";
 import { TOOLBAR_GAP, fitToolbarItems } from "./toolbar-overflow";
 import { ToolbarOverflowMenu, type MenuAnchor } from "./toolbar-overflow-menu";
@@ -35,12 +35,9 @@ interface ToolbarControlProps {
   /** Lifted only when the parent has to anchor a surface to this control. */
   readonly controlRef?: RefObject<HTMLButtonElement>;
   /**
-   * Presentation overrides for the one control this file itself constructs —
-   * `More`, which draws at `FEATURE_ICON` and solid (DL-14.1's surface-scoped
-   * `filled`, DL-14.2's role widening). They live here rather than on
-   * `ToolbarItem` because no caller-supplied action gets to choose them.
+   * The `More` control draws solid (DL-14.1's surface-scoped `filled`).
+   * This stays here because no caller-supplied action chooses its weight.
    */
-  readonly iconSize?: DeckIconSize;
   readonly iconFilled?: boolean;
 }
 
@@ -52,12 +49,7 @@ interface ToolbarControlProps {
  * becomes unreachable for anyone not using a pointer. Activation is blocked
  * here instead, where the reason is also what the tooltip says.
  */
-function ToolbarControl({
-  item,
-  controlRef,
-  iconSize = CHROME_ICON,
-  iconFilled = false,
-}: ToolbarControlProps) {
+function ToolbarControl({ item, controlRef, iconFilled = false }: ToolbarControlProps) {
   const fallbackRef = useRef<HTMLButtonElement>(null);
   const ref = controlRef ?? fallbackRef;
   const tooltip = useTooltipVisibility();
@@ -98,7 +90,7 @@ function ToolbarControl({
           item.onActivate();
         }}
       >
-        <DeckIcon icon={item.icon} size={iconSize} filled={iconFilled} />
+        <DeckIcon icon={item.icon} size={ACTION_ICON} filled={iconFilled} />
       </button>
       {showTooltip && tooltip.anchor !== null && (
         <ActionTooltip
@@ -260,13 +252,7 @@ export function FeatureToolbar({
           {updateAction}
         </span>
       )}
-      {/* DL-14.2's role widening (owner, 2026-08-20): `More` is the entry
-          point to every pane action since DL-23.8, standing icon-only at the
-          strip's trailing end, so it draws at 15 like the dock header — the
-          glyph grew, the 24px `.iconbtn` box did not. */}
-      {menuItems.length > 0 && (
-        <ToolbarControl item={moreItem} controlRef={moreRef} iconSize={FEATURE_ICON} iconFilled />
-      )}
+      {menuItems.length > 0 && <ToolbarControl item={moreItem} controlRef={moreRef} iconFilled />}
     </>
   );
 

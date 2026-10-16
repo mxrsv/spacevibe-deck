@@ -18,7 +18,11 @@ async function main(): Promise<void> {
   await initRendererCrashReporting().catch((error: unknown) => {
     console.warn("Deck: crash reporting is unavailable", error);
   });
-  await initializeDesktopEnvironmentFromBackend();
+  const environment = await initializeDesktopEnvironmentFromBackend();
+  // On `:root`, not the shell: DesktopChrome's root props never update.
+  if (environment.isDevelopment === true) {
+    document.documentElement.dataset.devBuild = "";
+  }
   // Read before anything renders (spec §9.2): deciding inside App's mount
   // effect would paint the Open board for one frame in a window whose whole
   // job is to show an adopted pane.

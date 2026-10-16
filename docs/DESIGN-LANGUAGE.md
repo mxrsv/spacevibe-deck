@@ -483,13 +483,15 @@ Functional icons come from one package, `@phosphor-icons/react`, drawn through o
     mirrored. The class is Deck's own `.deck-icon`, never a vendor name.
   - Why: weight lives in path data, not an attribute, so `deck-icon.test.tsx` compares drawn
     output against the library's `bold` / `fill`, and `dock-tabs.test.tsx` pins the dock icons.
-- **DL-14.2** Four sizes are exported from `deck-icon.tsx` and used by name: `CHROME_ICON` 13
-  (tab bar, titlebar), `ROW_ICON` 14 (config-row and popover actions), `BOARD_ICON` 15 (Open
-  Board rows) and `RAIL_ICON` 16 (the `More` menu's rows, DL-23.9). `FEATURE_ICON` is the same 15
-  for entry-point controls: the dock header's tab chips and panel toggle, and the toolbar's `More`
-  trigger (DL-23.8). Their `.iconbtn` box stays 24px; the stage-strip panel toggle and the
-  external-app split-button's caret stay at `CHROME_ICON`. The control sets padding and geometry,
-  never the icon.
+- **DL-14.2** Sizes are exported from [`deck-icon.tsx`](../src/ui/controls/deck-icon.tsx)
+  and used by role: `CHROME_ICON` 13 for compact inline glyphs, `ROW_ICON` 14 for config and
+  popover rows, `BOARD_ICON` / `FEATURE_ICON` 15 for board and workspace identity marks, and
+  `RAIL_ICON` 16 for menu rows. `ACTION_ICON` 16 draws standalone secondary controls: sidebar
+  and dock toggles, toolbar actions including `More`, and the markdown view toggle. Their
+  base `.iconbtn` target is 28px. `NAVIGATION_ICON` 15 draws sidebar tools (including the
+  collapsed `Tools` button) and dock tabs in 24px targets with 4px gaps. The target sizes
+  come from [`01-tokens.css`](../src/styles/01-tokens.css); compact embedded controls may
+  retain their surface-specific boxes. The control sets padding and geometry, never the icon.
 - **DL-14.3** CSS does not set `width`, `height`, `fill`, `stroke` or `stroke-width` on an icon:
   those declarations beat SVG attributes and silently disable DL-14.1, and a stray `fill` erases
   the icon. Colour is `color`, reaching the icon through `currentColor`.
@@ -772,14 +774,14 @@ covering it; the file explorer is the resident instance.
   no shadow, gradient or second rule. The panel stands on the stage's `--bg`, so that
   hairline alone separates the regions; only the navigation column has its own colour
   (DL-18.7).
-- **DL-19.3** The header is the tab row (DL-19.7), built from the window's own controls at
-  the tab bar's 13px chrome icon size (DL-14.2). It is `--frame-h` tall with
-  `box-sizing: border-box`, closing on the same pixel row as the stage strip beside it. A
+- **DL-19.3** The header is the tab row (DL-19.7), with 15px navigation icons and a 16px
+  hide action (DL-14.2). Its 32px height contains the 24px navigation targets and their
+  vertical breathing room, with `box-sizing: border-box`; the stage strip keeps `--frame-h`.
+  The [header styles](../src/styles/14-dock.css) derive its height from the control tokens. A
   shown column carries its hide control at its outer edge, ending the tab row at the
   window's right edge short of the Windows caption buttons' footprint (DL-18.4); the stage
   strip carries the control only while the column is gone, and `App` gates that mount on the
   panel being absent ([`DockPanel`](../src/ui/dock/dock-panel.tsx)).
-  Why: a 28px header once landed its hairline 5px above the strip's.
 - **DL-19.4** Width is set by dragging the seam, persists as an ordinary setting and is
   clamped to a min and max; the floor is 360px. The drag target is 9px wide and paints
   nothing at rest; hovered, or during a drag, it lights the panel's hairline in the accent
@@ -842,7 +844,7 @@ covering it; the file explorer is the resident instance.
 - **DL-19.11** The diff column is the Changes list's transient second docked column. It
   stands directly left of the Explorer and follows DL-19.1 and DL-19.2: the grid's right inset
   is the dock plus the column, with one `--hair` seam on its inner edge. Its header is
-  `--frame-h` tall like DL-19.3 and names the file, its status mark and its counts, then
+  `--frame-h` tall and names the file, its status mark and its counts, then
   `2/5`, ‹ ›, Open file and ×, icon-only with DL-23.10 tooltips; the directory and the status
   word live in tooltips. DL-19.5's status line sits under it. Its width is half the space
   left of the Explorer, at most 960px; when that half is under 400px the column lies over the
@@ -1063,7 +1065,7 @@ shadow.
 - **DL-27.13** Retired. Replaced by DL-27.28.
 - **DL-27.14** On Electron the identity row (`toggle → logo → Deck`) is followed by a create row
   outside the scrolling list: three equal 24px buttons reading `Worktree`, `Folder`, `Agent`
-  ([`rail-create-row.tsx`](../src/ui/rail-create-row.tsx)), in `--type-body` with `CHROME_ICON`
+  ([`rail-create-row.tsx`](../src/ui/rail-create-row.tsx)), in `--type-body` with `ROW_ICON`
   and DL-23 tooltips that name the target. `Worktree` and `Folder` carry a `--hair` outline.
   `Agent` is the primary verb: last in DOM order so focus follows the eye, drawing `Plus` on the
   launcher's filled skin (`--text-primary` ground, `--bg` label). `Agent` opens the launch page
@@ -1221,14 +1223,16 @@ shadow.
 
 ## 28. The rail's action footer
 
-The foot of the Electron sidebar rail is one row of six icon buttons, below the project list
+The foot of the Electron sidebar rail holds six icon buttons, below the project list
 and above the §33 usage summary, which closes the rail. The frozen Tauri rail and top-tab
 mode do not mount the row ([`SidebarActions`](../src/ui/sidebar-actions.tsx)).
 
 - **DL-28.1** The row is pinned below the scrolling workspace list, never inside the scroll
   region, so it stays in reach of the surfaces it opens.
-- **DL-28.2** The six buttons are `RAIL_ICON`-sized, in this order: Session history, Token
-  usage, Explorer, Prompts, Browser, Settings. Each has DL-23's tooltip (name and chord)
+- **DL-28.2** The six buttons use `NAVIGATION_ICON` (15px) in 24px targets, in this order:
+  Session history, Token usage, Explorer, Prompts, Browser, Settings. The
+  [tools row](../src/styles/15-rail-footer.css) uses 4px gaps and wraps at narrow widths
+  instead of shrinking the targets. Each has DL-23's tooltip (name and chord)
   opening above the button (DL-23.4). Hover takes DL-21.2's wash and keyboard focus DL-21.3's
   outline; an action that cannot run follows DL-23.6.
 - **DL-28.3** The row carries everything that is not an operation on the focused pane: the
@@ -1344,7 +1348,10 @@ The launcher is the compact launch page plus the Open Board's agent cards, shari
   [board](../src/open-board/board-composer.tsx) shows the launch page's compact cards (logo, name,
   an arrow press named `Run` by its `aria-label`) under the workspace popover (DL-13.1), with
   recent workspaces as a quieter second rhythm below. Choosing or dropping a folder sets context
-  and never starts a process; Run opens the chosen agent in that folder. With staged prompts
+  and never starts a process; Run opens the chosen agent in that folder. The secondary actions
+  (`Create workspace`, `Create worktree`, `Resume a session`, `Manage agents`) are icon-only
+  `nt-icon-action` buttons at the right of the folder row, each with a DL-23 tooltip; host-only
+  ones are omitted (DL-32.5). With staged prompts
   enabled the [composer](../src/launcher/launcher-fields.tsx) stays visible instead.
 - **DL-32.2** The context toolbar prints identity, not field labels: folder glyph + name for a
   workspace, logo + name for an agent. `Workspace`, `Agent`, `Model` and `Effort` are accessible

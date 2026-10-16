@@ -6,16 +6,13 @@ import {
   useTooltipVisibility,
   tooltipTriggerProps,
 } from "../controls/action-tooltip";
-import { CHROME_ICON, DeckIcon, type DeckIconSize } from "../controls/deck-icon";
+import { ACTION_ICON, DeckIcon, type DeckIconSize } from "../controls/deck-icon";
 
 interface DockToggleProps {
   readonly open: boolean;
   /**
-   * `CHROME_ICON` unless a mount says otherwise. Explicit rather than derived
-   * from `open`, which happens to correlate: the dock header draws the larger
-   * glyph because it is a cluster of feature entry points (DL-14.2), not
-   * because the column is open, and keying geometry off state would make the
-   * next mount's size an accident.
+   * `ACTION_ICON` unless a specimen explicitly auditions another size.
+   * Opening or closing the panel never changes its toggle's geometry.
    */
   readonly size?: DeckIconSize;
   onToggle(): void;
@@ -44,7 +41,7 @@ interface DockToggleProps {
  * from settings. `shortcutLabel` reads the keymap during render, which is how
  * a rebind reaches the tooltip.
  */
-export function DockToggle({ open, size = CHROME_ICON, onToggle }: DockToggleProps) {
+export function DockToggle({ open, size = ACTION_ICON, onToggle }: DockToggleProps) {
   const ref = useRef<HTMLButtonElement>(null);
   const tooltip = useTooltipVisibility();
   const label = open ? "Hide the side panel" : "Show the side panel";

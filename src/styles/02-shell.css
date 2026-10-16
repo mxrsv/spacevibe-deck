@@ -127,6 +127,19 @@
   font: 700 var(--type-micro) / 1 var(--ui-font);
 }
 
+/* An unpackaged build wears a red frame so it is never mistaken for the
+   installed app, on screen or on a stream. `inset: 0` with no width or height
+   keeps the border inside the viewport (no box-sizing reset here, and one
+   pixel of overflow scrolls the window); clicks pass straight through. */
+:root[data-dev-build]::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  border: 3px solid var(--red);
+  pointer-events: none;
+}
+
 /* DL-27.14: keep the launcher above the project scrollport. */
 .sidebar-launcher {
   flex: none;

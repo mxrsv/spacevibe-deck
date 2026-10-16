@@ -94,18 +94,22 @@ const SOLID_ICONS: ReadonlySet<Icon> = new Set<Icon>([
 /** The component type every surface passes in — one import, not the library's. */
 export type DeckIconComponent = Icon;
 
-/** The sizes chrome draws at: chrome 13, compact row 14, feature/board 15, rail 16. */
-export type DeckIconSize = 13 | 14 | 15 | 16;
+/** Inline glyphs stay compact; standalone actions and navigation have their own roles. */
+export type DeckIconSize = 13 | 14 | 15 | 16 | 18;
 
-/** Window chrome — the tab bar and the titlebar's action cluster. */
+/** Compact inline glyphs in tab bars, tree rows and labelled controls. */
 export const CHROME_ICON: DeckIconSize = 13;
+/** Standalone secondary actions; compact inline row glyphs keep CHROME_ICON. */
+export const ACTION_ICON: DeckIconSize = 16;
+/** Main surface navigation in the sidebar tools and dock tabs. */
+export const NAVIGATION_ICON: DeckIconSize = 15;
 /** Compact actions inside a config row or a popover row. */
 export const ROW_ICON: DeckIconSize = 14;
-/** Prominent feature entry points, kept visibly larger than their row text. */
+/** Compact feature marks such as the workspace identity beside its row text. */
 export const FEATURE_ICON: DeckIconSize = 15;
 /** Open Board rows, which sit one step larger than a settings row. */
 export const BOARD_ICON: DeckIconSize = 15;
-/** The settings rail, the largest icon the chrome draws. */
+/** Menu and settings rows; deliberately smaller than standalone navigation. */
 export const RAIL_ICON: DeckIconSize = 16;
 
 /**

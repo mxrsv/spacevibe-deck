@@ -1,0 +1,525 @@
+/* PROTOTYPE — Dev servers mock (dev-servers-mock-*.tsx). Throwaway.
+   `.dsm-*` is the mock's own chrome, built from the app's tokens only: flat
+   surfaces, 1px hairlines, no shadow, no blur, no looping motion (DL-1.2/1.3).
+   Green = on (DL-3.2); red only for real errors; Unknown is faint, never
+   yellow, because nobody has to act on it. */
+
+.dsm-shell {
+  display: contents;
+}
+
+/* ── body ─────────────────────────────────────────────────────────────── */
+
+.dsm {
+  container-type: inline-size;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0 0 12px;
+  font-family: var(--ui-font);
+  color: var(--text-primary);
+}
+
+.dsm-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--dsm-surface, var(--sidebar-bg));
+}
+
+.dsm-scope {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px 8px 4px 12px;
+}
+
+.dsm-scope__ico {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.dsm-scope__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--type-body);
+  font-weight: 600;
+}
+
+.dsm-scope__branch {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--type-micro);
+  color: var(--text-faint);
+}
+
+/* DL-1.4: a native select behind a styled pill. */
+.dsm-select {
+  position: relative;
+  flex: none;
+  margin-left: auto;
+}
+
+.dsm-select select {
+  appearance: none;
+  box-sizing: border-box;
+  padding: 3px 8px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-tab);
+  background: transparent;
+  color: var(--text-primary);
+  font: var(--type-meta) / 1.2 var(--ui-font);
+  cursor: pointer;
+  transition: border-color var(--duration) var(--ease);
+}
+
+.dsm-select select:hover {
+  border-color: var(--hair-strong);
+}
+
+.dsm-select select:focus-visible,
+.dsm-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.dsm-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* DL-19.5: the one status line — faint, red when it reports a failure. */
+.dsm-status {
+  margin: 0;
+  padding: 0 12px 6px;
+  min-height: 16px;
+  font-size: var(--type-micro);
+  color: var(--text-faint);
+  border-bottom: 1px solid var(--hair);
+}
+
+.dsm-status[data-tone="error"] {
+  color: var(--red);
+}
+
+.dsm .load-error {
+  margin: 6px 8px 0;
+}
+
+.dsm-list {
+  padding: 4px 4px 0;
+}
+
+.dsm-group + .dsm-group {
+  margin-top: 6px;
+}
+
+.dsm-group__label {
+  margin: 0;
+  padding: 8px 8px 3px;
+  font: 600 var(--type-meta) / 1.2 var(--ui-font);
+  color: var(--text-muted);
+}
+
+.dsm-rows {
+  display: grid;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ── row ──────────────────────────────────────────────────────────────── */
+
+.dsm-row {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  padding: 7px 8px;
+  border-radius: var(--radius-control);
+}
+
+.dsm-row:hover {
+  background: var(--state-hover-bg);
+}
+
+.dsm-mark {
+  box-sizing: border-box;
+  align-self: start;
+  width: 8px;
+  height: 8px;
+  margin-top: 5px;
+  border-radius: 50%;
+  border: 1.5px solid var(--text-faint);
+}
+
+/* Shape carries the state as well as colour: filled, hollow, dashed. */
+.dsm-mark[data-state="running"] {
+  background: var(--green);
+  border-color: var(--green);
+}
+
+.dsm-mark[data-state="unknown"] {
+  border-style: dashed;
+}
+
+.dsm-row__body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dsm-row__line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dsm-row__label {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--type-body);
+  font-weight: 600;
+}
+
+.dsm-row__kind {
+  flex: 0 10000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--type-micro);
+  color: var(--text-faint);
+}
+
+.dsm-row__state {
+  flex: none;
+  margin-left: auto;
+  font-size: var(--type-micro);
+  color: var(--text-muted);
+}
+
+.dsm-row__url {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--type-meta);
+  color: var(--text-muted);
+}
+
+.dsm-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  min-width: 0;
+  font-size: var(--type-micro);
+  color: var(--text-faint);
+}
+
+.dsm-row__meta > [data-tone="error"] {
+  color: var(--red);
+}
+
+.dsm-row[data-state="stopped"] .dsm-row__label,
+.dsm-row[data-state="stopped"] .dsm-row__url,
+.dsm-row[data-state="unknown"] .dsm-row__url {
+  color: var(--text-faint);
+}
+
+/* ── row actions: one primary pill + a quiet icon cluster ─────────────── */
+
+.dsm-row__actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.dsm-icon {
+  width: 24px;
+  height: 24px;
+}
+
+/* DL-25.5's skin: the quiet bordered pill. */
+.dsm-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: 2px;
+  padding: 3px 8px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-tab);
+  background: transparent;
+  color: var(--text-primary);
+  font: var(--type-meta) / 1.2 var(--ui-font);
+  cursor: pointer;
+  transition:
+    color var(--duration) var(--ease),
+    border-color var(--duration) var(--ease);
+}
+
+.dsm-pill:hover {
+  border-color: var(--hair-strong);
+  color: var(--accent);
+}
+
+.dsm-pill:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* DL-23.6: unavailable, not disabled — still focusable, quiet, no hover. */
+.dsm-pill.is-unavailable,
+.dsm-pill.is-unavailable:hover {
+  border-color: var(--hair);
+  color: var(--text-faint);
+  cursor: default;
+}
+
+/* Narrow column: the actions drop under the text instead of squeezing it. */
+@container (max-width: 330px) {
+  .dsm-row {
+    grid-template-columns: 10px minmax(0, 1fr);
+    row-gap: 4px;
+  }
+
+  .dsm-row__actions {
+    grid-column: 2;
+  }
+
+  .dsm-row__kind {
+    display: none;
+  }
+}
+
+/* ── empty ────────────────────────────────────────────────────────────── */
+
+.dsm-empty {
+  padding: 14px 12px;
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+
+.dsm-empty__title,
+.dsm-empty__hint {
+  margin: 0;
+  font-size: var(--type-body);
+  color: var(--text-muted);
+}
+
+.dsm-empty__hint {
+  font-size: var(--type-meta);
+  color: var(--text-faint);
+}
+
+.dsm-link {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: var(--type-meta) / 1.2 var(--ui-font);
+  cursor: pointer;
+}
+
+/* ── variant B: the popover (DL-13.1, same frame as `.attn-pop`) ──────── */
+
+.dsm-chip {
+  -webkit-app-region: no-drag;
+}
+
+.dsm-chip__dot {
+  position: relative;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--green);
+}
+
+.dsm-chip__dot[data-tone="failed"] {
+  background: var(--red);
+}
+
+/* PROPOSAL — needs a DL-1.2 amendment before it ships (owner asked for a
+   looping "live" mark on 2026-10-09; DL-1.2 allows only two scoped loops).
+   Cost kept as small as the rule's own precedent, DL-27.3's `asked` ripple: one
+   element, `transform` + `opacity` only, a 1.8s loop that exists only while a
+   server is running in the shown worktree, and a still dot under reduced
+   motion (DL-1.5). Nothing else on the chip moves. */
+@media (prefers-reduced-motion: no-preference) {
+  .dsm-chip__dot[data-tone="running"]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: var(--green);
+    opacity: 0;
+    animation: dsm-live 1.8s ease-out infinite;
+  }
+}
+
+@keyframes dsm-live {
+  0% {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(3);
+  }
+}
+
+.dsm-pop {
+  position: fixed;
+  z-index: 100;
+  box-sizing: border-box;
+  --dsm-surface: var(--chrome-2);
+  width: 360px;
+  max-width: calc(100vw - 16px);
+  padding: 4px 0 0;
+  overflow-y: auto;
+  border-radius: var(--radius-surface);
+  background: var(--chrome-2);
+  box-shadow: inset 0 0 0 1px var(--seam-raised);
+  -webkit-app-region: no-drag;
+}
+
+.dsm-pop__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 12px 0;
+  font: 600 var(--type-body) / 1.2 var(--ui-font);
+  color: var(--text-primary);
+}
+
+/* ── stage stand-in: what the simulated actions did ───────────────────── */
+
+.dsm-stage {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  height: 100%;
+  padding: 28px;
+  background: var(--bg);
+  color: var(--text-muted);
+  font: var(--type-body) / 1.4 var(--ui-font);
+}
+
+.dsm-stage p {
+  display: flex;
+  gap: 12px;
+  margin: 0;
+}
+
+.dsm-stage__k {
+  flex: none;
+  width: 120px;
+  color: var(--text-faint);
+}
+
+.dsm-stage__note {
+  margin-top: 8px;
+  color: var(--text-faint);
+  font-size: var(--type-meta);
+}
+
+/* ── gallery chrome (announces itself, per specimen.tsx) ──────────────── */
+
+.dsm-harness {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border: 1px dashed var(--gx-line);
+  border-radius: 6px;
+  font: 12px/1.3 var(--gx-mono);
+  color: var(--gx-text);
+}
+
+.dsm-harness__note {
+  margin: 0;
+  color: var(--gx-dim);
+}
+
+.dsm-harness__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.dsm-harness label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dsm-harness select,
+.dsm-harness button {
+  font: inherit;
+  color: var(--gx-bright);
+  background: transparent;
+  border: 1px solid var(--gx-line);
+  border-radius: 4px;
+  padding: 3px 8px;
+}
+
+.dsm-harness button {
+  cursor: pointer;
+}
+
+.dsm-harness__log {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--gx-dim);
+}
+
+.dsm-switcher {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 10px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: var(--text-primary);
+  color: var(--bg);
+  font: 600 12px/1 var(--ui-font);
+}
+
+.dsm-switcher button {
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}

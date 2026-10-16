@@ -20,7 +20,6 @@
 import { dockCollapseArmed, dockWidthLive } from "../../files/file-surface-store";
 import type { DockTab } from "../../settings/settings-schema";
 import { DOCK_DRAG_BOUNDS, resolvePanelDrag } from "../panel-resize";
-import { FEATURE_ICON } from "../controls/deck-icon";
 import { DockTabs } from "./dock-tabs";
 import { DockToggle } from "./dock-toggle";
 import type { DockTabDescriptor } from "./dock-tab-registry";
@@ -155,11 +154,7 @@ export function DockPanel(props: DockPanelProps) {
           `toggle-dock` action, which owns the focus guard. */}
       <div class="dock-panel__header">
         <DockTabs items={props.tabs} active={props.activeTab} onSelect={props.onSelectTab} />
-        {/* DL-14.2, 2026-08-19: the header's controls draw at
-            `FEATURE_ICON`, one rung up from chrome. The stage-strip mount of
-            this same component keeps `CHROME_ICON`, where it stands beside
-            the toolbar's own 13px glyphs. */}
-        <DockToggle open size={FEATURE_ICON} onToggle={props.onClose} />
+        <DockToggle open onToggle={props.onClose} />
       </div>
       <div class="dock-panel__body">{props.children}</div>
     </aside>

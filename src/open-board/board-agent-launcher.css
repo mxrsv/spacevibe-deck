@@ -116,69 +116,21 @@
   font-size: var(--type-body);
   color: var(--text-muted);
 }
-/* DL-13.1 / DL-32.1: secondary actions stay behind one quiet disclosure. */
-.nt-board__more {
-  position: relative;
-  width: fit-content;
-  margin: 14px 0 0 auto;
-  font: 450 var(--type-meta)/1.4 var(--ui-font);
-}
-.nt-board__more summary {
+/* DL-32.1: secondary actions are icon-only, right-aligned in the folder row. */
+.nt-board__actions {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
-  gap: 6px;
-  padding: 6px 0 6px 8px;
-  border-radius: var(--radius-control);
-  color: var(--text-muted);
-  cursor: pointer;
-  list-style: none;
+  gap: 2px;
+  margin-left: auto;
 }
-.nt-board__more summary::-webkit-details-marker {
-  display: none;
-}
-.nt-board__more summary:hover,
-.nt-board__more[open] summary {
-  color: var(--text-primary);
-}
-.nt-board__more summary[aria-disabled="true"] {
+.nt-board__actions .nt-icon-action:disabled {
   opacity: 0.5;
   cursor: default;
 }
-.nt-board__more-actions {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 4px);
-  z-index: 2;
-  display: grid;
-  gap: 2px;
-  width: min(240px, calc(100cqw - 48px));
-  padding: 5px;
-  border-radius: var(--radius-surface);
-  color: var(--text-primary);
-  background: var(--chrome-2);
-  box-shadow: inset 0 0 0 1px var(--seam-raised);
-}
-.nt-board__more-actions button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  padding: 9px 10px;
-  border: 0;
-  border-radius: var(--radius-control);
+.nt-board__actions .nt-icon-action:disabled:hover {
   background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.nt-board__more-actions button:hover:not(:disabled) {
-  background: var(--state-hover-bg);
-}
-.nt-board__more summary:focus-visible,
-.nt-board__more-actions button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  color: var(--text-muted);
 }
 /* Recents and the GitHub ask recede below the primary folder/agent choice. */
 .nt-board--agents .board-home__recents {

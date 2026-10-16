@@ -276,8 +276,11 @@
 }
 
 .iconbtn {
-  width: 24px;
-  height: 24px;
+  box-sizing: border-box;
+  width: var(--control-size-action);
+  height: var(--control-size-action);
+  padding: 0;
+  flex-shrink: 0;
   border: none;
   border-radius: var(--radius-control);
   background: transparent;
@@ -302,7 +305,7 @@
 
 /* DL-21.8, 2026-08-16: there is deliberately NO `.iconbtn.is-active` rule.
    An icon button that toggles a surface paints no active state — the surface
-   it opens is the readout, and a wash on a 24px button only repeats what the
+   it opens is the readout, and a wash on the button only repeats what the
    hidden sidebar, the open panel, the standing menu or the live inspect
    crosshair already say across the whole window. Earlier the same day this
    selector was recoloured from an `--accent` fill to the neutral

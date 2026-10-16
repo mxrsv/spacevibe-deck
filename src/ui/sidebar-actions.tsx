@@ -16,7 +16,7 @@ import {
   tooltipTriggerProps,
   useTooltipVisibility,
 } from "./controls/action-tooltip";
-import { DeckIcon, RAIL_ICON, type DeckIconComponent } from "./controls/deck-icon";
+import { DeckIcon, NAVIGATION_ICON, type DeckIconComponent } from "./controls/deck-icon";
 import { RailToolsMenu } from "./rail-tools-menu";
 import { isUnavailable, unavailableReason, type ToolbarItem } from "./toolbar/toolbar-item";
 import { toolbarLabel } from "./toolbar/toolbar-label";
@@ -146,7 +146,7 @@ function ToolButton({ item, tooltipSuppressed }: ToolButtonProps) {
           item.onActivate();
         }}
       >
-        <DeckIcon icon={item.icon} size={RAIL_ICON} />
+        <DeckIcon icon={item.icon} size={NAVIGATION_ICON} />
       </button>
       {showTooltip && tooltip.anchor !== null && (
         <ActionTooltip
@@ -202,7 +202,7 @@ function CollapsedTools(props: SidebarActionsProps) {
             setOpen({ trigger, rect: trigger.getBoundingClientRect() });
           }}
         >
-          <DeckIcon icon={SquaresFour} size={RAIL_ICON} />
+          <DeckIcon icon={SquaresFour} size={NAVIGATION_ICON} />
         </button>
         {open !== null && (
           <RailToolsMenu

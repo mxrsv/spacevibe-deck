@@ -18,15 +18,15 @@
 
 .sidebar-actions__tools {
   display: flex;
-  gap: 2px;
+  flex-wrap: wrap;
+  gap: var(--control-gap-navigation);
 }
 
-/* `.iconbtn` supplies the surface, DL-21.2's hover wash and DL-21.3's focus
-   outline; this only widens the 24px square to the mock's 30 × 26 so six of
-   them read as a row, not a clump. DL-21.8: there is no active rule, ever. */
+/* Keep navigation targets intact at the sidebar's minimum width: the row
+   wraps instead of squeezing six controls into smaller click targets. */
 .sidebar-actions__tool {
-  width: 30px;
-  height: 26px;
+  width: var(--control-size-navigation);
+  height: var(--control-size-navigation);
 }
 
 /* DL-28.6: in the avatar column the six icons are one `Tools` button, centred

@@ -3,6 +3,7 @@ import { launcherPendingLabel } from "../launcher/launcher-fields";
 import { quickAgentOptions } from "../settings/quick-agents";
 import { settings } from "../settings/settings-store";
 import type { BoardComposerProps } from "./board-composer";
+import { BoardActionIcons } from "./board-action-icons";
 import { WorkspacePicker } from "./workspace-picker";
 import "./board-agent-launcher.css";
 
@@ -35,6 +36,7 @@ export function BoardAgentLauncher(props: BoardComposerProps) {
         {props.canDropFolder ? (
           <span class="nt-agent-launcher__hint">or drop a folder here</span>
         ) : null}
+        <BoardActionIcons {...props} />
       </div>
       {!props.agentsResolved ? <p role="status">Looking for installed agents…</p> : null}
       {props.agentsResolved && runnable.length === 0 ? (

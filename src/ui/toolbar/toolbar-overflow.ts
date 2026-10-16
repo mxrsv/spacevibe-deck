@@ -3,7 +3,7 @@ import { TOOLBAR_GROUP_ORDER, type ToolbarGroup, type ToolbarItem } from "./tool
 /**
  * Deciding what still fits, as arithmetic rather than as layout.
  *
- * The toolbar is made of controls whose size the design fixes — a 24px icon
+ * The toolbar is made of controls whose size the design fixes — a 28px icon
  * button, a 3px gap, an 11px hairline — so "does this row fit" is answerable
  * from a width and a list, with no measuring pass, no hidden-then-remeasure
  * flicker, and no dependency on a layout engine. That is also what makes it
@@ -12,7 +12,7 @@ import { TOOLBAR_GROUP_ORDER, type ToolbarGroup, type ToolbarItem } from "./tool
  */
 
 /** `.iconbtn` — one icon control, geometry owned by `styles.css`. */
-export const TOOLBAR_CONTROL_WIDTH = 24;
+export const TOOLBAR_CONTROL_WIDTH = 28;
 /** `.ftoolbar` gap between any two adjacent units. */
 export const TOOLBAR_GAP = 3;
 /** `.tabbar__sep` — the 1px hairline plus its 5px margins. */

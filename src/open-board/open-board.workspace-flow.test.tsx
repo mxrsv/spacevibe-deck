@@ -91,9 +91,7 @@ describe("OpenBoard create-workspace flow", () => {
   it("opens the create-workspace subview from the composer", async () => {
     await mount();
 
-    const trigger = [
-      ...host.querySelectorAll<HTMLButtonElement>(".nt-board__more-actions button"),
-    ].find((button) => button.textContent?.includes("Create workspace"));
+    const trigger = host.querySelector<HTMLButtonElement>('[aria-label="Create workspace"]');
     await act(async () => trigger?.click());
 
     expect(host.querySelector(".nt-create-workspace")).not.toBeNull();
@@ -103,9 +101,7 @@ describe("OpenBoard create-workspace flow", () => {
   it("creates, selects the folder, and returns to the composer", async () => {
     createWorkspaceMock.mockResolvedValue({ path: "/Users/dev/sandbox" });
     await mount();
-    const trigger = [
-      ...host.querySelectorAll<HTMLButtonElement>(".nt-board__more-actions button"),
-    ].find((button) => button.textContent?.includes("Create workspace"));
+    const trigger = host.querySelector<HTMLButtonElement>('[aria-label="Create workspace"]');
     await act(async () => trigger?.click());
 
     const name = host.querySelector<HTMLInputElement>('input[aria-label="Folder name"]');

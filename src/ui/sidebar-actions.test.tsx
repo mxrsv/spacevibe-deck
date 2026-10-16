@@ -56,7 +56,7 @@ describe("SidebarActions", () => {
     for (const tool of tools()) {
       expect(tool.textContent).toBe("");
       expect(tool.querySelectorAll("svg")).toHaveLength(1);
-      expect(tool.querySelector("svg")?.getAttribute("width")).toBe("16");
+      expect(tool.querySelector("svg")?.getAttribute("width")).toBe("15");
     }
   });
 

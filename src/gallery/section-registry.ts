@@ -54,6 +54,12 @@ const UsageReposSection = lazy(() =>
 const LaunchProfilesSection = lazy(() =>
   import("./sections/launch-profiles-section").then((m) => m.LaunchProfilesSection),
 );
+const DevServersMockSection = lazy(() =>
+  import("./sections/dev-servers-mock-section").then((m) => m.DevServersMockSection),
+);
+const DevServersPrototypeSection = lazy(() =>
+  import("./sections/dev-servers-prototype-section").then((m) => m.DevServersPrototypeSection),
+);
 
 export interface GallerySection {
   readonly id: string;
@@ -86,6 +92,8 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
     Section: SettingsDirectionSection,
   },
   { id: "chrome", label: "window chrome", Section: ChromeSection },
+  { id: "dev-servers", label: "dev servers · prototype", Section: DevServersPrototypeSection },
+  { id: "dev-servers-mock", label: "dev servers · A/B mock", Section: DevServersMockSection },
   { id: "matrix", label: "native detail matrix", Section: MatrixSection },
   { id: "navigation", label: "navigation", Section: NavigationSection },
   { id: "row-badge", label: "row badge", Section: RowBadgeSection },

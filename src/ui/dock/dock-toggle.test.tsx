@@ -73,12 +73,12 @@ describe("DockToggle", () => {
     expect(control().getAttribute("aria-describedby")).toBe(tip?.id);
   });
 
-  // DL-14.2: the dock header's cluster draws one rung up from chrome, and the
-  // stage-strip mount stays at 13 beside the toolbar's own glyphs. The size is
-  // a PROP, not a read of `open` — the two only happen to correlate today.
-  it("draws chrome-sized by default and larger when a mount asks", () => {
+  it("keeps the secondary-action size open or closed and accepts a specimen override", () => {
     act(() => render(<DockToggle open={false} onToggle={vi.fn()} />, host));
-    expect(control().querySelector("svg.deck-icon")?.getAttribute("width")).toBe("13");
+    expect(control().querySelector("svg.deck-icon")?.getAttribute("width")).toBe("16");
+
+    act(() => render(<DockToggle open onToggle={vi.fn()} />, host));
+    expect(control().querySelector("svg.deck-icon")?.getAttribute("width")).toBe("16");
 
     act(() => render(<DockToggle open={false} size={FEATURE_ICON} onToggle={vi.fn()} />, host));
     expect(control().querySelector("svg.deck-icon")?.getAttribute("width")).toBe("15");
