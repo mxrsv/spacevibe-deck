@@ -11,6 +11,13 @@ the release PR, and frozen at the tag — never an auto-generated commit list.
   (Ctrl+Shift+R on Windows and Linux) opens usage across the content area while the sidebar
   stays visible. Back or Escape returns to where you were; terminals keep running underneath.
 
+- **Usage leads with what you have left.** The Usage tab now opens on your remaining allowance:
+  one tile per limit window with the percentage left, a bar in the agent's colour and when it
+  resets, turning yellow at 30% and red at 15%. Below it, Estimated API cost shows each agent's
+  share as its own card, and the period you pick (Today, 7 days, 30 days, All) is highlighted.
+  The Usage page adds token totals, with what the cache saved, and a table of your models by
+  cost, share and tokens.
+
 - **Windows: Deck finds Claude Code, and agents you install while it runs.** Claude Code's
   Windows installer puts `claude.exe` in `%USERPROFILE%\.local\bin` without adding that folder
   to `PATH`, so Deck listed Codex as installed and Claude Code as missing. Deck now looks there
