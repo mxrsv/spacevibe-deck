@@ -15,9 +15,13 @@ import { settingsQuery, settingsTarget } from "../settings/settings-focus-store"
  */
 export const NOT_AVAILABLE_ON_WINDOWS = "Not available on Windows";
 
-/** Lowercase group label above a run of config rows (DL-4.2). */
+/**
+ * Lowercase group label above a run of config rows (DL-4.2). Its look is Tailwind
+ * utilities; `cfg-group` stays as the hook the contextual rules in `src/styles/` select
+ * and as the one place the weight is authored, which the weight policy tests read.
+ */
 export function ConfigGroup({ label }: { label: string }) {
-  return <div class="cfg-group">{label}</div>;
+  return <div class="cfg-group font-ui text-title text-muted pt-16 px-16 pb-6">{label}</div>;
 }
 
 type SettingKey = keyof Settings;
