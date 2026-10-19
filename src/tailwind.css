@@ -1,0 +1,8 @@
+/* SPIKE B0a. Utilities only, in a layer below every unlayered Deck rule, and no
+   preflight (Deck has no global reset and relies on that). */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+/* A representative set, about what a shadcn Button, Switch, Select, Dialog and Row use. */
+@source inline("flex inline-flex items-center justify-between justify-center gap-2 gap-4 gap-8 p-4 px-2 px-3 py-2 py-2.5 h-8 h-9 w-8 w-auto min-w-0 min-w-44 flex-1 shrink-0 truncate text-xs text-sm font-medium rounded-md rounded-lg border border-border bg-accent/50 text-muted-foreground hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50 disabled:pointer-events-none divide-y overflow-hidden transition-colors fixed inset-0 z-50 data-[state=open]:animate-in data-[state=closed]:animate-out outline-none whitespace-nowrap select-none cursor-pointer tabular-nums space-y-6 mb-8 mt-0.5 -space-x-1 size-4 aria-invalid:border-destructive");

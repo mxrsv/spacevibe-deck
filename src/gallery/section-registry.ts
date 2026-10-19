@@ -35,6 +35,7 @@ const PopoversSection = lazy(() =>
 );
 const RowsSection = lazy(() => import("./sections/rows-section").then((m) => m.RowsSection));
 const SeamSection = lazy(() => import("./sections/seam-section").then((m) => m.SeamSection));
+const SpikeProbeSection = lazy(() => import("../spike/probe").then((m) => ({ default: m.Probe })));
 const SettingsExploreSection = lazy(() =>
   import("./sections/settings-explore").then((m) => m.SettingsExploreSection),
 );
@@ -88,6 +89,7 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   /* Registered 2026-10-10: the Settings exploration round (docs/plans/2026-10-04-settings-redesign.md);
      remove once the owner picks a direction and it is promoted into the real Settings. */
   { id: "settings-explore", label: "★ settings · exploration", Section: SettingsExploreSection },
+  { id: "spike-probe", label: "spike probe", Section: SpikeProbeSection },
   { id: "tokens", label: "direction tokens", Section: TokensSection },
   { id: "rows", label: "config rows", Section: RowsSection },
   {
