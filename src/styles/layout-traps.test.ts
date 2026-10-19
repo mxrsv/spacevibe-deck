@@ -57,4 +57,29 @@ describe("layout traps", () => {
       "clip",
     );
   });
+
+  describe("tailwind.css", () => {
+    const tailwind = readFileSync(join(ROOT, "src/tailwind.css"), "utf8").replace(
+      /\/\*[\s\S]*?\*\//g,
+      "",
+    );
+    const tokens = readFileSync(join(ROOT, "src/styles/01-tokens.css"), "utf8");
+
+    it("reads only tokens that 01-tokens.css declares", () => {
+      const missing = [...tailwind.matchAll(/var\((--[\w-]+)/g)]
+        .map((match) => match[1])
+        .filter((name) => !tokens.includes(`${name}:`));
+      expect(missing, "a theme or utility entry names a token that does not exist").toEqual([]);
+    });
+
+    it("carries no literal colour and no default theme or reset", () => {
+      expect(tailwind, "colours come from tokens (DL-2.1)").not.toMatch(
+        /#[0-9a-f]{3,8}\b|\b(rgb|hsl|oklch|oklab)a?\(/i,
+      );
+      expect(
+        tailwind,
+        "preflight and the default theme are off (traps.md, Layout and CSS)",
+      ).not.toMatch(/tailwindcss\/(preflight|theme|index)/);
+    });
+  });
 });

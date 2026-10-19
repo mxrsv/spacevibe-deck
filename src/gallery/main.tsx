@@ -5,6 +5,7 @@ import "./host-stub";
 import { render } from "preact";
 import "@xterm/xterm/css/xterm.css";
 import "../styles.css";
+import "../tailwind.css";
 import "./gallery.css";
 import "./chatgpt-direction.css";
 import "./agent-status-rail.css";

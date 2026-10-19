@@ -65,7 +65,7 @@ awaited before first paint so an imported theme cannot flash.
 | `src/settings/`, `src/presets/`, `src/repositories/`, `src/sessions/`, `src/usage/`, `src/telemetry/`, `src/updater/` | Stores and pure models per feature |
 | `src/lib/`          | Pure helpers: the agent catalog, launch profiles, split tree, colour derivation, keybindings, strip order |
 | `src/chrome/events.ts` | Window-scoped chrome signals (board, settings, picker, path-open requests)           |
-| `src/styles/`       | The one stylesheet, numbered partials imported in cascade order                        |
+| `src/styles/`       | The one stylesheet, numbered partials imported in cascade order; `src/tailwind.css` is the layered utility sheet beside it |
 | `src/gallery/`      | The design gallery, a second Vite entry that must never enter the shipping bundle      |
 
 State is Preact signals; module stores are window-scoped (R5).
