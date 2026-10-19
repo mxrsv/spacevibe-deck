@@ -1,0 +1,81 @@
+/* Tailwind, adopted one component at a time (docs/specs/2026-10-17-settings-theme-overhaul.md,
+   BASE-6 and BASE-7).
+   Utilities only: no preflight (Deck has no global reset and relies on that, see
+   docs/internals/traps.md, Layout and CSS) and no default theme, so a utility can only
+   read a token declared below. They sit in a cascade layer, and every unlayered Deck
+   rule beats a layered one whatever its specificity, so a component that has not moved
+   keeps its plain CSS.
+
+   `source(none)`: Tailwind scans no file on its own. A stray word such as "block" or
+   "hidden" in a .tsx file would otherwise emit a rule. A step names the files it moved
+   with `@source`. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+
+/* `inline` writes the var() reference into the utility, so a theme change (it rewrites
+   `:root`) restyles a utility with no extra work, and nothing is declared at `:root`
+   here. Names follow 01-tokens.css; none holds a literal value (DL-2.1). There is no
+   shadow, blur or animation entry, so DL-1.2 and DL-1.3 cannot be broken by accident. */
+@theme inline {
+  /* DL-20.5: Deck has no spacing scale, so one unit is one pixel: `p-12` is 12px. That
+     keeps a moved rule at its exact old value. */
+  --spacing: 1px;
+
+  --color-bg: var(--bg);
+  --color-fg: var(--fg);
+  --color-accent: var(--accent);
+  --color-red: var(--red);
+  --color-green: var(--green);
+  --color-yellow: var(--yellow);
+  --color-magenta: var(--magenta);
+  --color-cyan: var(--cyan);
+  --color-sidebar: var(--sidebar-bg);
+  --color-chrome-1: var(--chrome-1);
+  --color-chrome-2: var(--chrome-2);
+  --color-tab-active: var(--tab-active-bg);
+  --color-tab-rest: var(--tab-rest-bg);
+  --color-hover: var(--state-hover-bg);
+  --color-input: var(--input-bg);
+  --color-hair: var(--hair);
+  --color-hair-strong: var(--hair-strong);
+  --color-seam-recessed: var(--seam-recessed);
+  --color-seam-divider: var(--seam-divider);
+  --color-seam-split: var(--seam-split);
+  --color-seam-raised: var(--seam-raised);
+  --color-primary: var(--text-primary);
+  --color-muted: var(--text-muted);
+  --color-faint: var(--text-faint);
+
+  --font-ui: var(--ui-font);
+  --font-board: var(--board-font);
+
+  /* DL-4.4's ladder. */
+  --text-title: var(--type-title);
+  --text-body: var(--type-body);
+  --text-meta: var(--type-meta);
+  --text-micro: var(--type-micro);
+  --text-project: var(--type-project);
+
+  /* DL-20.2: what `transition-colors` and friends read. */
+  --default-transition-duration: var(--duration);
+  --default-transition-timing-function: var(--ease);
+}
+
+/* The five DL-20.1 roles. Utilities, not theme entries: a theme entry named like the
+   token it reads (`--radius-control: var(--radius-control)`) is emitted at an unlayered
+   `:root` as a cycle, which would blank the token for the whole app. */
+@utility rounded-flat {
+  border-radius: var(--radius-flat);
+}
+@utility rounded-tab {
+  border-radius: var(--radius-tab);
+}
+@utility rounded-tight {
+  border-radius: var(--radius-tight);
+}
+@utility rounded-control {
+  border-radius: var(--radius-control);
+}
+@utility rounded-surface {
+  border-radius: var(--radius-surface);
+}

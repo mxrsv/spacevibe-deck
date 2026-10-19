@@ -31,10 +31,17 @@ cites it.
 
 ## 1. Hard constraints (resource frugality)
 
-- **DL-1.1** Chrome adds no runtime dependency beyond CSS and Preact. One exception: one icon
-  package, `@phosphor-icons/react`, supplies every functional icon (§14). It is reached
-  through the `preact/compat` alias and tree-shakes to the icons imported by name
-  (`sideEffects: false`). A second icon package is not covered.
+- **DL-1.1** Chrome adds no runtime dependency beyond CSS and Preact. Two exceptions:
+  - one icon package, `@phosphor-icons/react`, supplies every functional icon (§14). It is
+    reached through the `preact/compat` alias and tree-shakes to the icons imported by name
+    (`sideEffects: false`). A second icon package is not covered;
+  - the styling helpers Tailwind CSS (`tailwindcss`, `@tailwindcss/vite`), `clsx` and
+    `class-variance-authority`. Tailwind runs at build time and ships only the utilities a
+    moved component names, in a cascade layer below Deck's stylesheet, with no preflight and
+    a theme that reads this section's tokens; the renderer gains `clsx` and
+    `class-variance-authority`, about 1 kB gzipped. All four are `devDependencies`: Tailwind
+    never reaches the app, and Vite bundles the other two. A headless primitive library
+    (Radix or similar) and `tailwind-merge` are not covered.
 - **DL-1.2** Chrome animates only `transform`, `opacity`, `color`, `border-color` and
   `background-color`, for at most 300ms, with no infinite loop and nothing moving while the
   user is idle. Three scoped exceptions loop, each only while its state exists, each with
