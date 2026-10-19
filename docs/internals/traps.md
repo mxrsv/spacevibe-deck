@@ -20,9 +20,11 @@ constants that currently switch behaviour off and are meant to be flipped back.
   layered one whatever its specificity. A component moves to utilities only together with
   the deletion of its rules; leave one behind and the utility silently does nothing. Tailwind
   scans no file on its own (`source(none)`): a moved component's files are named with
-  `@source`, or its classes generate nothing. The theme maps Deck's tokens with `inline`, and
-  a theme entry named like the token it reads (`--radius-control: var(--radius-control)`)
-  is emitted at an unlayered `:root` as a cycle that blanks the token app-wide.
+  `@source`, or its classes generate nothing; a scanned file also emits any word in it that is
+  a utility name (`block` from a comment), which is inert in a layer. The theme maps Deck's
+  tokens with `inline`, and a theme entry named like the token it reads
+  (`--radius-control: var(--radius-control)`) is emitted at an unlayered `:root` as a cycle
+  that blanks the token app-wide.
 - **A 1px overflow in the rail moves the whole column.** `.asr-rail__list` clips
   horizontally without removing the scroll container, so a border bled by `margin: 0 -1px`
   slid the column on the first focus. The multi-agent frame is an inset `box-shadow` for
