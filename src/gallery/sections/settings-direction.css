@@ -333,7 +333,6 @@
 
 /* Settings chrome stays achromatic. The terminal palette may carry colour,
    but its green/blue roles do not leak into native preference controls. */
-.gxs-settings-frame .cfg-btn--on,
 .gxs-settings-frame .cfg-step__btn {
   color: var(--text-primary);
 }

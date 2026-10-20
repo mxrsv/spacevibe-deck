@@ -198,7 +198,6 @@
 /* ── the shipping screen's achromatic rules (11-settings-screen.css scopes them
    to `.settings-screen`, which this frame is not) ──────────────────────── */
 
-.srd-frame .cfg-btn--on,
 .srd-frame .cfg-step__btn {
   color: var(--text-primary);
 }
@@ -426,12 +425,6 @@
   width: 16px;
   justify-content: center;
   color: var(--text-primary);
-}
-
-/* A switch whose parent is off reads as unavailable, not as a live "on". */
-.srd-frame .cfg-btn[role="switch"]:disabled {
-  opacity: 0.38;
-  cursor: default;
 }
 
 /* Narrow frames: a segmented value wider than what is left beside its label

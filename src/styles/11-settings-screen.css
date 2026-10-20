@@ -355,12 +355,12 @@
 }
 
 /* The value pill and the text field in Settings: shadcn's 28px control with a
-   visible edge (spec decision 9). Scoped here, so the same pill in the quick
+   visible edge (spec decision 9). Scoped here (and to `.settings-controls`, the hook a frame outside the screen wears), so the same pill in the quick
    picker, the prompt popover and the launcher keeps its 21px look (BASE-5).
    Hover is DL-21.2's quiet wash, since the edge is already at its strong
    step. Declared before the state overrides below, which share its
    specificity. */
-.settings-screen .cfg-btn {
+:is(.settings-screen, .settings-controls) .cfg-btn {
   box-sizing: border-box;
   height: 28px;
   padding: 0 10px;
@@ -368,36 +368,36 @@
   font-size: var(--type-body);
 }
 
-.settings-screen .cfg-btn:hover {
+:is(.settings-screen, .settings-controls) .cfg-btn:hover {
   background: var(--state-hover-bg);
 }
 
-.settings-screen .cfg-btn:disabled:hover,
-.settings-screen .cfg-btn--disabled:hover {
+:is(.settings-screen, .settings-controls) .cfg-btn:disabled:hover,
+:is(.settings-screen, .settings-controls) .cfg-btn--disabled:hover {
   background: transparent;
 }
 
-.settings-screen .cfg-btn--danger:hover {
+:is(.settings-screen, .settings-controls) .cfg-btn--danger:hover {
   border-color: color-mix(in srgb, var(--red) 45%, transparent);
 }
 
-.settings-screen .cfg-chord--listening {
+:is(.settings-screen, .settings-controls) .cfg-chord--listening {
   border-color: var(--accent);
 }
 
 /* Pills that are not a labelled value: the stepper's zones carry their own
    padding, and the disclosure is a glyph on a square. */
-.settings-screen .cfg-step {
+:is(.settings-screen, .settings-controls) .cfg-step {
   padding: 0;
 }
 
-.settings-screen .lp-agent__disclosure {
+:is(.settings-screen, .settings-controls) .lp-agent__disclosure {
   justify-content: center;
   width: 28px;
   padding: 0;
 }
 
-.settings-screen input.text-input {
+:is(.settings-screen, .settings-controls) input.text-input {
   box-sizing: border-box;
   height: 28px;
   padding: 0 10px;

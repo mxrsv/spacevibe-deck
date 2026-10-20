@@ -69,7 +69,7 @@ export function CanvasFrame() {
   return (
     <div
       ref={frameRef}
-      class="srd-frame cv-frame"
+      class="srd-frame settings-controls cv-frame"
       style={{ width: `min(100%, ${FRAME_WIDTHS[frameSize.value]}px)` }}
       onKeyDown={onKeyDown}
     >

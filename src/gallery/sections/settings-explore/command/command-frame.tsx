@@ -191,7 +191,7 @@ export function CommandFrame() {
   return (
     <div
       ref={frameRef}
-      class="srd-frame cmd-frame"
+      class="srd-frame settings-controls cmd-frame"
       style={{ width: `min(100%, ${FRAME_WIDTHS[frameSize.value]}px)` }}
       onKeyDown={(event) => {
         if (frameRef.current !== null && fieldRef.current !== null)

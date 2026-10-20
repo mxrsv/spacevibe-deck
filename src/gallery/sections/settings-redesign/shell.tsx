@@ -199,7 +199,7 @@ export function SettingsFrame() {
   return (
     <div
       ref={frameRef}
-      class="srd-frame"
+      class="srd-frame settings-controls"
       style={{ width: `min(100%, ${FRAME_WIDTHS[frameSize.value]}px)` }}
       onKeyDown={onKeyDown}
     >
