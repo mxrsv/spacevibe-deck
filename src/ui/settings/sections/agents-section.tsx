@@ -1,4 +1,4 @@
-import { Plus, Trash, X } from "@phosphor-icons/react";
+import { CaretRight, Plus, Trash, X } from "@phosphor-icons/react";
 import { Fragment } from "preact";
 import { useSignal } from "@preact/signals";
 import { DeckIcon, ROW_ICON } from "../../controls/deck-icon";
@@ -361,7 +361,10 @@ export function AgentsSection() {
       <SettingsGroup title="Usage">
         <ConfigRow label="Token usage" desc="Tokens and estimated cost for Claude Code and Codex">
           <button type="button" class="cfg-btn" onClick={openUsage}>
-            open …
+            open
+            <span class="cfg-btn__hint">
+              <DeckIcon icon={CaretRight} size={ROW_ICON} />
+            </span>
           </button>
         </ConfigRow>
       </SettingsGroup>

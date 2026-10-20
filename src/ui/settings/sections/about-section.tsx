@@ -1,3 +1,4 @@
+import { ArrowSquareOut } from "@phosphor-icons/react";
 import { useSignal } from "@preact/signals";
 import { openUrl } from "../../../host/shell-host";
 import { appVersion } from "../../../updater/app-version";
@@ -6,6 +7,7 @@ import { RELEASE_NOTES_URL } from "../../../updater/update-menu-actions";
 import { feedbackUrl } from "../../../lib/feedback-url";
 import { getDesktopEnvironment } from "../../../lib/platform";
 import { ConfigRow } from "../../controls/config-row";
+import { DeckIcon, ROW_ICON } from "../../controls/deck-icon";
 import { reportPersistError } from "../../../chrome/events";
 import type { UpdateCheckResult, UpdatePhase } from "../../../updater/update-controller";
 
@@ -125,12 +127,18 @@ export function AboutSection() {
       </ConfigRow>
       <ConfigRow label="Release notes" desc="What changed in each version">
         <button type="button" class="cfg-btn" onClick={() => void handleReleaseNotes()}>
-          open …
+          open
+          <span class="cfg-btn__hint">
+            <DeckIcon icon={ArrowSquareOut} size={ROW_ICON} />
+          </span>
         </button>
       </ConfigRow>
       <ConfigRow label="Feedback" desc="Report a bug or suggest an idea">
         <button type="button" class="cfg-btn" onClick={() => void handleFeedback()}>
-          open …
+          open
+          <span class="cfg-btn__hint">
+            <DeckIcon icon={ArrowSquareOut} size={ROW_ICON} />
+          </span>
         </button>
       </ConfigRow>
     </>
