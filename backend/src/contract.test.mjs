@@ -95,7 +95,8 @@ test("privacy routes publish the dated notice and include its source in the depl
   const config = JSON.parse(await readFile(new URL("../../vercel.json", import.meta.url), "utf8"));
   // `/privacy` serves the newest notice; every earlier dated copy stays reachable.
   for (const [source, notice] of [
-    ["/privacy", "2026-10-08"],
+    ["/privacy", "2026-10-20"],
+    ["/privacy/2026-10-20", "2026-10-20"],
     ["/privacy/2026-10-08", "2026-10-08"],
     ["/privacy/2026-09-18", "2026-09-18"],
     ["/privacy/2026-09-12", "2026-09-12"],

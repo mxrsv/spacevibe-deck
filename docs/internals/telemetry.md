@@ -8,7 +8,7 @@ switch, no consent question, and an "off" recorded by a development build is ove
 than honoured. The one state that still stops a send is a `telemetry.json` Deck cannot read.
 This page is the contract: what leaves the machine, who owns the state, and when a POST
 fires. Settings → Privacy states exactly what is sent. Electron only: 1.0.0 and the Tauri
-host send nothing. See the [versioned privacy notice](../../marketing/public/privacy/2026-09-12/index.html).
+host send nothing. See the [versioned privacy notice](../../marketing/public/privacy/2026-10-20/index.html).
 
 ## The payload
 
@@ -139,7 +139,7 @@ in this repository. [DECK-1](https://linear.app/mxrsv/issue/DECK-1) `decided` re
 older separate-repository/session decision. Strict schema validation, cumulative upsert,
 closed historical dates, and atomic aggregate/delete retention are implemented in
 [backend/src](../../backend/src/worker.mjs) `current`. The dated
-[public privacy notice](../../marketing/public/privacy/2026-09-12/index.html) `current`
+[public privacy notice](../../marketing/public/privacy/2026-10-20/index.html) `current`
 is served at `/privacy` by the landing; earlier dated notices stay at their own paths.
 
 **A payload change ships Worker-first.** A 400 marks the client's buffer terminal, so a
