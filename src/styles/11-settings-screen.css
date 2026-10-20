@@ -312,20 +312,26 @@
   border-top: 1px solid var(--hair);
 }
 
-/* Deliberate vertical room, still denser than the references it came from:
-   10px for a bare row, 12px once a description gives the key two lines.
+/* The Settings row, shadcn's rhythm at Deck density (spec decision 9): 8px
+   above and below the key, 12px between key and value, and a hairline between
+   neighbours that stays square under the rounded hover wash (DL-21.2), so it is
+   a pseudo-element rather than a border. A row's height follows its content.
    `box-sizing` is declared because this element has a percentage-free size
    AND padding, and `src/styles.css` has no global reset (see AGENTS.md). */
 .settings-screen__fields .cfg-row {
+  position: relative;
   box-sizing: border-box;
-  min-height: 42px;
+  gap: 12px;
   margin: 0 6px;
-  padding: 10px;
+  padding: 8px 10px;
 }
 
-.settings-screen__fields .cfg-row:has(.cfg-row__desc) {
-  min-height: 50px;
-  padding-block: 12px;
+.settings-screen__fields .cfg-row + .cfg-row::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1px;
+  background: var(--hair);
 }
 
 /* Disclosure prose under a section's rows (Privacy, spec §7): body copy, not
