@@ -1,5 +1,7 @@
 import type { ComponentType } from "preact";
+import { accountAvailable } from "../../account/account-store";
 import type { CategoryId } from "./active-category-store";
+import { AccountSection } from "./sections/account-section";
 import { AppearanceSection } from "./sections/appearance-section";
 import { TerminalSection } from "./sections/terminal-section";
 import { AgentsSection } from "./sections/agents-section";
@@ -59,7 +61,7 @@ export interface SettingsCategory {
  * theme picker that clears them, so they moved into `appearance` as a group
  * ([`color-overrides.tsx`](./color-overrides.tsx)).
  */
-export const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
+const ALL_CATEGORIES: readonly SettingsCategory[] = [
   {
     id: "appearance",
     label: "Appearance",
@@ -103,6 +105,12 @@ export const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
     Section: NotificationsSection,
   },
   {
+    id: "account",
+    label: "Account",
+    description: "Sign in with Google to see your plan. Deck works the same without one.",
+    Section: AccountSection,
+  },
+  {
     id: "about",
     label: "About",
     description: "See this Deck build and check for a newer release.",
@@ -123,3 +131,13 @@ export const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
     Section: ResetSection,
   },
 ];
+
+/**
+ * What the rail lists. `account` leaves it on a host that cannot answer the
+ * account channels (a browser preview): a page that could only say "No
+ * account" and offer a button that does nothing is worse than none (DL-19.7).
+ * `accountAvailable` is a fact fixed at import, so this is filtered once.
+ */
+export const SETTINGS_CATEGORIES: readonly SettingsCategory[] = ALL_CATEGORIES.filter(
+  (category) => category.id !== "account" || accountAvailable,
+);

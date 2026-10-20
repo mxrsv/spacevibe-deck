@@ -216,6 +216,7 @@ import { installChangesTriggers } from "../files/changes/changes-controller";
 import { SessionsDockTab } from "./sessions/sessions-dock-tab";
 import { RailAgentLimits } from "./usage/agent-usage-summary";
 import { DockPanel } from "./dock/dock-panel";
+import { RailAccount } from "./rail-account";
 import { SidebarActions } from "./sidebar-actions";
 import { DockToggle } from "./dock/dock-toggle";
 import { useDockPresence } from "./dock/dock-presence";
@@ -2166,6 +2167,23 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
     />
   );
 
+  /**
+   * The account control under the tools row (DL-28.7). It reports state, so it
+   * is a sibling of that row and not one of its icons. Pressing it opens
+   * Settings → Account, unless a preset draft is up: its scrim sits above
+   * Settings, the same guard `toggleSettingsPanel` applies to the gear.
+   */
+  const railAccount = (
+    <RailAccount
+      collapsed={effectiveSidebarCollapsed()}
+      onOpen={() => {
+        if (editorRequest.value === null && !saveDialogOpen.value) {
+          openSettingsAt("account");
+        }
+      }}
+    />
+  );
+
   // One element, both layouts: DesktopChrome mounts it in the frame in
   // sidebar mode, TabBar mounts the same element in top-tab mode. Building it
   // once is what keeps the two mounts from drifting apart.
@@ -2463,7 +2481,14 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
         railAvailable ? (
           <AgentRail
             newPaneDrop={newPaneDrop}
-            footer={railToolsMounted ? railActions : undefined}
+            footer={
+              railToolsMounted ? (
+                <>
+                  {railActions}
+                  {railAccount}
+                </>
+              ) : undefined
+            }
             collapsed={effectiveSidebarCollapsed()}
             usageSummary={
               effectiveSidebarCollapsed() ? null : (

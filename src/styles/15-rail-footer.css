@@ -39,10 +39,99 @@
 }
 
 /* The usage summary draws its own hairline and gap for the days it closed the
-   rail alone; behind the tools row it shares theirs. */
-.sidebar-actions + .agent-usage-summary {
+   rail alone; behind the tools row it shares theirs, with the account control
+   (DL-28.7) standing between the two when the host has accounts. */
+.sidebar-actions ~ .agent-usage-summary {
   margin-top: 0;
   border-top: 0;
+}
+
+/* DL-28.7: the account control. A flex child of the rail's column, so it needs
+   no grid placement; it sits under the tools row's seam and reports state
+   where those icons never do (DL-28.5). The text is the usage summary's own
+   micro size, faint until the pointer is on it. */
+.rail-account {
+  flex: 0 0 auto;
+  padding: 2px 6px 0;
+}
+
+.rail-account__button {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  min-height: 24px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--radius-tab);
+  background: transparent;
+  color: var(--text-faint);
+  font-family: var(--ui-font);
+  font-size: var(--type-micro);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background var(--duration) var(--ease),
+    color var(--duration) var(--ease);
+}
+
+.rail-account__button:hover {
+  background: var(--state-hover-bg);
+  color: var(--text-muted);
+}
+
+.rail-account__button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.rail-account__word {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* DL-28.7, collapsed: one 30 × 26 button under the `Tools` button, centred on
+   the column the way it is. */
+.rail-account--collapsed {
+  align-self: stretch;
+  display: flex;
+  justify-content: center;
+  padding: 2px 0 0;
+}
+
+.rail-account--collapsed .rail-account__button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 26px;
+  min-height: 0;
+  padding: 0;
+  color: var(--text-muted);
+}
+
+.rail-account--collapsed .rail-account__button:hover {
+  color: var(--text-primary);
+}
+
+/* The avatar letter, shared by the rail control and Settings → Account. Its
+   fill mixes from `--tone`, never `--fg` (DL-2.3), so it is achromatic like
+   the rest of the chrome (DL-3.7). */
+.account-chip {
+  flex: none;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-tab);
+  background: color-mix(in srgb, var(--tone) 10%, transparent);
+  color: var(--text-primary);
+  font-size: var(--type-micro);
+  line-height: 1;
 }
 
 /* This layout's Prompt Board opens from the rail's bottom-left corner, so it

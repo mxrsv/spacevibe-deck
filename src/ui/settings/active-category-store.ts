@@ -14,6 +14,9 @@ export type CategoryId =
   | "browser"
   | "shortcuts"
   | "notifications"
+  // MAIN-owned display state of the optional Google account (spec 2026-10-20
+  // A2), not a settings-schema pair: it is absent on a host with no accounts.
+  | "account"
   // A view over MAIN-owned analytics consent (spec 2026-08-22 §7), not a
   // settings-schema pair — consent must never travel with copied settings.
   | "privacy"

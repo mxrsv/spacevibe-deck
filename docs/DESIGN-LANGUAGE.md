@@ -1239,7 +1239,8 @@ shadow.
 
 The foot of the Electron sidebar rail is one row of six icon buttons, below the project list
 and above the §33 usage summary, which closes the rail. The frozen Tauri rail and top-tab
-mode do not mount the row ([`SidebarActions`](../src/ui/sidebar-actions.tsx)).
+mode do not mount the row ([`SidebarActions`](../src/ui/sidebar-actions.tsx)). On a host with
+accounts, one more control stands under that row: the account control (DL-28.7).
 
 - **DL-28.1** The row is pinned below the scrolling workspace list, never inside the scroll
   region, so it stays in reach of the surfaces it opens.
@@ -1269,6 +1270,21 @@ mode do not mount the row ([`SidebarActions`](../src/ui/sidebar-actions.tsx)).
   Prompt Board popover anchors to this button while the rail is collapsed. The button
   carries a native `title`, because a tooltip centred above the narrow column would hang far
   from it ([`RailToolsMenu`](../src/ui/rail-tools-menu.tsx)).
+- **DL-28.7** The account control stands directly under the six icons and above the usage
+  summary, one 24px row in `--type-micro`, `--text-faint` until hovered
+  ([`RailAccountControl`](../src/ui/rail-account.tsx)). It is not a seventh icon, because it
+  REPORTS state and the icons never do (DL-28.5): signed out it reads `No account` beside a
+  `User` mark; signing in, `Signing in`; signed in, the account's initial on a quiet square
+  (`.account-chip`, a `--tone` mix, never an image) beside the plan, `Free` or `Pro`. Its
+  tooltip is DL-23's surface opening above the row (DL-23.4) and names the email when signed
+  in, `Account settings` otherwise; its accessible name carries the state
+  (`Account: ada@example.com, Free`). Pressing it opens Settings → Account and does nothing
+  else; sign-in lives on that page. Collapsed to DL-27.29's avatar column it is one 30 × 26
+  button under `Tools` holding only the initial or the `User` mark, with a native `title` like
+  DL-28.6. Top-tab mode, the Tauri host and a host with no accounts mount nothing, and nothing
+  mounts until the host has answered, so a signed-in user never sees `No account` first.
+  Why: the MVP builds one placement, judged from a screenshot rather than a specimen round
+  (spec 2026-10-20, A2).
 
 ## 29. Modals
 
