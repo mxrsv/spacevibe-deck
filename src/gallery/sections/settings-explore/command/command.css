@@ -335,17 +335,15 @@
   background-color: var(--state-hover-bg);
 }
 
-/* The active row: an accent wash and a hairline of accent. Nothing else moves. */
+/* The active row is a selection, so it takes DL-21.1's wash and nothing else (owner,
+   2026-10-20: the accent wash this direction drew first is not carried over). */
 .cmd-row[data-active="true"] {
-  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
-  background-color: color-mix(in srgb, var(--accent) 11%, transparent);
+  background-color: var(--tab-active-bg);
 }
 
 .cmd-nav .cfg-row[data-active="true"],
 .cmd-nav .srd-agents-cmdrow[data-active="true"] {
-  background-color: color-mix(in srgb, var(--accent) 11%, transparent);
-  outline: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
-  outline-offset: -1px;
+  background-color: var(--tab-active-bg);
 }
 
 .cmd-row.is-nested {
