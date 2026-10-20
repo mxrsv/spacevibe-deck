@@ -86,7 +86,8 @@
 .window--windows .pane-agent-header__message,
 .window--windows .nt-composer__notice,
 .window--windows .nt-composer__recovery button,
-.window--windows .nt-quick-launch__head span {
+.window--windows .nt-quick-launch__head span,
+.window--windows .settings-screen__fields .cfg-row__label {
   font-weight: 400;
 }
 
@@ -120,6 +121,7 @@
 .window--windows .asr-cluster__toggle,
 .window--windows .asr-cluster__still,
 .window--windows .cfg-group,
+.window--windows .settings-screen__fields .cfg-group,
 .window--windows .recent-session-activity__heading,
 .window--windows .lp-head__title,
 .window--windows .nt-last-session__title,
