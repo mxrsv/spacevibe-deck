@@ -1,5 +1,4 @@
 import type { ComponentType } from "preact";
-import { accountAvailable } from "../../account/account-store";
 import type { CategoryId } from "./active-category-store";
 import { AccountSection } from "./sections/account-section";
 import { AppearanceSection } from "./sections/appearance-section";
@@ -12,6 +11,13 @@ import { PrivacySection } from "./sections/privacy-section";
 import { ShortcutsSection } from "./sections/shortcuts-section";
 import { AboutSection } from "./sections/about-section";
 import { ResetSection } from "./sections/reset-section";
+// Keep this import AFTER the sections. The terminal's unicode addon decodes a
+// 3 KB table with `Buffer.from(base64)` (pool-allocated) and then reads
+// `new DataView(e.buffer)` without `e.byteOffset`, so it only works while the
+// pool offset is 0. Anything that allocates small Buffers before the addon
+// loads shifts that offset, and `settings-categories.test.ts` then dies at
+// import with "Data error". Loading the account store first did exactly that.
+import { accountAvailable } from "../../account/account-store";
 
 /**
  * The one section panel the rail swaps content into. A single stable id (not
