@@ -303,8 +303,13 @@ Owner, 2026-10-19. Numbers are the ones the earlier draft used.
    `repositories.json` or a new store). They are decided at the start of P1, after the trust
    model of PRJ-3 is agreed with the owner. P1 is the only slice that may stop for a decision.
 8. **Token editor depth (THM-9).** All tokens are editable, grouped by area.
-9. **Settings look (BASE-2).** Keep the DL §11 chrome. DL-4.4, DL-20 and the five radius roles
-   are untouched, so B0b bakes the current look into the components.
+9. **Settings look (BASE-2), reopened and decided 2026-10-20.** Settings takes the shadcn shape at
+   Deck density, chosen by eye from the gallery section `shadcn look` (third column): controls
+   28px tall at `--radius-tab`, a real sliding switch (28×16) in place of the text pill,
+   hairline-separated rows with a 12px gap, and a 3px focus ring without blur. It replaces the
+   DL §11 chrome, which is a pattern. Type stays on the DL-4.4 ladder (12.5 body, 11 meta) and
+   the five radius roles stay; no new radius or type size is introduced. What this does move is
+   named under Fork approvals. The earlier "keep DL §11" answer (2026-10-19) is superseded.
 10. **Component location (BASE-1).** `src/ui/controls/`, which already holds the row and field
     helpers. No new directory.
 11. **Tailwind (BASE-6/7).** Utilities only, in a layer below the existing stylesheets, no
@@ -330,6 +335,12 @@ plan needs more asks again.
   dependency lands on a failed spike.
 - **shadcn defaults.** The copied source is edited to comply with DL-1.2 to DL-1.4
   (`transition-all`, blurred shadows, custom select popovers); the rules do not change.
+- **Settings look (2026-10-20).** Replace the DL §11 Settings chrome (a pattern) with the shadcn
+  shape at Deck density, rewriting the DL text in the same change as each component. The values
+  come from the reviewed specimen; a value outside it needs a new look at the gallery. Control
+  height and spacing for Settings only (BASE-5): the rail, toolbar and other surfaces keep
+  their sizes. Pixel parity no longer applies to Settings components; it still applies to every
+  other surface a step touches.
 - **Not approved here:** per-project storage and trust (P1), bundle or signing configuration
   changes beyond the dependencies above, and any sibling repo.
 
@@ -340,8 +351,8 @@ before code; the approvals in [Resolved decisions](#resolved-decisions) cover it
 
 | # | Slice | Covers | Depends on | Fork | Status |
 | --- | --- | --- | --- | --- | --- |
-| 0a | B0a Spike (throwaway branch, no merge) | BASE-8 | owner decision 5 (2026-10-17) | none; answers the dependency fork with measurements | Next |
-| 0b | B0b Base components for Settings | BASE-1–7 | B0a passing | DL-1.1 to 1.4, approved; look unchanged | Waiting on B0a |
+| 0a | B0a Spike (throwaway branch, no merge) | BASE-8 | owner decision 5 (2026-10-17) | none; answers the dependency fork with measurements | Done 2026-10-19 (throwaway branch `spike/shadcn-tailwind`, not merged) |
+| 0b | B0b Base components for Settings | BASE-1–7 | B0a passing | DL-1.1 to 1.4 and the Settings look, approved | In progress: steps 0 and 1 committed on `feat/tailwind-step-0`; the look is the `shadcn look` specimen, third column |
 | 1 | T1 Token schema, new built-in set, migration | THM-1–4, THM-10 | none | DL §2/§3, approved | Next |
 | 2 | S1 Settings registry and honest reset | SET-1, SET-4, FBK-3 | none | none | Core Done 2026-10-19 (`ccf87680`); rows outside the editor and shortcuts keep no mark |
 | 3 | S2 Search and deep links | SET-2, SET-3 | S1 | none | Core Done 2026-10-19 (`462433bd`); toast and banner links, command entry and ⌘, last page remain |
