@@ -192,7 +192,8 @@ through `color-mix`.
   4. the theme-gallery miniature (DL-24.2) and the preset-editor stage specimens;
   5. `.settings-screen__title`, 24px, the settings section heading;
   6. the rail project label, which reaches the 14px title rung through `--type-project`
-     ([rail stylesheet](../src/styles/04a-agent-rail.css)).
+     ([rail stylesheet](../src/styles/04a-agent-rail.css));
+  7. the Settings command field, 18px, the one field that is the screen's navigation.
 - **DL-4.6** Weights are authored for the macOS variable face. Windows draws static Segoe
   UI with 400, 600 and 700 in the chrome's range, so under `.window--windows`
   [the weight ledger](../src/styles/21-windows-weights.css) maps each authored weight by
