@@ -189,14 +189,6 @@
   line-height: 1.3;
 }
 
-/* DL-6 toggle and DL-21 focus/hover, using the existing neutral pill. */
-.lp-enabled {
-  flex: 0 0 auto;
-  min-width: 32px;
-  justify-content: center;
-  box-sizing: border-box;
-}
-
 .lp-agent__disclosure {
   flex: 0 0 auto;
   padding: 5px;
@@ -327,11 +319,6 @@
   color: var(--text-muted);
   font-size: var(--type-meta);
   line-height: 1.45;
-}
-
-/* The same neutral toggle treatment inside Settings and its gallery mount. */
-.lp-agent-item .cfg-btn--on {
-  color: var(--text);
 }
 
 @container (max-width: 500px) {

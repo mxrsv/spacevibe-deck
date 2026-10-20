@@ -10,8 +10,8 @@ type Density = "default" | "compact";
 
 /** The numbers each shadcn column is drawn with, printed under its title. */
 const SHAPES: Record<Density, string> = {
-  default: "button 36 · input 36 · switch 32×18 · text 14 · radius 8 · row gap 16",
-  compact: "button 28 · input 28 · switch 28×16 · text 12.5 · radius 6 · row gap 12",
+  default: "button 36 · input 36 · switch 32x18 · text 14 · radius 8 · row gap 16",
+  compact: "button 28 · input 28 · switch 28x16 · text 12.5 · radius 6 · row gap 12",
 };
 
 function Switch({ checked, label }: { checked: boolean; label: string }) {

@@ -339,12 +339,8 @@
 }
 
 /* Settings chrome is achromatic (DL-3.7). The terminal palette may be as
-   colourful as it likes; its green "on" and blue focus ring do not belong on
-   a preference control, where colour would be the only thing separating an
-   enabled toggle from a disabled one. Neutral contrast carries the state
-   instead — which is also what makes it legible to a user who cannot
-   distinguish the two hues. */
-.settings-screen .cfg-btn--on,
+   colourful as it likes; its blue focus ring does not belong on a preference
+   control. The switch carries its state in position and fill (Switch). */
 .settings-screen .cfg-step__btn {
   color: var(--text-primary);
 }

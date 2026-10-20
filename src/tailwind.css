@@ -14,6 +14,7 @@
 
 /* Files that use utilities: one line per moved component. */
 @source "./ui/controls/config-row.tsx";
+@source "./ui/controls/switch.tsx";
 
 /* `inline` writes the var() reference into the utility, so a theme change (it rewrites
    `:root`) restyles a utility with no extra work, and nothing is declared at `:root`

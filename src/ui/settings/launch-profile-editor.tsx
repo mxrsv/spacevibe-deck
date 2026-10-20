@@ -28,6 +28,7 @@ import {
   type LaunchProfile,
 } from "../../lib/launch-profile";
 import { AgentLaunchFlags } from "./agent-launch-flags";
+import { Switch } from "../controls/switch";
 import { agentLaunchCommand } from "../../lib/launch-command";
 import { modelsFor, runtimeFor, type AgentRuntimeDefault } from "../../launcher/runtime-catalog";
 
@@ -118,17 +119,12 @@ function EnabledToggle({
   onChange: (next: boolean) => void;
 }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={enabled}
-      aria-label={`${agent.label} availability`}
-      class={`cfg-btn lp-enabled ${enabled ? "cfg-btn--on" : "cfg-btn--off"}`}
+    <Switch
+      label={`${agent.label} availability`}
+      checked={enabled}
       title={enabled ? "Enabled in agent pickers" : "Disabled in agent pickers"}
-      onClick={() => onChange(!enabled)}
-    >
-      {enabled ? "on" : "off"}
-    </button>
+      onToggle={() => onChange(!enabled)}
+    />
   );
 }
 
@@ -173,24 +169,17 @@ function SignalsToggle({
 }) {
   const shown = available && on;
   return (
-    <button
-      type="button"
-      role="switch"
-      class={`cfg-btn lp-signals ${shown ? "cfg-btn--on" : "cfg-btn--off"}${
-        available ? "" : " cfg-btn--disabled"
-      }`}
-      aria-label={`${agent.label} signals`}
-      aria-checked={shown}
+    <Switch
+      label={`${agent.label} signals`}
+      checked={shown}
       aria-disabled={available ? undefined : true}
       title={available ? undefined : NOT_AVAILABLE_ON_WINDOWS}
-      onClick={() => {
+      onToggle={() => {
         if (available) {
           onChange(!on);
         }
       }}
-    >
-      {shown ? "on" : "off"}
-    </button>
+    />
   );
 }
 
