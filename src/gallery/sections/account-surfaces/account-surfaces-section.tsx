@@ -63,12 +63,15 @@ function Frame({
   shot,
   width,
   coldStart,
+  account,
   corner,
   children,
 }: {
   readonly shot: string;
   readonly width: number;
   readonly coldStart: boolean;
+  /** The one state the rail label and the column both show. */
+  readonly account: AccountState;
   /** Pinned to the window's corner, outside the stage, as the app's `fixed` label is. */
   readonly corner?: ComponentChildren;
   readonly children: ComponentChildren;
@@ -85,7 +88,7 @@ function Frame({
           sidebarToggle={coldStart ? null : sidebarFrameActionsSpecimen()}
           toolbar={null}
           sidebarNavigation={
-            coldStart ? null : agentRailNavigationSpecimen({ account: SIGNED_IN, collapsed: false })
+            coldStart ? null : agentRailNavigationSpecimen({ account, collapsed: false })
           }
           topTabs={null}
           stage={children}
@@ -130,6 +133,7 @@ function BoardFrame({
         shot={`${prefix}-${entry.key}`}
         width={width}
         coldStart={coldStart}
+        account={entry.state}
         corner={
           coldStart ? (
             <div class="rail-account-cold">
