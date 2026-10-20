@@ -474,7 +474,7 @@ function TerminalReviewSurface({ children }: { readonly children: ComponentChild
   );
 }
 
-function DeckShell({
+export function DeckShell({
   board = false,
   compact = false,
   children,
@@ -561,8 +561,17 @@ function CreateWorkspaceSpecimen() {
  * It is still driven from here: the gallery owns the draft in a local signal,
  * and every launch callback is a no-op. Nothing in this file can materialize a
  * pane (R7 runs app → gallery, never the reverse).
+ *
+ * Exported with its `.open-board` wrapper so the account specimens can put a
+ * panel beside it: `children` land inside the wrapper, after the composer.
  */
-function LiveComposerSpecimen() {
+export function LiveBoardComposer({
+  className = "",
+  children,
+}: {
+  readonly className?: string;
+  readonly children?: ComponentChildren;
+}) {
   const draft = useSignal<NewTaskDraft>({
     ...EMPTY_DRAFT,
     prompt: "Review the new task flow and identify where users lose context.",
@@ -594,6 +603,65 @@ function LiveComposerSpecimen() {
     unavailableAgentIds: [],
   });
   return (
+    <div class={`open-board ${className}`} {...drop.handlers}>
+      <BoardComposer
+        draft={draft.value}
+        agents={agents}
+        homeDir="/Users/kyantran"
+        alive={recents}
+        missingGroup={[]}
+        openWorkspacePaths={new Set([WORKSPACES[1].path])}
+        canBrowseSessions
+        openFolderShortcut="⌘O"
+        declaredModels={{ claude: ["opus", "sonnet"] }}
+        agentRuntimeDefaults={{}}
+        canCreateWorkspace
+        canCreateWorktree
+        pending={drop.checking ? "selecting-workspace" : null}
+        // The browser has no host paths; the hint is shown as Electron prints it.
+        canDropFolder
+        draggingFolder={drop.dragging}
+        problem={problem}
+        openProblem={null}
+        agentsResolved={true}
+        notice={notice.value}
+        canRetryDelivery={false}
+        canFocusOpenedAgent={false}
+        hasUserDraftContent={true}
+        describeCombo={(recent) =>
+          WORKSPACES.find((entry) => entry.path === recent.path)?.detail ?? ""
+        }
+        onBrowseSessions={NOOP}
+        onRemove={NOOP}
+        onDraftChange={(next) => {
+          draft.value = next;
+        }}
+        onSelectWorkspace={(path) => {
+          draft.value = { ...draft.value, workspacePath: path };
+        }}
+        onPickFolder={() => {
+          notice.value = "Preview: Open folder opens the system folder dialog in Deck.";
+        }}
+        onCreateWorkspace={NOOP}
+        onCreateWorktree={NOOP}
+        onManageAgents={NOOP}
+        onStartTask={NOOP}
+        onOpenAgent={NOOP}
+        onRunAgent={(agentId) => {
+          draft.value = { ...draft.value, agentId };
+          notice.value = `Preview: Run ${agents.find((agent) => agent.id === agentId)?.label} in ${draft.value.workspacePath}`;
+        }}
+        onRetryDelivery={NOOP}
+        onFocusOpenedAgent={NOOP}
+        onClearDraft={NOOP}
+      />
+      {children}
+    </div>
+  );
+}
+
+function LiveComposerSpecimen() {
+  return (
     <Specimen
       name="Open Board · the real component"
       note="src/open-board/board-composer.tsx · folder dialog, launches and dropped paths are simulated"
@@ -602,59 +670,7 @@ function LiveComposerSpecimen() {
       <div class="nt-board-preview">
         <DeckShell board>
           <div class="stage nt-stage nt-stage--board">
-            <div class="open-board" {...drop.handlers}>
-              <BoardComposer
-                draft={draft.value}
-                agents={agents}
-                homeDir="/Users/kyantran"
-                alive={recents}
-                missingGroup={[]}
-                openWorkspacePaths={new Set([WORKSPACES[1].path])}
-                canBrowseSessions
-                openFolderShortcut="⌘O"
-                declaredModels={{ claude: ["opus", "sonnet"] }}
-                agentRuntimeDefaults={{}}
-                canCreateWorkspace
-                canCreateWorktree
-                pending={drop.checking ? "selecting-workspace" : null}
-                // The browser has no host paths; the hint is shown as Electron prints it.
-                canDropFolder
-                draggingFolder={drop.dragging}
-                problem={problem}
-                openProblem={null}
-                agentsResolved={true}
-                notice={notice.value}
-                canRetryDelivery={false}
-                canFocusOpenedAgent={false}
-                hasUserDraftContent={true}
-                describeCombo={(recent) =>
-                  WORKSPACES.find((entry) => entry.path === recent.path)?.detail ?? ""
-                }
-                onBrowseSessions={NOOP}
-                onRemove={NOOP}
-                onDraftChange={(next) => {
-                  draft.value = next;
-                }}
-                onSelectWorkspace={(path) => {
-                  draft.value = { ...draft.value, workspacePath: path };
-                }}
-                onPickFolder={() => {
-                  notice.value = "Preview: Open folder opens the system folder dialog in Deck.";
-                }}
-                onCreateWorkspace={NOOP}
-                onCreateWorktree={NOOP}
-                onManageAgents={NOOP}
-                onStartTask={NOOP}
-                onOpenAgent={NOOP}
-                onRunAgent={(agentId) => {
-                  draft.value = { ...draft.value, agentId };
-                  notice.value = `Preview: Run ${agents.find((agent) => agent.id === agentId)?.label} in ${draft.value.workspacePath}`;
-                }}
-                onRetryDelivery={NOOP}
-                onFocusOpenedAgent={NOOP}
-                onClearDraft={NOOP}
-              />
-            </div>
+            <LiveBoardComposer />
           </div>
         </DeckShell>
       </div>

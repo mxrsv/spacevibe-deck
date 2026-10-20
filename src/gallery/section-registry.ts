@@ -9,6 +9,11 @@ import { lazy } from "preact/compat";
 const AccountSection = lazy(() =>
   import("./sections/account-section").then((m) => m.AccountSection),
 );
+const AccountSurfacesSection = lazy(() =>
+  import("./sections/account-surfaces/account-surfaces-section").then(
+    (m) => m.AccountSurfacesSection,
+  ),
+);
 const AgentBoardSection = lazy(() =>
   import("./sections/agent-board-section").then((m) => m.AgentBoardSection),
 );
@@ -100,6 +105,7 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   },
   { id: "chrome", label: "window chrome", Section: ChromeSection },
   { id: "account", label: "account", Section: AccountSection },
+  { id: "account-surfaces", label: "account surfaces", Section: AccountSurfacesSection },
   { id: "small-buttons", label: "small buttons", Section: SmallButtonsSection },
   { id: "matrix", label: "native detail matrix", Section: MatrixSection },
   { id: "navigation", label: "navigation", Section: NavigationSection },

@@ -1,0 +1,294 @@
+/* Account surfaces, round two (gallery only, never shipped). Tokens only: no
+   new colour, size token or font weight. Frame and grid first, then the three
+   board panels, then the two strip indicators. */
+
+.gx-acct-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 28px;
+  padding: 20px 22px 26px;
+  background: var(--chrome-2);
+}
+
+.gx-acct-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gx-acct-frame {
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-surface);
+}
+
+.gx-acct-frame > div,
+.gx-acct-frame .window {
+  height: 100%;
+}
+
+/* The stage is the size container: a panel answers to the board's width, which
+   is the window's minus the sidebar column. */
+.gx-acct-stage {
+  container-type: inline-size;
+}
+
+/* ── Board: the real composer beside a panel ── */
+/* The panel stands on the board's own surface: the board's wrapper paints a
+   step of its own that the composer then covers, which would read as a band. */
+.gx-app--chatgpt .open-board.gx-acct-open {
+  background: transparent;
+}
+
+.gx-acct-open .nt-board {
+  position: relative;
+  inset: auto;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+}
+
+.gx-acct-open--column {
+  flex-direction: row;
+}
+
+/* The shared body ------------------------------------------------------- */
+.gx-acct {
+  box-sizing: border-box;
+  display: flex;
+  min-width: 0;
+  color: var(--text-primary);
+}
+
+.gx-acct .account-chip {
+  width: 36px;
+  height: 36px;
+  font-size: var(--type-title);
+}
+
+.gx-acct__ghost {
+  background: transparent;
+  border: 1px solid var(--hair-strong);
+  color: var(--text-faint);
+}
+
+.gx-acct__who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.gx-acct__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--type-title);
+}
+
+.gx-acct__meta,
+.gx-acct__tier {
+  font-size: var(--type-meta);
+  line-height: 1.4;
+}
+
+.gx-acct__meta {
+  color: var(--text-faint);
+}
+
+.gx-acct__tier {
+  color: var(--text-muted);
+}
+
+/* A · Side column ------------------------------------------------------- */
+.gx-acct--column {
+  flex: 0 0 264px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  padding: clamp(42px, 8vh, 76px) 28px 28px;
+  border-left: 1px solid var(--seam-divider);
+}
+
+.gx-acct--column .gx-acct__action {
+  align-self: stretch;
+  margin-top: 6px;
+}
+
+/* B · Corner card ------------------------------------------------------- */
+.gx-acct--card {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  z-index: 2;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 10px 10px 12px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-surface);
+  background: var(--chrome-1);
+}
+
+.gx-acct--card .account-chip {
+  width: 28px;
+  height: 28px;
+  font-size: var(--type-body);
+}
+
+.gx-acct--card .gx-acct__who {
+  max-width: 168px;
+}
+
+/* C · Slim strip, and the shape the column and the card fall back to ----- */
+.gx-acct--strip {
+  order: -1;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 10px 16px 0;
+}
+
+.gx-acct--strip .account-chip {
+  width: 22px;
+  height: 22px;
+  font-size: var(--type-micro);
+}
+
+.gx-acct--strip .gx-acct__who {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.gx-acct--strip .gx-acct__name {
+  font-size: var(--type-body);
+}
+
+/* The compact action, shared by every shape that is one row. */
+.gx-acct--strip .gx-acct__action,
+.gx-acct--card .gx-acct__action {
+  height: 26px;
+  padding: 0 10px;
+  gap: 6px;
+  border-radius: var(--radius-tab);
+  font-size: var(--type-meta);
+  white-space: nowrap;
+}
+
+@container (max-width: 760px) {
+  /* The column folds into the strip. */
+  .gx-acct-open--column {
+    flex-direction: column;
+  }
+
+  .gx-acct--column {
+    order: -1;
+    flex: 0 0 auto;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 10px 16px 0;
+    border-left: 0;
+  }
+
+  .gx-acct--column .account-chip {
+    width: 22px;
+    height: 22px;
+    font-size: var(--type-micro);
+  }
+
+  .gx-acct--column .gx-acct__who {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .gx-acct--column .gx-acct__name {
+    font-size: var(--type-body);
+  }
+
+  .gx-acct--column .gx-acct__action {
+    align-self: auto;
+    height: 26px;
+    margin-top: 0;
+    padding: 0 10px;
+    gap: 6px;
+    border-radius: var(--radius-tab);
+    font-size: var(--type-meta);
+    white-space: nowrap;
+  }
+
+  /* The card shrinks to its mark; pressing it opens Settings → Account. */
+  .gx-acct--card {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .gx-acct--card .gx-acct__who,
+  .gx-acct--card .gx-acct__action {
+    display: none;
+  }
+}
+
+/* ── Strip indicators ── */
+.gx-ind {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-tab);
+  background: transparent;
+  color: var(--text-faint);
+  font-family: var(--ui-font);
+  font-size: var(--type-meta);
+  cursor: pointer;
+  transition:
+    background var(--duration) var(--ease),
+    color var(--duration) var(--ease);
+}
+
+.gx-ind:hover {
+  background: var(--state-hover-bg);
+  color: var(--text-primary);
+}
+
+.gx-ind:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.gx-ind--label {
+  margin-left: auto;
+  margin-right: 4px;
+}
+
+.gx-acct-strip--label .stage__strip-actions {
+  margin-left: 0;
+}
+
+.gx-ind--avatar {
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  margin-left: 2px;
+  color: var(--text-muted);
+}
+
+.gx-ind--avatar .account-chip {
+  width: 22px;
+  height: 22px;
+}
+
+/* Without a toolbar-sized neighbour the avatar variant still ends the strip. */
+.gx-acct-strip--avatar .stage__strip-actions {
+  margin-left: auto;
+}
