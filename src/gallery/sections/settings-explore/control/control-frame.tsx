@@ -118,7 +118,7 @@ export function ControlFrame() {
   return (
     <div
       ref={frameRef}
-      class="srd-frame ctl-frame"
+      class="srd-frame settings-controls ctl-frame"
       style={{ width: `min(100%, ${FRAME_WIDTHS[frameSize.value]}px)` }}
       onKeyDown={onKeyDown}
     >

@@ -4,6 +4,7 @@ import { useEffect, useRef } from "preact/hooks";
 import { ArrowCounterClockwise, CaretDown, CaretRight, Minus, Plus } from "@phosphor-icons/react";
 import { DeckIcon, ROW_ICON } from "../../../ui/controls/deck-icon";
 import { CommitInput } from "../../../ui/controls/commit-input";
+import { Switch as SettingsSwitch } from "../../../ui/controls/switch";
 import { AgentChoiceValue } from "../../../ui/settings/agent-choice-value";
 import { MenuValue } from "./menu-value";
 import {
@@ -144,7 +145,7 @@ export function ResetButton({
 
 // ── values (exactly one per row) ───────────────────────────────────────────
 
-/** Boolean. Renders as the Studio rail-and-thumb switch inside the Studio fieldset. */
+/** Boolean: the shipping `Switch`. */
 export function Switch({
   label,
   checked,
@@ -157,17 +158,12 @@ export function Switch({
   readonly disabled?: boolean;
 }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      class={`cfg-btn ${checked ? "cfg-btn--on" : "cfg-btn--off"}`}
+    <SettingsSwitch
+      label={label}
+      checked={checked}
+      onToggle={() => onChange(!checked)}
       disabled={disabled}
-      onClick={() => onChange(!checked)}
-    >
-      {checked ? "on" : "off"}
-    </button>
+    />
   );
 }
 
