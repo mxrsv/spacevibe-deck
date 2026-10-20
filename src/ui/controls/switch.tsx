@@ -36,7 +36,7 @@ export const Switch = forwardRef<HTMLButtonElement, SwitchProps>(function Switch
         "group relative inline-flex h-16 w-28 shrink-0 items-center rounded-full border border-transparent bg-hair-strong p-0",
         "cursor-pointer transition-colors motion-reduce:transition-none",
         "data-[state=checked]:bg-primary",
-        "focus-visible:border-accent focus-visible:outline-3 focus-visible:outline-accent/35",
+        "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-muted",
         "disabled:cursor-default disabled:opacity-50 aria-disabled:cursor-default aria-disabled:opacity-50",
         className,
       )}

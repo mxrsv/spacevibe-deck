@@ -177,7 +177,9 @@ through `color-mix`.
 
   A group label heading a list of rows is title-sized in `--text-muted` (the rail's
   cluster header via a local `--type-project` alias, DL-27.9; the footer's `Tools`; and
-  `.cfg-group`). A column header is not a group label and stays at 10.5px faint (DL-15.5).
+  `.cfg-group`, except inside the Settings surface, where it is body-size at weight 600:
+  the weight and the ink head the list, the size does not, DL-5). A column header is not a
+  group label and stays at 10.5px faint (DL-15.5).
   Two scoped exceptions use the metadata rung for a group label: Recent activity's heading
   (DL-33.2) and the Board's `STATUS` / `PROJECTS` (DL-34.5). Keys, labels, column headers,
   descriptions and empty states are sentence-case; values are lowercase.
@@ -315,15 +317,19 @@ not a rule; a redesign may change it. The resource budget behind it is an invari
 
 Every setting is a row: key (optional one-line description) on the left, one interactive
 value on the right. Rows hold no checkbox lists, chip grids, sliders or boxed steppers; two or
-three equal options use the `binary` segmented group (DL-6.5). A `cfg-group` label is `--ui-font`
-14px muted, sentence-case. A `cfg-row` holds `cfg-row__key` (`cfg-row__label` 12.5px primary, an
-optional `cfg-row__desc` 10.5px faint) and `cfg-row__value`, a right-aligned slot with one
-`cfg-btn` pill.
+three equal options use the `binary` segmented group (DL-6.5). In Settings a `cfg-group` label
+is `--ui-font` 12.5px semibold muted, sentence-case. A `cfg-row` holds `cfg-row__key`
+(`cfg-row__label` 12.5px medium primary, an optional `cfg-row__desc` 10.5px faint) and
+`cfg-row__value`, a right-aligned slot with one `cfg-btn` pill or a switch. Settings rows sit
+8px above and below the key with 12px between key and value, and a 1px `--hair` line between
+neighbours.
 
 - **DL-5.1** Row hover is DL-21.2's quiet wash and nothing else.
-- **DL-5.2** The pill (`.cfg-btn`) is the value inside a 1px `--hair` border at `--radius-tab`
-  (DL-20.1). Hover raises the border to `--hair-strong`; focus-visible draws a 2px `--accent`
-  outline (DL-21.3); disabled uses `--text-faint` (DL-21.4).
+- **DL-5.2** The pill (`.cfg-btn`) is the value inside a 1px border at `--radius-tab`
+  (DL-20.1). Outside Settings it is 21px tall in a `--hair` border and hover raises the border
+  to `--hair-strong`. In Settings it is 28px tall with a `--hair-strong` border and hover is
+  DL-21.2's wash, as is a text field there. Focus-visible draws a 2px outline (DL-21.3, muted
+  in Settings, DL-3.7); disabled uses `--text-faint` (DL-21.4).
 - **DL-5.3** Affordance glyphs (`↹` cycle, `▾` menu, `…` picker, `↺` reset) sit inside the pill
   in `--text-faint` and turn `--accent` on pill hover.
 

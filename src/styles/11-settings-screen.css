@@ -305,6 +305,10 @@
    groups reads as four blocks rather than one long run of rows. */
 .settings-screen__fields .cfg-group {
   padding: 18px 16px 7px;
+  /* Body size, semibold and muted: the weight and the ink head the list, no
+     longer a size step (spec decision 9; DL-4.4 amended 2026-10-20). */
+  font-size: var(--type-body);
+  font-weight: 600;
 }
 
 .settings-screen__fields .cfg-group:not(:first-child) {
@@ -342,6 +346,63 @@
   color: var(--text-muted);
   font-size: var(--type-meta);
   line-height: 1.5;
+}
+
+/* The row's key at medium weight, as shadcn sets a label. Windows folds 500
+   onto 400 (21-windows-weights.css). */
+.settings-screen__fields .cfg-row__label {
+  font-weight: 500;
+}
+
+/* The value pill and the text field in Settings: shadcn's 28px control with a
+   visible edge (spec decision 9). Scoped here, so the same pill in the quick
+   picker, the prompt popover and the launcher keeps its 21px look (BASE-5).
+   Hover is DL-21.2's quiet wash, since the edge is already at its strong
+   step. Declared before the state overrides below, which share its
+   specificity. */
+.settings-screen .cfg-btn {
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 10px;
+  border-color: var(--hair-strong);
+  font-size: var(--type-body);
+}
+
+.settings-screen .cfg-btn:hover {
+  background: var(--state-hover-bg);
+}
+
+.settings-screen .cfg-btn:disabled:hover,
+.settings-screen .cfg-btn--disabled:hover {
+  background: transparent;
+}
+
+.settings-screen .cfg-btn--danger:hover {
+  border-color: color-mix(in srgb, var(--red) 45%, transparent);
+}
+
+.settings-screen .cfg-chord--listening {
+  border-color: var(--accent);
+}
+
+/* Pills that are not a labelled value: the stepper's zones carry their own
+   padding, and the disclosure is a glyph on a square. */
+.settings-screen .cfg-step {
+  padding: 0;
+}
+
+.settings-screen .lp-agent__disclosure {
+  justify-content: center;
+  width: 28px;
+  padding: 0;
+}
+
+.settings-screen input.text-input {
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--radius-tab);
+  background: transparent;
 }
 
 /* Settings chrome is achromatic (DL-3.7). The terminal palette may be as
