@@ -6,6 +6,7 @@ import { SETTINGS_REGISTRY } from "../../settings/settings-registry";
 import { settings } from "../../settings/settings-store";
 import { searchSettings } from "../../settings/settings-search";
 import { settingsQuery, settingsTarget } from "../settings/settings-focus-store";
+import { Switch } from "./switch";
 
 /**
  * The tooltip on a row whose control the Windows host cannot back. The row
@@ -109,7 +110,7 @@ type ToggleRowProps = (
   disabled?: boolean;
 };
 
-/** toggle value kind: `on` (green) / `off` (faint), click flips (DL-6). */
+/** toggle value kind: a switch whose state is its position and fill, click flips (DL-6). */
 export function ToggleRow({
   desc,
   note,
@@ -124,17 +125,7 @@ export function ToggleRow({
       : SETTINGS_REGISTRY[identity.settingKey].label;
   return (
     <ConfigRow {...identity} desc={desc} note={note}>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        aria-label={label}
-        class={`cfg-btn ${checked ? "cfg-btn--on" : "cfg-btn--off"} ${disabled ? "cfg-btn--disabled" : ""}`}
-        disabled={disabled}
-        onClick={onToggle}
-      >
-        {checked ? "on" : "off"}
-      </button>
+      <Switch label={label} checked={checked} onToggle={onToggle} disabled={disabled} />
     </ConfigRow>
   );
 }
