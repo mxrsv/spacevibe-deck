@@ -319,6 +319,15 @@ Owner, 2026-10-19. Numbers are the ones the earlier draft used.
     acceptable size. Native `<select>` stays either way (DL-1.4).
 13. **Variant helpers.** Take `clsx` and `class-variance-authority`; skip `tailwind-merge` until
     a real class conflict appears.
+14. **Settings structure: Command (decided 2026-10-20).** The owner chose the Command direction
+    from the gallery section `settings · exploration round`: one search field is the
+    navigation, and every setting is a live row reached by typing, with page chips, a Frequent
+    group, a Changed filter and per-row reset. It replaces the DL §11 rail and document
+    (DL-11.1, 11.4, 11.6), the §5 group card and description line, and the DL-6.5 three-option
+    rule. Canvas and Control center are dropped. The slices below that were written against the
+    rail (Y1, N1, F1, T2, T3, T4) now build their rows as Command sources rather than rail
+    pages; their requirements are unchanged. S1 (registry, reset) and S2 (search) are the data
+    layer Command reads, so they stay as built.
 
 ### Fork approvals
 
@@ -341,6 +350,11 @@ plan needs more asks again.
   height and spacing for Settings only (BASE-5): the rail, toolbar and other surfaces keep
   their sizes. Pixel parity no longer applies to Settings components; it still applies to every
   other surface a step touches.
+- **Command (2026-10-20), awaiting approval.** The direction bends two invariants, so no code
+  for the real screen starts until the owner approves both: DL-21.1 (an accent wash marks the
+  active result row, where DL-21.1 allows `--tab-active-bg` only) and DL-4.5 (an 18px search
+  field, outside the closed list of size exceptions). Recommended answer for each is to amend
+  the rule with a scoped exception, as DL-4.4 was amended for group labels.
 - **Not approved here:** per-project storage and trust (P1), bundle or signing configuration
   changes beyond the dependencies above, and any sibling repo.
 
@@ -353,6 +367,7 @@ before code; the approvals in [Resolved decisions](#resolved-decisions) cover it
 | --- | --- | --- | --- | --- | --- |
 | 0a | B0a Spike (throwaway branch, no merge) | BASE-8 | owner decision 5 (2026-10-17) | none; answers the dependency fork with measurements | Done 2026-10-19 (throwaway branch `spike/shadcn-tailwind`, not merged) |
 | 0b | B0b Base components for Settings | BASE-1–7 | B0a passing | DL-1.1 to 1.4 and the Settings look, approved | In progress: steps 0 and 1 committed on `feat/tailwind-step-0`; the look is the `shadcn look` specimen, third column |
+| 0c | C1 Command shell for Settings | SET-2, SET-3, BASE-1 | B0b Menu and Dialog, S2 core | DL-21.1 and DL-4.5, **pending owner approval** | Waiting on the fork approval; spec for the screen not yet written (the exploration is `src/gallery/sections/settings-explore/command/`) |
 | 1 | T1 Token schema, new built-in set, migration | THM-1–4, THM-10 | none | DL §2/§3, approved | Next |
 | 2 | S1 Settings registry and honest reset | SET-1, SET-4, FBK-3 | none | none | Core Done 2026-10-19 (`ccf87680`); rows outside the editor and shortcuts keep no mark |
 | 3 | S2 Search and deep links | SET-2, SET-3 | S1 | none | Core Done 2026-10-19 (`462433bd`); toast and banner links, command entry and ⌘, last page remain |
