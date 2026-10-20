@@ -44,10 +44,7 @@
   padding: 0;
 }
 .settings-group .cfg-row {
-  padding: 12px 0;
-}
-.settings-group .cfg-row + .cfg-row {
-  border-top: 1px solid var(--hair);
+  padding-inline: 0;
 }
 .settings-group .cfg-row__key {
   min-width: 0;
