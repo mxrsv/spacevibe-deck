@@ -320,6 +320,47 @@
   align-items: center;
 }
 
+/* Account section: the real rail, one per state, in a cell it fills. The
+   shipping rule seats the rail in the window grid's navigation cell, which a
+   specimen has none of, so the placement is handed back and the frame the
+   sidebar would paint is restored. `data-sidebar-collapsed` on the wrapper
+   keeps the collapsed rail's rules scoped to its own specimen. */
+.gx-account-rails {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 22px;
+  align-items: flex-start;
+  padding: 20px 22px 26px;
+}
+
+.gx-account-rails__item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gx-account-rail {
+  display: grid;
+  width: 276px;
+  height: 420px;
+}
+
+.gx-account-rail--column {
+  width: 52px;
+}
+
+.gx-account-rail > .asr-rail {
+  grid-column: 1;
+  grid-row: 1;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-surface);
+  background: var(--sidebar-bg);
+}
+
+.gx-account-rail--column > .asr-rail {
+  padding: 0 0 8px;
+}
+
 .gx-statelabel {
   color: var(--gx-dim);
   font-family: var(--gx-mono);

@@ -6,6 +6,9 @@ import { lazy } from "preact/compat";
    (334 `src/` modules on 2026-10-03) to show one section. A section's own
    stylesheet now arrives with it, so it must import every stylesheet it
    draws with rather than lean on a neighbour having loaded it. */
+const AccountSection = lazy(() =>
+  import("./sections/account-section").then((m) => m.AccountSection),
+);
 const AgentBoardSection = lazy(() =>
   import("./sections/agent-board-section").then((m) => m.AgentBoardSection),
 );
@@ -96,6 +99,7 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
     Section: SettingsDirectionSection,
   },
   { id: "chrome", label: "window chrome", Section: ChromeSection },
+  { id: "account", label: "account", Section: AccountSection },
   { id: "small-buttons", label: "small buttons", Section: SmallButtonsSection },
   { id: "matrix", label: "native detail matrix", Section: MatrixSection },
   { id: "navigation", label: "navigation", Section: NavigationSection },

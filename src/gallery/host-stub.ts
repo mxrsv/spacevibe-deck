@@ -171,6 +171,10 @@ const SHARED: Readonly<Record<string, CannedHandler>> = {
  * adding a channel for them would invent a contract the host does not have.
  */
 const ELECTRON_ONLY: Readonly<Record<string, CannedHandler>> = {
+  // Signed out, so the real Settings → Account page paints its first state; the
+  // five states are shown by the account section's own props-driven specimens.
+  account_state: () => ({ status: "signed-out", reason: null }),
+
   // The store addresses a file by name rather than by resource id.
   store_load: (args) => {
     const store = storeFor(readString(args, "file"));

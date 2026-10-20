@@ -12,6 +12,8 @@ import { CHROME_ICON, DeckIcon, RAIL_ICON } from "../ui/controls/deck-icon";
 import { WorktreeAgentStack } from "../ui/worktree-agent-stack";
 import { TabStrip } from "../ui/tab-strip";
 import { SidebarActions } from "../ui/sidebar-actions";
+import { RailAccountControl } from "../ui/rail-account";
+import type { AccountState } from "../host/account-host";
 import { SidebarFrameActions } from "../ui/sidebar-toggle";
 import { AgentUsageSummary } from "../ui/usage/agent-usage-summary";
 import type { AgentLimitsSnapshot } from "../lib/agent-limits";
@@ -142,7 +144,11 @@ interface AgentRailSpecimenOptions {
   readonly promptsDisabled?: boolean;
   /** DL-27.29: the rail as the avatar column the collapsed sidebar shows on Electron. */
   readonly collapsed?: boolean;
+  /** The account control's state under the tools row (DL-28.7); signed out by default. */
+  readonly account?: AccountState;
 }
+
+const SIGNED_OUT_ACCOUNT: AccountState = { status: "signed-out", reason: null };
 
 /**
  * The gallery's stand-in for the card actions menu's wiring.
@@ -179,6 +185,7 @@ export function agentRailNavigationSpecimen({
   showFooter = true,
   promptsDisabled = false,
   collapsed = false,
+  account = SIGNED_OUT_ACCOUNT,
 }: AgentRailSpecimenOptions = {}) {
   return (
     <AgentRail
@@ -193,18 +200,21 @@ export function agentRailNavigationSpecimen({
       usageSummary={<AgentUsageSummary snapshot={agentLimitsFixture()} onOpenUsage={NOOP} />}
       footer={
         showFooter ? (
-          <SidebarActions
-            collapsed={collapsed}
-            sessionsAvailable
-            promptsUnavailable={promptsDisabled ? "no pane to paste into" : null}
-            promptsOpen={false}
-            onOpenBrowser={NOOP}
-            onOpenUsage={NOOP}
-            onOpenExplorer={NOOP}
-            onOpenSessions={NOOP}
-            onOpenPrompts={NOOP}
-            onOpenSettings={NOOP}
-          />
+          <>
+            <SidebarActions
+              collapsed={collapsed}
+              sessionsAvailable
+              promptsUnavailable={promptsDisabled ? "no pane to paste into" : null}
+              promptsOpen={false}
+              onOpenBrowser={NOOP}
+              onOpenUsage={NOOP}
+              onOpenExplorer={NOOP}
+              onOpenSessions={NOOP}
+              onOpenPrompts={NOOP}
+              onOpenSettings={NOOP}
+            />
+            <RailAccountControl state={account} collapsed={collapsed} onOpen={NOOP} />
+          </>
         ) : null
       }
     />
