@@ -2173,9 +2173,9 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
    * Settings → Account, unless a preset draft is up: its scrim sits above
    * Settings, the same guard `toggleSettingsPanel` applies to the gear.
    */
-  const railAccount = (
+  const accountControl = (collapsed: boolean) => (
     <RailAccount
-      collapsed={effectiveSidebarCollapsed()}
+      collapsed={collapsed}
       onOpen={() => {
         if (editorRequest.value === null && !saveDialogOpen.value) {
           openSettingsAt("account");
@@ -2183,6 +2183,7 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
       }}
     />
   );
+  const railAccount = accountControl(effectiveSidebarCollapsed());
 
   // One element, both layouts: DesktopChrome mounts it in the frame in
   // sidebar mode, TabBar mounts the same element in top-tab mode. Building it
@@ -2518,6 +2519,10 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
             onRemoveWorkspace={removeWorkspaceRecents}
             fileController={fileController}
           />
+        ) : sidebar ? (
+          // No live work, so no column (DL-18.9): the control stands alone in
+          // the window's bottom-left corner instead (DL-28.7).
+          <div class="rail-account-cold">{accountControl(false)}</div>
         ) : null
       }
       topTabs={

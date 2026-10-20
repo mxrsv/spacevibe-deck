@@ -793,3 +793,140 @@
   font-size: var(--type-meta);
   opacity: 0.6;
 }
+
+/* ---------- The account column (DL-32.9, spec 2026-10-20 A2b) ----------
+   A sibling of the board's own view, so it takes a grid the board did not need
+   until it arrived: `:has` keeps the board's flex layout untouched on a host
+   with no accounts. The fold below 760px is a data attribute the panel sets
+   from a ResizeObserver, not a container query, because `container-type`
+   would make `.open-board` the containing block of the board's `fixed`
+   popovers. */
+.open-board:has(> .board-account) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 264px;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.open-board:has(> .board-account) > :not(.board-account) {
+  grid-column: 1;
+  grid-row: 1 / -1;
+  min-height: 0;
+}
+
+.board-account {
+  grid-column: 2;
+  grid-row: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  min-width: 0;
+  padding: clamp(42px, 8vh, 76px) 28px 28px;
+  border-left: 1px solid var(--seam-divider);
+  color: var(--text-primary);
+}
+
+.board-account .account-chip {
+  width: 36px;
+  height: 36px;
+  font-size: var(--type-title);
+}
+
+.board-account__ghost {
+  background: transparent;
+  border: 1px solid var(--hair-strong);
+  color: var(--text-faint);
+}
+
+.board-account__who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.board-account__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--type-title);
+}
+
+.board-account__meta,
+.board-account__tier {
+  font-size: var(--type-meta);
+  line-height: 1.4;
+}
+
+.board-account__meta {
+  color: var(--text-faint);
+}
+
+.board-account__tier {
+  color: var(--text-muted);
+}
+
+.board-account__action {
+  align-self: stretch;
+  margin-top: 6px;
+}
+
+/* DL-23.6: a press that has to wait reads faint and does nothing, and keeps
+   its place in the tab order. */
+.board-account__action.is-locked {
+  color: var(--text-faint);
+  cursor: default;
+}
+
+.board-account__action:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Folded: one row above the board, right-aligned. */
+.open-board:has(> .board-account[data-fold="true"]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.open-board:has(> .board-account[data-fold="true"]) > :not(.board-account) {
+  grid-row: 2;
+}
+
+.board-account[data-fold="true"] {
+  grid-column: 1;
+  grid-row: 1;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 10px 16px 0;
+  border-left: 0;
+}
+
+.board-account[data-fold="true"] .account-chip {
+  width: 22px;
+  height: 22px;
+  font-size: var(--type-micro);
+}
+
+.board-account[data-fold="true"] .board-account__who {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.board-account[data-fold="true"] .board-account__name {
+  font-size: var(--type-body);
+}
+
+.board-account[data-fold="true"] .board-account__action {
+  align-self: auto;
+  height: 26px;
+  margin-top: 0;
+  padding: 0 10px;
+  gap: 6px;
+  border-radius: var(--radius-tab);
+  font-size: var(--type-meta);
+  white-space: nowrap;
+}

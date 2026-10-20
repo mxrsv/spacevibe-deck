@@ -47,6 +47,7 @@ import { useWorkspaceDrop } from "./use-workspace-drop";
 import { mergeRuntimeDefaults, runtimeFor } from "../launcher/runtime-catalog";
 import { useWorktreeForm } from "./use-worktree-form";
 import { SessionsBody } from "../ui/sessions/sessions-body";
+import { OpenBoardAccountPanel } from "./open-board-account-panel";
 
 export interface OpenBoardProps {
   /**
@@ -733,6 +734,7 @@ export function OpenBoard({
           onDismissLastSession={onDismissLastSession}
         />
       )}
+      <OpenBoardAccountPanel />
     </div>
   );
 }

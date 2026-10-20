@@ -1283,8 +1283,13 @@ accounts, one more control stands under that row: the account control (DL-28.7).
   button under `Tools` holding only the initial or the `User` mark, with a native `title` like
   DL-28.6. Top-tab mode, the Tauri host and a host with no accounts mount nothing, and nothing
   mounts until the host has answered, so a signed-in user never sees `No account` first.
-  Why: the MVP builds one placement, judged from a screenshot rather than a specimen round
-  (spec 2026-10-20, A2).
+  At cold start there is no live work and so no column (DL-18.9): the expanded control then
+  stands alone in the window's bottom-left corner, `position: fixed` above the Open board
+  (`z-index` 31 over its 30) and below Settings and the modals, on `--sidebar-bg` with the
+  sidebar's seam and a `--radius-control` top-right corner, so it reads as the foot of the
+  column that is not there.
+  Why: the owner chose a label at the sidebar's bottom over a top-bar indicator (spec
+  2026-10-20, A2); a window with no sidebar keeps the label rather than losing the status.
 
 ## 29. Modals
 
@@ -1444,6 +1449,21 @@ The launcher is the compact launch page plus the Open Board's agent cards, shari
   shipped on 2026-10-07 and were removed after the owner reviewed them. The pane operations
   live in `More` (DL-23.8) and on their chords. A shell pane in a split tab keeps its pinned
   agent logos (`pane-quick-agents.tsx`).
+- **DL-32.9** The Open board carries an account column on its right
+  ([`AccountPanel`](../src/open-board/open-board-account-panel.tsx), spec 2026-10-20, A2b): a
+  264px full-height column behind one `--seam-divider` hairline, top-aligned with the board's
+  own content, in every one of the board's views. A 36px initial or `User` mark, then the
+  name (`--type-title`), the email or the reason line (`--type-meta`, `--text-faint`), the tier,
+  and one `home-action` button: `Sign in with Google` (with the `GoogleLogo` glyph), `Cancel`
+  while signing in, `Sign out` when signed in. It paints no surface of its own and no card;
+  its tokens are the board's. Below 760px of board width it folds into one right-aligned row
+  above the board (a 22px mark, name, meta and a 26px `--radius-tab` button); the fold is
+  measured, never a container query, because `container-type` would make `.open-board` the
+  containing block of the board's `fixed` popovers. It renders nothing until the host has
+  answered, and not at all on a host with no accounts, where the board keeps its flex layout.
+  The button keeps its place and DOM node in every state so focus survives each change, and
+  one polite live region announces them. Signing in is offered here, never required (A1).
+  Why: a cold start has no tab and no rail, so the board is the one surface in view.
 
 ## 33. Sidebar usage and retained activity rows
 

@@ -1,26 +1,33 @@
 import type { ComponentChildren } from "preact";
 import type { AccountState } from "../../../host/account-host";
+import { AccountPanel } from "../../../open-board/open-board-account-panel";
+import { RailAccountControl } from "../../../ui/rail-account";
 import { DockToggle } from "../../../ui/dock/dock-toggle";
-import { deckToolbarSpecimen, NOOP, repositoryScopedTabStripSpecimen } from "../../chrome-fixtures";
+import {
+  agentRailNavigationSpecimen,
+  deckToolbarSpecimen,
+  NOOP,
+  sidebarFrameActionsSpecimen,
+} from "../../chrome-fixtures";
 import { SectionHead, Specimen } from "../../specimen";
-import { DeckShell, LiveBoardComposer } from "../board-section";
-import { AccountIndicator, type IndicatorVariant } from "./account-indicators";
-import { AccountPanel, type PanelVariant } from "./account-panels";
+import { DesktopChrome } from "../../../ui/desktop-chrome";
+import { LiveBoardComposer } from "../board-section";
 import "./account-surfaces.css";
 
 /**
- * Account surfaces, round two (spec 2026-10-20, A2 and A2b): where the account
- * shows itself when there is no rail. Candidates only: nothing here is wired
- * into the app, and the owner picks before it is.
+ * Account surfaces (spec 2026-10-20, A2 and A2b), as chosen by the owner: the
+ * Open board's right column, and the rail-foot label that also stands alone at
+ * cold start. Both are the shipping components (`AccountPanel`,
+ * `RailAccountControl`) around the real board, driven by props rather than the
+ * store.
  *
- * Every frame is the real shell around the real board, at a stated window
- * width (`data-shot` names it for the screenshot run). The stage is a size
- * container, so a panel gives way to the width of the BOARD, which is what the
- * app would see once the sidebar column has taken its share of the window.
+ * Cold start has no live work and so no sidebar column (DL-18.9): those frames
+ * zero `--sidebar-w`, which is what the app paints. The narrow frame keeps the
+ * rail, which is when the board is narrow enough to fold the column.
  */
 
-const WIDE = 1280;
-const NARROW = 900;
+const COLD = 1280;
+const WITH_RAIL = 900;
 
 const SIGNED_IN: Extract<AccountState, { status: "signed-in" }> = {
   status: "signed-in",
@@ -52,142 +59,97 @@ const BUSY: NamedState = {
 };
 const FREE: NamedState = { key: "free", label: "signed in · Free", state: SIGNED_IN };
 
-const PANEL_STATES = [OUT, REASON, BUSY, FREE];
-const INDICATOR_STATES = [OUT, BUSY, FREE];
-
-const PANELS: readonly {
-  readonly id: PanelVariant;
-  readonly name: string;
-  readonly note: string;
-}[] = [
-  {
-    id: "column",
-    name: "A · Side column",
-    note: "full-height column on the board's right, one hairline seam · below 760px it folds into a top row",
-  },
-  {
-    id: "card",
-    name: "B · Corner card",
-    note: "one floating card at the top right, the board keeps its full width · below 760px it shrinks to a single row",
-  },
-  {
-    id: "strip",
-    name: "C · Slim strip",
-    note: "one quiet row across the top of the board, right-aligned · the same at every width",
-  },
-];
-
-const INDICATORS: readonly {
-  readonly id: IndicatorVariant;
-  readonly name: string;
-  readonly note: string;
-}[] = [
-  {
-    id: "label",
-    name: "A · Labelled chip",
-    note: "mark and word before the feature toolbar · says its state without a hover",
-  },
-  {
-    id: "avatar",
-    name: "B · Corner avatar",
-    note: "the mark alone, last in the strip · the tooltip carries the state",
-  },
-];
-
-/** The real shell at a stated window width, around whatever the stage holds. */
 function Frame({
   shot,
   width,
-  height,
+  coldStart,
+  corner,
   children,
 }: {
   readonly shot: string;
   readonly width: number;
-  readonly height: number;
+  readonly coldStart: boolean;
+  /** Pinned to the window's corner, outside the stage, as the app's `fixed` label is. */
+  readonly corner?: ComponentChildren;
   readonly children: ComponentChildren;
 }) {
   return (
     <div
-      class="gx-acct-frame"
+      class={`gx-acct-frame ${coldStart ? "gx-acct-frame--cold" : ""}`}
       data-shot={shot}
-      style={{ width: `${width}px`, height: `${height}px` }}
+      style={{ width: `${width}px`, height: "560px" }}
     >
-      <DeckShell board>{children}</DeckShell>
+      <div class="gx-chatgpt-direction gx-new-task-direction gx-open-board-direction">
+        <DesktopChrome
+          sidebar
+          sidebarToggle={coldStart ? null : sidebarFrameActionsSpecimen()}
+          toolbar={null}
+          sidebarNavigation={
+            coldStart ? null : agentRailNavigationSpecimen({ account: SIGNED_IN, collapsed: false })
+          }
+          topTabs={null}
+          stage={children}
+          status={null}
+          onMacTitlebarDoubleClick={NOOP}
+        />
+      </div>
+      {corner}
     </div>
+  );
+}
+
+function Stage({ children }: { readonly children: ComponentChildren }) {
+  return (
+    <main class="stage stage--strip nt-stage">
+      <div class="stage__strip" data-tauri-drag-region>
+        <div class="stage__strip-actions">{deckToolbarSpecimen()}</div>
+        <DockToggle open={false} onToggle={NOOP} />
+      </div>
+      {children}
+    </main>
   );
 }
 
 function BoardFrame({
-  variant,
   entry,
   width,
+  coldStart,
+  prefix,
 }: {
-  readonly variant: PanelVariant;
   readonly entry: NamedState;
   readonly width: number;
+  readonly coldStart: boolean;
+  readonly prefix: string;
 }) {
-  const narrow = width === NARROW;
   return (
     <div class="gx-acct-cell">
       <span class="gx-statelabel">
-        {entry.label}
-        {narrow ? ` · ${NARROW}px window` : ""}
+        {entry.label} · {width}px window{coldStart ? " · cold start" : " · rail open"}
       </span>
       <Frame
-        shot={`board-${variant}-${narrow ? "narrow-" : ""}${entry.key}`}
+        shot={`${prefix}-${entry.key}`}
         width={width}
-        height={560}
+        coldStart={coldStart}
+        corner={
+          coldStart ? (
+            <div class="rail-account-cold">
+              <RailAccountControl state={entry.state} collapsed={false} onOpen={NOOP} />
+            </div>
+          ) : null
+        }
       >
-        <main class="stage stage--strip nt-stage gx-acct-stage">
-          <div class="stage__strip" data-tauri-drag-region>
-            <div class="stage__strip-actions">{deckToolbarSpecimen()}</div>
-            <DockToggle open={false} onToggle={NOOP} />
-          </div>
-          <LiveBoardComposer className={`gx-acct-open gx-acct-open--${variant}`}>
-            <AccountPanel state={entry.state} variant={variant} />
+        <Stage>
+          <LiveBoardComposer className="gx-acct-open">
+            <AccountPanel
+              state={entry.state}
+              busy={false}
+              folded={!coldStart}
+              onSignIn={NOOP}
+              onCancel={NOOP}
+              onSignOut={NOOP}
+            />
           </LiveBoardComposer>
-        </main>
-      </Frame>
-    </div>
-  );
-}
-
-function StripFrame({
-  variant,
-  entry,
-  width,
-  tabs,
-}: {
-  readonly variant: IndicatorVariant;
-  readonly entry: NamedState;
-  readonly width: number;
-  readonly tabs: boolean;
-}) {
-  const indicator = <AccountIndicator state={entry.state} variant={variant} />;
-  const narrow = width === NARROW;
-  return (
-    <div class="gx-acct-cell">
-      <span class="gx-statelabel">
-        {entry.label}
-        {narrow ? ` · ${NARROW}px window, tabs open` : ""}
-      </span>
-      <Frame
-        shot={`indicator-${variant}-${narrow ? "narrow-" : ""}${entry.key}`}
-        width={width}
-        height={84}
-      >
-        <main class="stage stage--strip nt-stage gx-acct-stage">
-          <div
-            class={`stage__strip gx-acct-strip gx-acct-strip--${variant}`}
-            data-tauri-drag-region
-          >
-            {tabs ? repositoryScopedTabStripSpecimen() : null}
-            {variant === "label" ? indicator : null}
-            <div class="stage__strip-actions">{deckToolbarSpecimen()}</div>
-            <DockToggle open={false} onToggle={NOOP} />
-            {variant === "avatar" ? indicator : null}
-          </div>
-        </main>
+        </Stage>
       </Frame>
     </div>
   );
@@ -198,46 +160,38 @@ export function AccountSurfacesSection() {
     <>
       <SectionHead
         title="Account surfaces"
-        blurb="Round two: a panel on the Open board's right, and an indicator that stays visible with no rail. Candidates only, nothing is wired into the app."
+        blurb="The owner's picks (2026-10-20): a column on the Open board's right, and the rail-foot label, which also stands alone at the window's bottom-left when there is no sidebar."
       />
 
-      {PANELS.map((panel) => (
-        <Specimen
-          key={panel.id}
-          name={`Open board panel · ${panel.name}`}
-          note={panel.note}
-          surface="none"
-        >
-          <div class="gx-acct-grid">
-            {PANEL_STATES.map((entry) => (
-              <BoardFrame key={entry.key} variant={panel.id} entry={entry} width={WIDE} />
-            ))}
-            <BoardFrame variant={panel.id} entry={OUT} width={NARROW} />
-          </div>
-        </Specimen>
-      ))}
+      <Specimen
+        name="Cold start · Open board column + bottom-left label"
+        note="DL-32.9 · DL-28.7 · no live work, so no sidebar column: the label stands alone in the corner"
+        surface="none"
+      >
+        <div class="gx-acct-grid">
+          {[OUT, REASON, BUSY, FREE].map((entry) => (
+            <BoardFrame key={entry.key} entry={entry} width={COLD} coldStart prefix="cold" />
+          ))}
+        </div>
+      </Specimen>
 
-      {INDICATORS.map((indicator) => (
-        <Specimen
-          key={indicator.id}
-          name={`Always-visible indicator · ${indicator.name}`}
-          note={indicator.note}
-          surface="none"
-        >
-          <div class="gx-acct-grid">
-            {INDICATOR_STATES.map((entry) => (
-              <StripFrame
-                key={entry.key}
-                variant={indicator.id}
-                entry={entry}
-                width={WIDE}
-                tabs={false}
-              />
-            ))}
-            <StripFrame variant={indicator.id} entry={FREE} width={NARROW} tabs />
-          </div>
-        </Specimen>
-      ))}
+      <Specimen
+        name="Open board column · 900px window with the rail open"
+        note="DL-32.9 · the board is 624px, under the 760px fold, so the column becomes a top row"
+        surface="none"
+      >
+        <div class="gx-acct-grid">
+          {[OUT, FREE].map((entry) => (
+            <BoardFrame
+              key={entry.key}
+              entry={entry}
+              width={WITH_RAIL}
+              coldStart={false}
+              prefix="narrow"
+            />
+          ))}
+        </div>
+      </Specimen>
     </>
   );
 }

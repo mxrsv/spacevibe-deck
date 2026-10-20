@@ -94,6 +94,25 @@
   white-space: nowrap;
 }
 
+/* DL-28.7, cold start: no live work means no sidebar column (DL-18.9), so the
+   control is the one thing of the foot that survives, pinned to the window's
+   bottom-left corner above the Open board (z-index 30) and below Settings and
+   the modals. It stands on `--sidebar-bg` with the sidebar's seam, so it reads
+   as the foot of a column that is not there, and board content scrolling under
+   it is covered rather than overprinted. */
+.rail-account-cold {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  z-index: 31;
+  box-sizing: border-box;
+  padding: 4px 8px 6px 6px;
+  background: var(--sidebar-bg);
+  border-top: 1px solid var(--sidebar-seam);
+  border-right: 1px solid var(--sidebar-seam);
+  border-top-right-radius: var(--radius-control);
+}
+
 /* DL-28.7, collapsed: one 30 × 26 button under the `Tools` button, centred on
    the column the way it is. */
 .rail-account--collapsed {
