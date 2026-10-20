@@ -278,7 +278,7 @@ describe("AgentsSection", () => {
 
     const usageButton = (): HTMLButtonElement => {
       const found = Array.from(host.querySelectorAll<HTMLButtonElement>(".cfg-btn")).find(
-        (candidate) => candidate.textContent?.trim() === "open …",
+        (candidate) => candidate.textContent?.trim() === "open",
       );
       if (found === undefined) {
         throw new Error("no token usage link row");
