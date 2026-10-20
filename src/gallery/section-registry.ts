@@ -58,6 +58,9 @@ const LaunchProfilesSection = lazy(() =>
   import("./sections/launch-profiles-section").then((m) => m.LaunchProfilesSection),
 );
 
+const ShadcnLookSection = lazy(() =>
+  import("./sections/shadcn-look-section").then((m) => m.ShadcnLookSection),
+);
 const SmallButtonsSection = lazy(() =>
   import("./sections/small-buttons-section").then((m) => m.SmallButtonsSection),
 );
@@ -96,6 +99,7 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
     Section: SettingsDirectionSection,
   },
   { id: "chrome", label: "window chrome", Section: ChromeSection },
+  { id: "shadcn-look", label: "shadcn look", Section: ShadcnLookSection },
   { id: "small-buttons", label: "small buttons", Section: SmallButtonsSection },
   { id: "matrix", label: "native detail matrix", Section: MatrixSection },
   { id: "navigation", label: "navigation", Section: NavigationSection },

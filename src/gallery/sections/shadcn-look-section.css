@@ -1,0 +1,238 @@
+/* Presentation for the shadcn look comparison. `.sc-*` is the shadcn drawing; nothing here
+   ships. Colours read Deck's tokens so only shape and spacing differ between columns. */
+.sc-compare {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(340px, 1fr));
+  gap: 32px;
+  padding: 24px;
+  align-items: start;
+}
+.sc-compare__title {
+  margin: 0 0 4px;
+  font: 600 13px/1.2 var(--ui-font);
+  color: var(--text-primary);
+}
+.sc-compare__shape {
+  margin: 0 0 16px;
+  font: 11px/1.4 var(--ui-font);
+  color: var(--text-faint);
+  min-height: 30px;
+}
+.sc__buttons,
+.sc__fields,
+.sc__marks,
+.sc-current .sc__buttons,
+.sc-current .sc__fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+/* One block of variables per density; every rule below reads them. */
+.sc--default {
+  --sc-h: 36px;
+  --sc-fs: 14px;
+  --sc-px: 16px;
+  --sc-radius: 8px;
+  --sc-gap: 8px;
+  --sc-sw-w: 32px;
+  --sc-sw-h: 18px;
+  --sc-thumb: 16px;
+  --sc-row-py: 12px;
+  --sc-row-gap: 16px;
+  --sc-meta: 12px;
+}
+.sc--compact {
+  --sc-h: 28px;
+  --sc-fs: 12.5px;
+  --sc-px: 10px;
+  --sc-radius: 6px;
+  --sc-gap: 6px;
+  --sc-sw-w: 28px;
+  --sc-sw-h: 16px;
+  --sc-thumb: 12px;
+  --sc-row-py: 8px;
+  --sc-row-gap: 12px;
+  --sc-meta: 11px;
+}
+.sc {
+  font-family: var(--ui-font);
+  font-size: var(--sc-fs);
+  color: var(--text-primary);
+}
+
+.sc-btn,
+.sc-select,
+.sc-input {
+  box-sizing: border-box;
+  height: var(--sc-h);
+  border-radius: var(--sc-radius);
+  font: inherit;
+  font-weight: 500;
+}
+.sc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sc-gap);
+  padding: 0 var(--sc-px);
+  border: 1px solid transparent;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color var(--duration) var(--ease),
+    border-color var(--duration) var(--ease),
+    color var(--duration) var(--ease);
+}
+.sc-btn--default {
+  background: var(--text-primary);
+  color: var(--bg);
+}
+.sc-btn--default:hover {
+  background: color-mix(in srgb, var(--text-primary) 90%, transparent);
+}
+.sc-btn--outline {
+  border-color: var(--hair-strong);
+}
+.sc-btn--outline:hover,
+.sc-btn--ghost:hover {
+  background: var(--state-hover-bg);
+}
+.sc-btn--destructive {
+  background: var(--red);
+  color: var(--bg);
+}
+.sc-btn--destructive:hover {
+  background: color-mix(in srgb, var(--red) 90%, transparent);
+}
+.sc-btn:disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.sc-input,
+.sc-select {
+  border: 1px solid var(--hair-strong);
+  background: transparent;
+  color: inherit;
+  padding: 0 calc(var(--sc-px) - 4px);
+  font-weight: 400;
+}
+.sc-input {
+  width: 220px;
+}
+.sc-input--value {
+  width: 160px;
+}
+.sc-select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-gap);
+  min-width: 120px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.sc-select > :last-child {
+  color: var(--text-faint);
+}
+
+/* shadcn focus: a 3px ring at half strength plus the border. No blur (DL-1.3). */
+.sc-btn:focus-visible,
+.sc-input:focus-visible,
+.sc-select:focus-visible,
+.sc-switch:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.sc-switch {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  width: var(--sc-sw-w);
+  height: var(--sc-sw-h);
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--hair-strong);
+  cursor: pointer;
+  transition: background-color var(--duration) var(--ease);
+}
+.sc-switch[data-state="checked"] {
+  background: var(--text-primary);
+}
+.sc-switch__thumb {
+  display: block;
+  width: var(--sc-thumb);
+  height: var(--sc-thumb);
+  border-radius: 999px;
+  background: var(--bg);
+  transform: translateX(0);
+  transition: transform var(--duration) var(--ease);
+}
+.sc-switch[data-state="checked"] .sc-switch__thumb {
+  transform: translateX(calc(var(--sc-sw-w) - var(--sc-thumb) - 2px));
+}
+.sc-switch[data-state="unchecked"] .sc-switch__thumb {
+  background: var(--text-primary);
+}
+
+.sc-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid var(--hair-strong);
+  border-radius: var(--sc-radius);
+  font-size: var(--sc-meta);
+  font-weight: 500;
+}
+.sc-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--hair);
+  color: var(--text-muted);
+  font: 500 var(--sc-meta) var(--ui-font);
+}
+
+.sc-group {
+  padding: 8px 0 4px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.sc-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-row-gap);
+  padding: var(--sc-row-py) 0;
+  border-top: 1px solid var(--hair);
+}
+.sc-row__key {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.sc-row__label {
+  font-weight: 500;
+  line-height: 1.2;
+}
+.sc-row__desc {
+  font-size: var(--sc-meta);
+  color: var(--text-faint);
+}
+.sc-row__value {
+  flex-shrink: 0;
+}
