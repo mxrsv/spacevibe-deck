@@ -283,7 +283,9 @@ Before shipping a chrome UI change, check the invariants; patterns are not on th
 4. Text fields go through `CommitInput`, multi-line ones through `CommitTextarea`
    (DL-6.3, DL-13.5): a store value bound straight into an input inside a surface that does
    not unmount wipes what the user types.
-5. Eye-review on a rendered screenshot before calling it done — a green build proves
+5. A new control is a component in `src/ui/controls/` with its look in one place, not a new
+   class family beside the old ones (`AGENTS.md` R9, R10).
+6. Eye-review on a rendered screenshot before calling it done — a green build proves
    nothing about design.
 
 ## 10. Known invariant gaps

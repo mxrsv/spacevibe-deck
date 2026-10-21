@@ -202,6 +202,24 @@ checkouts"; everything else in this file still applies.
   ([`.oxlintrc.json`](.oxlintrc.json)) rejects `electron`, `node-pty`, `node:*` and relative
   `electron/` imports outside tests; reach the host through `src/host/`.
 
+- **R9. A control owns its look.** Controls live in [`src/ui/controls/`](src/ui/controls/); a
+  page imports one and passes props (`checked`, a variant, a size), never a look. Its `class`
+  prop is for layout only (position, margin, width, flex or grid placement). A look one feature
+  needs stays in that feature's component. Scope: Settings, per BASE-1/BASE-5 of the
+  [theme overhaul spec](docs/specs/2026-10-17-settings-theme-overhaul.md); the rest of the app
+  keeps its classes until a later spec migrates it.
+- **R10. Reuse before you add.** Before writing a CSS class or utility set for a control,
+  search `src/ui/controls/` and `src/styles/` for one that does the job. Do not dress a bare
+  `<button>`, `<input>`, `<select>` or `<textarea>` as a control that already exists; raw
+  elements are right for rows, tabs, resize handles, swatches and editor surfaces.
+- **R11. A component moves to Tailwind whole.** Its old rules are deleted in the same commit,
+  its file is named with `@source` in [`src/tailwind.css`](src/tailwind.css), and utilities read
+  tokens, never a literal colour, size or radius (the
+  [layout traps](docs/internals/traps.md#layout-and-css) say why). No `transition-all`, no
+  shadow or blur utility: DL-1.2 and DL-1.3 still apply.
+- **R12. No static inline `style`.** A value computed at runtime (a theme colour, an anchor
+  position, a measured width) may be inline; anything a class can say is a class.
+
 ## Known traps
 
 The full list, with the live switches and the limitations that were looked at and accepted, is
