@@ -290,6 +290,11 @@ Owner, 2026-10-19. Numbers are the ones the earlier draft used.
     earlier helper-library restriction onto newly generated source.
 14. **Settings structure.** Command, selected 2026-10-20; see SET-2. Canvas and Control center
     remain explorations. The implementation is a distinct wave after Settings controls.
+    _Reopened by the owner, 2026-10-22:_ for the agent-first shell, the structure was compared
+    again by eye on the gallery's Settings board (`?surface=settings`: Command, Pages in the
+    stage, Control center, In place). The owner favours option A, Command as a panel over the
+    shell opened by ⌘, or the rail's Settings button, rather than a whole-window screen; a
+    provisional pick, checkpointed on 2026-10-22.
 
 Decisions 1–3 above concerning future chrome theme customization are subordinate to the
 2026-10-21 migration scope until that product work is explicitly resumed.
