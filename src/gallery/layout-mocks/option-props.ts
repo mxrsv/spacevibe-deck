@@ -15,6 +15,8 @@ export interface ShellSlots {
   readonly footer?: (agent: MockAgent, focus: (id: string) => void) => ComponentChildren;
   /** Drawn above the whole shell, for floating or overlay placements. */
   readonly overlay?: (agent: MockAgent, focus: (id: string) => void) => ComponentChildren;
+  /** The rail footer's Settings button: whether it reads pressed, and what pressing it does. */
+  readonly settings?: { readonly open: () => boolean; readonly toggle: () => void };
 }
 
 /** What the mock shell hands each layout option. */

@@ -389,7 +389,12 @@ export function OptionInbox({
           })}
         </nav>
         <div className="flex h-10 shrink-0 items-center border-t border-sidebar-border px-2">
-          <IconButton label="Settings" keys={["⌘", ","]}>
+          <IconButton
+            label="Settings"
+            keys={["⌘", ","]}
+            pressed={slots?.settings?.open()}
+            onClick={slots?.settings?.toggle}
+          >
             <HugeiconsIcon icon={Settings02Icon} strokeWidth={2} aria-hidden="true" />
           </IconButton>
           {slots?.footer?.(focused, focusAgent)}
