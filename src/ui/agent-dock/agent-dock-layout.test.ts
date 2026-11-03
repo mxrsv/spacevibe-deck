@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_SETTINGS } from "../../settings/settings-schema";
 import { initializeDesktopEnvironment, resetDesktopEnvironmentForTests } from "../../lib/platform";
 import {
-  AGENT_DOCK_EDGE_WIDTH,
   AGENT_DOCK_NARROW_BELOW,
   AGENT_DOCK_WIDTH,
   dockNarrow,
@@ -59,13 +58,12 @@ describe("the width the stage leaves for the dock", () => {
     expect(dockStageWidth(STORED, 520)).toBe(520);
   });
 
-  it("shrinks to the 32px handle under 1360px and grows back at 1360px", () => {
+  it("takes no width under 1360px and grows back at 1360px", () => {
     pinHost(true);
     resizeTo(AGENT_DOCK_NARROW_BELOW - 1);
     expect(dockNarrow.value).toBe(true);
-    expect(dockStageWidth(STORED)).toBe(AGENT_DOCK_EDGE_WIDTH);
-    expect(dockStageWidth(STORED, 500)).toBe(AGENT_DOCK_EDGE_WIDTH);
-    expect(AGENT_DOCK_EDGE_WIDTH).toBe(32);
+    expect(dockStageWidth(STORED)).toBe(0);
+    expect(dockStageWidth(STORED, 500)).toBe(0);
 
     resizeTo(AGENT_DOCK_NARROW_BELOW);
     expect(dockNarrow.value).toBe(false);

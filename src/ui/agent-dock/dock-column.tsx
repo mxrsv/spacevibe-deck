@@ -8,7 +8,7 @@ import { DockSpace } from "./dock-space";
 
 /**
  * What the sections show. `App` picks the bodies, as it does for the legacy column, so the host
- * (`dock-column`, `dock-section`, `dock-edge`) imports no body: not the Explorer, Usage, History
+ * (`dock-column`, `dock-section`) imports no body: not the Explorer, Usage, History
  * or the Changes section. `dock-changes` sits in this directory only because Tailwind scans it.
  */
 /**

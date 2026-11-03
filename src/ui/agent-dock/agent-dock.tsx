@@ -7,7 +7,6 @@ import type { RailSelection } from "../project-rail/project-rail-model";
 import { dockNarrow, dockStageWidth } from "./agent-dock-layout";
 import { dockSheetOpen } from "./agent-dock-state";
 import { DockColumn, type DockBodies } from "./dock-column";
-import { DockEdge } from "./dock-edge";
 import { dockRoot, focusedCwd } from "./dock-root";
 import { useDockAgents } from "./use-dock-agents";
 import { useRevealDockTab } from "./use-reveal-dock-tab";
@@ -24,8 +23,7 @@ export interface AgentDockProps {
 
 /**
  * The stacked-section dock (spec LAY-6, LAY-9): a 320px column of collapsible sections that the
- * grip resizes or drags shut, or under 1360px a 32px edge handle that opens the same column as a
- * sheet. It rides the legacy
+ * grip resizes or drags shut, or, under 1360px, nothing at all. It rides the legacy
  * `.dock-panel` box, so the stage inset, the slide-over and the usage page's `inert` cover keep
  * working, and `27-dock-stacked.css` repaints it on the rail's surface.
  */
@@ -60,17 +58,7 @@ export function AgentDock({ entered, onClose, bodies, selection }: AgentDockProp
         />
       )}
       {bodies.changes === null ? null : bodies.changes.watch(root)}
-      {narrow ? (
-        <DockEdge
-          item={item}
-          space={space}
-          selection={selection}
-          root={root}
-          cwd={cwd}
-          bodies={bodies}
-          onHide={onClose}
-        />
-      ) : (
+      {narrow ? null : (
         <DockColumn
           item={item}
           space={space}

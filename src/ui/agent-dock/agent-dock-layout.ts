@@ -2,8 +2,7 @@
  * Where the stacked dock sits and how wide it is (spec LAY-9, OD-4).
  *
  * The column rests at 320px and resizes by the same grip as the tabbed dock (`DockResizeGrip`).
- * Under 1360px of window width it shrinks to a 32px edge handle, and opening it draws the same
- * column in a sheet over the stage. The window width is read through one signal, and `App` reads
+ * Under 1360px of window width the dock is hidden outright: no handle, no sheet, no width. The window width is read through one signal, and `App` reads
  * only the boolean derived from it, so a window drag re-renders `App` when the width crosses the
  * threshold and not on every pixel.
  */
@@ -13,7 +12,6 @@ import { DEFAULT_SETTINGS } from "../../settings/settings-schema";
 import { rendererReleaseSwitches } from "../../terminal/action-availability";
 
 export const AGENT_DOCK_WIDTH = 320;
-export const AGENT_DOCK_EDGE_WIDTH = 32;
 export const AGENT_DOCK_NARROW_BELOW = 1360;
 
 /** Read at render time, never into a constant (release-switch convention). */
@@ -28,7 +26,7 @@ if (typeof window !== "undefined") {
   });
 }
 
-/** Whether the window is too narrow for the column, so the dock is an edge handle. */
+/** Whether the window is too narrow for the column, so the dock is hidden. */
 export const dockNarrow = computed(() => windowWidth.value < AGENT_DOCK_NARROW_BELOW);
 
 /**
@@ -42,7 +40,7 @@ export function dockStageWidth(storedWidth: number, liveWidth: number | null = n
     return liveWidth ?? storedWidth;
   }
   if (dockNarrow.value) {
-    return AGENT_DOCK_EDGE_WIDTH;
+    return 0;
   }
   if (liveWidth !== null) {
     return liveWidth;
