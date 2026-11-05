@@ -109,7 +109,9 @@ The owner's CLI corpus (measured 2026-08-16) shows why that common case matters:
     the rail foot's history button.
   - **Drop to add a workspace:** keeps its behaviour.
   - **Launcher behaviours that stay:** Install on a missing quick agent, Retry on a failed launch,
-    and the pinning of an agent installed from Deck.
+    and the pinning of an agent installed from Deck. _Amended by P2 (2026-11-05): Install is the
+    press of the missing agent's own dimmed 36 tile, which carries a download mark; there is no
+    separate Install button, so the tile row never wraps._
 - **LCH-9 Little text.** The launcher carries no heading, eyebrow or helper sentence. Its only text
   lines are the destination line, the first-run hint and the menu's empty state ("No project
   matches"). Strings are English. Sizes come from the type scale: 14 for controls, labels and names;

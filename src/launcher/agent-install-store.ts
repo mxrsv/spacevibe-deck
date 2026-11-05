@@ -168,7 +168,12 @@ function setOpening(agentId: string, on: boolean): void {
   opening.value = next;
 }
 
-function setError(agentId: string, message: string | null): void {
+/**
+ * The message a press left behind for one agent, or null to clear it. A failed Install press
+ * writes it here; a failed Get press does too (`useAgentInstallPress`), so every control for the
+ * agent, in Settings or on the launcher's tile, reads one place.
+ */
+export function setAgentInstallError(agentId: string, message: string | null): void {
   const next = new Map(errors.value);
   if (message === null) {
     next.delete(agentId);
@@ -194,7 +199,7 @@ export async function startAgentInstall(agentId: string): Promise<void> {
     return;
   }
   setOpening(agentId, true);
-  setError(agentId, null);
+  setAgentInstallError(agentId, null);
   try {
     const result = await host.open(agentId, offer.command);
     if (result.kind === "spawned") {
@@ -202,11 +207,11 @@ export async function startAgentInstall(agentId: string): Promise<void> {
       pending.add(agentId);
       startWatching();
     } else if (result.kind === "failed") {
-      setError(agentId, result.message);
+      setAgentInstallError(agentId, result.message);
     }
   } catch (cause) {
     console.error("Install host failed:", cause);
-    setError(agentId, OPEN_FAILED);
+    setAgentInstallError(agentId, OPEN_FAILED);
   } finally {
     setOpening(agentId, false);
   }

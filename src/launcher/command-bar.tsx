@@ -4,19 +4,21 @@ import {
   Download04Icon,
   FolderOpenIcon,
   GitBranchIcon,
+  PlusSignIcon,
+  Search01Icon,
+  SquareSplitHorizontalIcon,
 } from "@hugeicons/core-free-icons";
+import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { AgentOption } from "../lib/agent-catalog";
 import type { LaunchCommandChoices } from "../lib/launch-command";
 import type { LaunchCommandOverride } from "../terminal/agent-launch-target";
-import { AgentGlyph } from "../ui/controls/agent-glyph";
 import { Button } from "../ui/controls/button";
-import { DeckIcon, GLYPH_ROW } from "../ui/controls/deck-icon";
+import { DeckIcon, GLYPH_FEATURE, GLYPH_INLINE, GLYPH_ROW } from "../ui/controls/deck-icon";
 import { Input } from "../ui/controls/input";
 import { Chord } from "../ui/blocks/chord";
 import { Kbd } from "../ui/controls/kbd";
-import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/controls/tooltip";
-import { AgentInstallControl } from "./agent-install-control";
+import { agentInstallErrors } from "./agent-install-store";
 import {
   activeCommand,
   barProjectHits,
@@ -32,6 +34,7 @@ import {
 } from "./command-bar-model";
 import { CommandBarProfileMenu } from "./command-bar-profile-menu";
 import { CommandBarProjectMenu } from "./command-bar-project-menu";
+import { AgentTile, MissingAgentTile, PickHint } from "./command-bar-tiles";
 import type { LaunchProfileSection } from "./launch-profile-popover";
 import "./command-bar.css";
 
@@ -106,6 +109,10 @@ export function CommandBar(props: CommandBarProps) {
   const picked = stored.length > 0 ? stored : defaults;
 
   const shownAgents = filterAgents(agents, commands, query);
+  // A missing agent's install press may have failed; the tile row has no room to say so.
+  const installNote = shownAgents
+    .map((agent) => (agent.missing ? agentInstallErrors.value.get(agent.id) : undefined))
+    .find((note) => note !== undefined);
   const hits = barProjectHits(projects, query, currentPath);
   const canRun = !firstRun && !pending && picked.length > 0;
 
@@ -167,51 +174,55 @@ export function CommandBar(props: CommandBarProps) {
       aria-label="Launcher"
       onKeyDown={onKeyDown}
     >
-      <div class="command-bar__bar">
-        {firstRun ? (
-          <>
-            <Button
-              size="xl"
-              ref={openField}
-              className="command-bar__open"
-              onClick={props.onOpenFolder}
-            >
-              <DeckIcon icon={FolderOpenIcon} size={GLYPH_ROW} />
-              Open folder
-              <Chord keys={props.openFolderKeys ?? DEFAULT_OPEN_FOLDER_KEYS} />
-            </Button>
-            <Button size="xl" variant="secondary" onClick={props.onClone}>
-              <DeckIcon icon={Download04Icon} size={GLYPH_ROW} />
-              Clone
-            </Button>
-            <span class="command-bar__first-hint">or drop a folder anywhere</span>
-          </>
-        ) : (
-          <>
-            <Button
-              size="xl"
-              variant="secondary"
-              ref={chip}
-              className="command-bar__project"
-              aria-haspopup="listbox"
-              aria-expanded={menuOpen}
-              aria-label={current === null ? "Choose a project" : `Project ${current.name}`}
-              onClick={() => setMenuOpen(!menuOpen)}
-            >
-              {current === null ? null : (
-                <span class="command-bar__avatar" aria-hidden="true">
-                  {projectInitials(current.name)}
-                </span>
-              )}
-              <span class="command-bar__project-name">{current?.name ?? "Project"}</span>
-              {current?.branch ? (
-                <span class="command-bar__branch command-bar__meta">
-                  <DeckIcon icon={GitBranchIcon} size={GLYPH_ROW} />
-                  <span class="command-bar__branch-name">{current.branch}</span>
-                </span>
-              ) : null}
-              <DeckIcon icon={ArrowDown01Icon} size={GLYPH_ROW} class="command-bar__caret-mark" />
-            </Button>
+      {firstRun ? (
+        <div class="command-bar__start">
+          <Button
+            size="xl"
+            ref={openField}
+            className="command-bar__open"
+            onClick={props.onOpenFolder}
+          >
+            <DeckIcon icon={FolderOpenIcon} size={GLYPH_ROW} />
+            Open folder
+            <Chord keys={props.openFolderKeys ?? DEFAULT_OPEN_FOLDER_KEYS} />
+          </Button>
+          <Button size="xl" variant="secondary" onClick={props.onClone}>
+            <DeckIcon icon={Download04Icon} size={GLYPH_ROW} />
+            Clone
+          </Button>
+          <span class="command-bar__first-hint">or drop a folder anywhere</span>
+        </div>
+      ) : (
+        <div class="command-bar__bar">
+          <Button
+            variant="ghost"
+            ref={chip}
+            className="command-bar__project"
+            aria-haspopup="listbox"
+            aria-expanded={menuOpen}
+            aria-label={current === null ? "Choose a project" : `Project ${current.name}`}
+            onClick={() => setMenuOpen(!menuOpen)}
+          >
+            {current === null ? null : (
+              <span class="command-bar__avatar" aria-hidden="true">
+                {projectInitials(current.name)}
+              </span>
+            )}
+            <span class="command-bar__project-name">{current?.name ?? "Project"}</span>
+            {current?.branch ? (
+              <span class="command-bar__branch command-bar__meta">
+                <DeckIcon icon={GitBranchIcon} size={GLYPH_INLINE} class="size-3" />
+                <span class="command-bar__branch-name">{current.branch}</span>
+              </span>
+            ) : null}
+            <DeckIcon
+              icon={ArrowDown01Icon}
+              size={GLYPH_INLINE}
+              class="size-3 command-bar__caret-mark"
+            />
+          </Button>
+          <label class="command-bar__field">
+            <DeckIcon icon={Search01Icon} size={GLYPH_FEATURE} />
             <Input
               ref={filterField}
               className="command-bar__filter"
@@ -222,46 +233,46 @@ export function CommandBar(props: CommandBarProps) {
               spellcheck={false}
               onInput={(event: Event) => setQuery((event.target as HTMLInputElement).value)}
             />
-            <div class="command-bar__run">
-              <Button size="xl" disabled={!canRun} onClick={() => run(picked)}>
-                {runLabel(picked.length)}
-                <Kbd>↵</Kbd>
-              </Button>
-              {sections.length === 0 ? null : (
-                <CommandBarProfileMenu
-                  sections={sections}
-                  disabled={!canRun}
-                  onPick={(agentId, command) =>
-                    setProfilePicks((others) => ({ ...others, [agentId]: command }))
-                  }
-                  onEditProfiles={props.onEditProfiles}
-                />
-              )}
-            </div>
-            {menuOpen ? (
-              <CommandBarProjectMenu
-                projects={projects}
-                currentPath={currentPath}
-                anchorRef={chip}
-                openFolderKeys={props.openFolderKeys ?? DEFAULT_OPEN_FOLDER_KEYS}
-                onPick={pickProject}
-                onOpenFolder={() => {
-                  setMenuOpen(false);
-                  props.onOpenFolder();
-                }}
-                onNewWorktree={() => {
-                  setMenuOpen(false);
-                  props.onNewWorktree();
-                }}
-                onClose={() => {
-                  setMenuOpen(false);
-                  chip.current?.focus();
-                }}
+          </label>
+          <div class="command-bar__run">
+            <Button disabled={!canRun} onClick={() => run(picked)}>
+              {runLabel(picked.length)}
+              <Kbd>↵</Kbd>
+            </Button>
+            {sections.length === 0 ? null : (
+              <CommandBarProfileMenu
+                sections={sections}
+                disabled={!canRun}
+                onPick={(agentId, command) =>
+                  setProfilePicks((others) => ({ ...others, [agentId]: command }))
+                }
+                onEditProfiles={props.onEditProfiles}
               />
-            ) : null}
-          </>
-        )}
-      </div>
+            )}
+          </div>
+          {menuOpen ? (
+            <CommandBarProjectMenu
+              projects={projects}
+              currentPath={currentPath}
+              anchorRef={chip}
+              openFolderKeys={props.openFolderKeys ?? DEFAULT_OPEN_FOLDER_KEYS}
+              onPick={pickProject}
+              onOpenFolder={() => {
+                setMenuOpen(false);
+                props.onOpenFolder();
+              }}
+              onNewWorktree={() => {
+                setMenuOpen(false);
+                props.onNewWorktree();
+              }}
+              onClose={() => {
+                setMenuOpen(false);
+                chip.current?.focus();
+              }}
+            />
+          ) : null}
+        </div>
+      )}
       {hits.length === 0 ? null : (
         <div class="command-bar__hits">
           {hits.map((project, at) => (
@@ -284,107 +295,75 @@ export function CommandBar(props: CommandBarProps) {
         </div>
       )}
       <div class="command-bar__chips" data-off={firstRun ? "" : undefined}>
-        {shownAgents.map((agent) => (
-          <AgentChip
-            key={agent.id}
-            agent={agent}
-            on={picked.includes(agent.id)}
-            disabled={firstRun || pending}
-            command={activeCommand(commands[agent.id], profilePicks[agent.id])}
-            onPress={(additive) =>
-              setPickState({ key: pickKey, ids: togglePick(picked, agent.id, additive) })
-            }
-          />
-        ))}
-        <span class="command-bar__hint command-bar__meta">
-          <Kbd>⇧</Kbd> adds
-        </span>
+        {/* The tiles scroll on their own; the ⇧ key sits beside them, so a narrow bar never scrolls it away. */}
+        <div class="command-bar__tiles">
+          {shownAgents.map((agent) =>
+            agent.missing ? (
+              <MissingAgentTile key={agent.id} agent={agent} disabled={firstRun} />
+            ) : (
+              <AgentTile
+                key={agent.id}
+                agent={agent}
+                on={picked.includes(agent.id)}
+                disabled={firstRun || pending}
+                command={activeCommand(commands[agent.id], profilePicks[agent.id])}
+                onPress={(additive) =>
+                  setPickState({ key: pickKey, ids: togglePick(picked, agent.id, additive) })
+                }
+              />
+            ),
+          )}
+        </div>
+        <PickHint />
       </div>
       {props.failure ? (
-        <div class="command-bar__failure" role="alert">
-          <DeckIcon icon={Alert02Icon} size={GLYPH_ROW} />
-          <span class="command-bar__failure-text">{props.failure}</span>
+        <FailureLine text={props.failure}>
           <Button size="sm" variant="secondary" disabled={pending} onClick={props.onRetry}>
             Retry
           </Button>
-        </div>
+        </FailureLine>
       ) : null}
+      {installNote === undefined ? null : <FailureLine text={installNote} />}
       {firstRun || current === null ? null : (
         <p class="command-bar__destination">
-          {props.beside ? (
-            <>
-              Beside <b>{props.beside}</b>
-            </>
-          ) : (
-            <>
-              New space in <b>{current.name}</b>
-            </>
-          )}
+          <DeckIcon
+            icon={props.beside ? SquareSplitHorizontalIcon : PlusSignIcon}
+            size={GLYPH_INLINE}
+          />
+          <span class="command-bar__destination-text">
+            {props.beside ? (
+              <>
+                Beside <b>{props.beside}</b>
+              </>
+            ) : (
+              <>
+                New space in <b>{current.name}</b>
+              </>
+            )}
+          </span>
         </p>
       )}
     </section>
   );
 }
 
-interface AgentChipProps {
-  readonly agent: AgentOption;
-  readonly on: boolean;
-  readonly disabled: boolean;
-  /** The exact command a press of this agent types now. */
-  readonly command: string | null;
-  readonly onPress: (additive: boolean) => void;
-}
-
-/** Icon-only and muted until picked; a picked chip carries its name. */
-function AgentChip({ agent, on, disabled, command, onPress }: AgentChipProps) {
-  const glyph = (
-    <>
-      <AgentGlyph
-        agent={agent.id.startsWith("custom:") ? agent.label : agent.id}
-        className="command-bar__glyph"
-      />
-      <span class="command-bar__chip-name" aria-hidden={on ? undefined : "true"}>
-        {agent.label}
-      </span>
-    </>
-  );
-  if (agent.missing) {
-    return (
-      <span class="command-bar__missing">
-        <Button
-          size="lg"
-          variant="secondary"
-          className="command-bar__chip"
-          disabled
-          aria-label={`${agent.label} is not installed`}
-        >
-          {glyph}
-        </Button>
-        <AgentInstallControl agentId={agent.id} label={agent.label} />
-      </span>
-    );
-  }
+/**
+ * A line the row has no room for: a launch that failed before its pane existed, or an install
+ * press that did. The tile row never wraps (P2), so an install failure is said here, with no
+ * Retry of its own: pressing the tile again is the retry.
+ */
+function FailureLine({
+  text,
+  children,
+}: {
+  readonly text: string;
+  readonly children?: ComponentChildren;
+}) {
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            size="lg"
-            variant="secondary"
-            className="command-bar__chip"
-            data-on={on ? "" : undefined}
-            aria-pressed={on}
-            aria-label={agent.label}
-            disabled={disabled}
-            onClick={(event: MouseEvent) => onPress(event.shiftKey)}
-          />
-        }
-      >
-        {glyph}
-      </TooltipTrigger>
-      <TooltipContent>
-        <code class="command-bar__command">{command ?? agent.label}</code>
-      </TooltipContent>
-    </Tooltip>
+    <div class="command-bar__failure" role="alert">
+      <DeckIcon icon={Alert02Icon} size={GLYPH_ROW} />
+      <span class="command-bar__failure-text">{text}</span>
+      {children}
+    </div>
   );
 }

@@ -6,6 +6,7 @@ import type { LaunchCommandChoices } from "../lib/launch-command";
 import { click, mount, press, settle, waitUntil } from "../ui/controls/preset-test-kit";
 import { CommandBar, type CommandBarProps } from "./command-bar";
 import type { CommandBarProject } from "./command-bar-model";
+import { PICK_HINT } from "./command-bar-tiles";
 
 const agent = (id: string, label: string, missing = false): AgentOption => ({
   id,
@@ -293,12 +294,14 @@ describe("CommandBar states", () => {
   it("first run offers Open folder and Clone, and disables the chips", async () => {
     const p = props({ projects: [], currentPath: null, firstRun: true });
     const view = await mount(<CommandBar {...p} />);
-    const buttons = [...document.querySelectorAll<HTMLElement>(".command-bar__bar button")];
+    const buttons = [...document.querySelectorAll<HTMLElement>(".command-bar__start button")];
     expect(buttons.map((b) => b.textContent)).toEqual(["Open folder⌘O", "Clone"]);
     expect(document.querySelector(".command-bar__first-hint")?.textContent).toBe(
       "or drop a folder anywhere",
     );
-    expect(document.querySelector(".command-bar__bar input")).toBeNull();
+    // First run draws no command frame: the frame holds the project chip, the filter and Run.
+    expect(document.querySelector(".command-bar__bar")).toBeNull();
+    expect(document.querySelector(".command-bar__start input")).toBeNull();
     expect(document.querySelector(".command-bar__chips")?.hasAttribute("data-off")).toBe(true);
     for (const el of document.querySelectorAll<HTMLButtonElement>(".command-bar__chip")) {
       expect(el.disabled).toBe(true);
@@ -335,6 +338,98 @@ describe("CommandBar states", () => {
   it("floats over a live space when asked", async () => {
     const view = await mount(<CommandBar {...props({ floating: true })} />);
     expect(document.querySelector(".command-bar--floating")).not.toBeNull();
+    await view.unmount();
+  });
+
+  it("leads the destination with a + for a new space and a split mark beside a pane", async () => {
+    const view = await mount(<CommandBar {...props()} />);
+    const mark = () => document.querySelector(".command-bar__destination > svg");
+    const plus = mark()?.innerHTML;
+    expect(plus).toBeTruthy();
+    expect(mark()?.getAttribute("aria-hidden")).toBe("true");
+    await view.update(<CommandBar {...props({ beside: "Claude Code" })} />);
+    expect(mark()?.innerHTML).toBeTruthy();
+    expect(mark()?.innerHTML).not.toBe(plus);
+    await view.unmount();
+  });
+
+  it("keeps the whole destination in one truncating line, the project name inside it", async () => {
+    const long = "a-project-whose-name-is-far-too-long-for-a-narrow-launcher";
+    const view = await mount(
+      <CommandBar
+        {...props({
+          projects: [{ path: "/w/long", name: long, branch: "main", age: null }],
+          currentPath: "/w/long",
+        })}
+      />,
+    );
+    const text = document.querySelector(".command-bar__destination-text");
+    expect(text?.textContent).toBe(`New space in ${long}`);
+    expect(text?.querySelector("b")?.textContent).toBe(long);
+    await view.unmount();
+  });
+});
+
+describe("CommandBar frame", () => {
+  it("holds the project chip, a filter with a leading search icon, and the Run split", async () => {
+    const view = await mount(<CommandBar {...props()} />);
+    const frame = document.querySelector(".command-bar__bar") as HTMLElement;
+    const part = (el: Element): string | undefined =>
+      ["command-bar__project", "command-bar__field", "command-bar__run"].find((name) =>
+        el.classList.contains(name),
+      );
+    expect([...frame.children].map(part)).toEqual([
+      "command-bar__project",
+      "command-bar__field",
+      "command-bar__run",
+    ]);
+    const field = frame.querySelector(".command-bar__field") as HTMLElement;
+    expect(field.firstElementChild?.tagName.toLowerCase()).toBe("svg");
+    expect(field.querySelector("input")).toBe(filter());
+    // Clicking the lens focuses the filter, as it does for any label.
+    expect(field.tagName).toBe("LABEL");
+    // The split is two buttons: the action with its key, and the profile caret.
+    const split = [...frame.querySelectorAll<HTMLElement>(".command-bar__run > button")];
+    expect(split.map((el) => el.getAttribute("aria-label") ?? el.textContent)).toEqual([
+      "Run↵",
+      "Launch profile",
+    ]);
+    await view.unmount();
+  });
+});
+
+describe("CommandBar pick hint", () => {
+  it("draws the shift key alone and says what it does in its name, with no 'adds' word", async () => {
+    const view = await mount(<CommandBar {...props()} />);
+    const hint = document.querySelector(".command-bar__chips .command-bar__hint") as HTMLElement;
+    expect(hint.textContent).toBe("⇧");
+    // Pinned: the key sits beside the tile scroller, so scrolling a narrow row never takes it away.
+    expect(hint.parentElement).toBe(document.querySelector(".command-bar__chips"));
+    expect(hint.closest(".command-bar__tiles")).toBeNull();
+    expect(
+      [...document.querySelectorAll(".command-bar__tiles > .command-bar__chip")].map((el) =>
+        el.getAttribute("aria-label"),
+      ),
+    ).toEqual(["Claude Code", "Codex", "Amp", "Gemini is not installed"]);
+    expect(hint.getAttribute("role")).toBe("img");
+    expect(hint.getAttribute("aria-label")).toBe(PICK_HINT);
+    expect(document.querySelector(".command-bar__chips")?.textContent).not.toContain("adds");
+    await view.unmount();
+  });
+
+  it("shows the meaning in a tooltip on hover", async () => {
+    const view = await mount(<CommandBar {...props()} />);
+    const hint = document.querySelector(".command-bar__hint") as HTMLElement;
+    await act(async () => {
+      hint.dispatchEvent(new PointerEvent("pointerenter", { bubbles: false }));
+      hint.dispatchEvent(new MouseEvent("mouseenter", { bubbles: false }));
+      hint.dispatchEvent(new PointerEvent("pointermove", { bubbles: true }));
+      hint.dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
+    });
+    await waitUntil(() => document.body.querySelector('[data-slot="tooltip-content"]') !== null);
+    expect(document.body.querySelector('[data-slot="tooltip-content"]')?.textContent).toBe(
+      PICK_HINT,
+    );
     await view.unmount();
   });
 });

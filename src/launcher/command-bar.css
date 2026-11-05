@@ -5,61 +5,81 @@
    preset's reset. */
 .command-bar {
   /* Surfaces come from the theme's chrome ladder, which holds the mock's greys in graphite: the
-     rail step for the bar and the floating panel, the input step for a chip at rest and the bar
-     over a live space, the first chrome step for the menu. A mix of the preset's --background and
-     --foreground is not a step of any theme: oklch mixing a hueless grey lands on hue 0 and reads
-     brown. */
+     input step for the bar and, over a live space, for the matches under it, the first chrome step
+     for the menu. A mix of the preset's --background and --foreground is not a step of any theme:
+     oklch mixing a hueless grey lands on hue 0 and reads brown. */
   --command-bar-raised: var(--chrome-1);
   --command-bar-chip: var(--input-bg);
-  /* The mock's two quiet inks, as alpha steps of the theme's muted text so they follow the surface
-     they sit on. */
+  /* The menu's two quiet inks, as alpha steps of the theme's muted text so they follow the surface
+     they sit on. The bar itself reads --text-faint and --text-muted. */
   --command-bar-ink-2: color-mix(in srgb, var(--text-muted) 88%, transparent);
   --command-bar-ink-3: color-mix(in srgb, var(--text-muted) 70%, transparent);
   --command-bar-row: 32px;
   /* About 6.5 rows: the half row shows the list scrolls. */
   --command-bar-list: calc(var(--command-bar-row) * 6.5);
+  /* The mock's launcher width (MPR-2). A surface width, so it stays in this sheet (RCP-1). */
+  --command-bar-w: 640px;
+  /* P16, narrow bars: the filter keeps a usable field (its lens plus an ellipsized placeholder), and
+     the project chip gives way first, down to its avatar, a few characters of the name and its
+     caret. Run and its caret never shrink, so the three always fit down to about 340 wide. */
+  --command-bar-field-min: 96px;
+  --command-bar-chip-min: calc(
+    var(--control-pad-32) * 2 + var(--icon-box-24) + var(--space-icon-label) * 2 + var(--icon-12) +
+      4ch
+  );
+  /* The bar's room depends on the rail and the dock beside the stage, not on the window, so its
+     parts answer to the bar's own width (`@container command-bar` below), never a media query. */
+  container: command-bar / inline-size;
   position: absolute;
   z-index: 25;
   top: 27%;
   left: 50%;
   display: flex;
   flex-direction: column;
-  gap: var(--space-12);
-  width: min(700px, calc(100% - 64px));
+  gap: var(--space-16);
+  width: min(var(--command-bar-w), calc(100% - 2 * var(--space-24)));
   transform: translateX(-50%);
   background: transparent;
   font-size: var(--type-body);
 }
+/* Over a live space the bar is a floating panel (RCP-11): the popover ground, its frame and the
+   `--elev-2` shadow, over the slot's `--scrim-bg` colour scrim. */
 .command-bar--floating {
-  top: 16px;
-  gap: 12px;
-  padding: 12px;
+  top: var(--space-16);
+  padding: var(--space-12);
   border-radius: var(--radius-surface);
-  background: var(--sidebar-bg);
+  background: var(--popover-bg);
   box-shadow: var(--elev-2);
   border: var(--seam-w) solid var(--panel-frame);
 }
 /* RCP-3: the command bar is one 40 frame holding 32 controls, and the frame, not the input
-   inside it, takes the focus ring. */
+   inside it, takes the focus ring. First run has no frame (`.command-bar__start`). */
 .command-bar__bar {
+  --command-bar-frame: var(--control-frame);
   position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-4);
   height: var(--control-h-40);
-  padding: var(--space-4);
+  padding: 0 var(--space-4);
   border-radius: 6px;
-  background: var(--sidebar-bg);
-  box-shadow: inset 0 0 0 1px var(--control-frame);
+  background-color: var(--input-bg);
+  box-shadow: inset 0 0 0 var(--seam-w) var(--command-bar-frame);
+  transition: box-shadow var(--duration) var(--ease);
 }
-/* Over a live space the panel takes the rail's step, so the bar and the hits sink one step. */
-.command-bar--floating :is(.command-bar__bar, .command-bar__hits) {
-  background: var(--command-bar-chip);
+.command-bar__bar:hover {
+  --command-bar-frame: var(--control-frame-hover);
 }
-.command-bar__bar:focus-within {
+/* Only the filter takes the ring: the project menu hangs inside the bar and has its own field. */
+.command-bar__bar:has(.command-bar__field input:focus) {
   box-shadow:
     inset 0 0 0 var(--seam-w) var(--focus-border),
     0 0 0 var(--ring-w) var(--focus-ring);
+}
+.command-bar__start {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
 }
 .command-bar__meta {
   font-size: var(--type-meta);
@@ -82,14 +102,16 @@
 
 /* Project chip and filter. */
 /* A long name or branch gives way before the filter and Run do: the chip may shrink to half the
-   bar, and both texts truncate inside it. */
+   bar, and both texts truncate inside it, but never below `--command-bar-chip-min`. The control is a
+   32 ghost button (padding 12, icon 6). */
 .command-bar .command-bar__project {
-  gap: 8px;
-  padding: 0 10px 0 8px;
   flex: 0 1 auto;
-  min-width: 0;
+  min-width: var(--command-bar-chip-min);
   max-width: 50%;
-  font-weight: 600;
+  color: var(--text-primary);
+}
+.command-bar .command-bar__project[aria-expanded="true"] {
+  background-color: var(--tab-active-bg);
 }
 .command-bar__project-name {
   min-width: 0;
@@ -101,8 +123,10 @@
   display: flex;
   flex: 0 1 auto;
   min-width: 0;
+  max-width: calc(var(--control-h-40) * 2);
   align-items: center;
   gap: var(--space-4);
+  color: var(--text-faint);
 }
 .command-bar__branch-name {
   min-width: 0;
@@ -111,46 +135,66 @@
   white-space: nowrap;
 }
 .command-bar__caret-mark {
-  color: var(--command-bar-ink-3);
+  color: var(--text-faint);
+}
+/* The filter: a leading lens and a bare input. The `Input` control brings its frame, ring and
+   fill; the bar draws those once, around all three controls. */
+.command-bar__field {
+  display: flex;
+  flex: 1 1 var(--command-bar-field-min);
+  align-items: center;
+  gap: var(--space-icon-label);
+  min-width: var(--command-bar-field-min);
+  padding: 0 var(--space-4);
+  color: var(--text-faint);
+}
+.command-bar__field > svg {
+  flex: none;
 }
 .command-bar .command-bar__filter {
   flex: 1;
-  height: 40px;
-  padding-left: 6px;
-  border-color: transparent;
+  height: var(--control-h-32);
+  padding: 0;
+  border-width: 0;
   background: transparent;
+  box-shadow: none;
   font-size: var(--type-body);
+  /* At a narrow stage the bar shrinks and the placeholder gives way with an ellipsis (P16). */
+  text-overflow: ellipsis;
 }
 .command-bar .command-bar__filter::placeholder {
-  color: var(--command-bar-ink-3);
+  color: var(--text-faint);
+  opacity: 1;
 }
 .command-bar__first-hint {
+  min-width: 0;
   padding: 0 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: var(--type-meta);
   color: var(--command-bar-ink-3);
 }
 
-/* Run: one split button. */
+/* Run: one split button, its halves 2 apart (RCP-3). */
 .command-bar__run {
   display: flex;
   flex: none;
+  gap: var(--space-2);
 }
 .command-bar__run > :first-child:not(:last-child) {
-  gap: 8px;
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
 }
 .command-bar__run > :last-child:not(:first-child) {
-  padding: 0 10px;
+  padding: 0 var(--space-10);
   border-top-left-radius: 0;
   border-bottom-left-radius: 0;
-  /* A hairline between the halves, from the label's own ink. */
-  border-left: 1px solid color-mix(in oklch, var(--primary-foreground) 18%, transparent);
 }
 .command-bar__run kbd,
 .command-bar__open kbd[data-slot="kbd"] {
-  background: color-mix(in oklch, var(--primary-foreground) 12%, transparent);
-  color: color-mix(in oklch, var(--primary-foreground) 62%, transparent);
+  background: var(--primary-kbd-bg);
+  color: var(--primary-kbd-fg);
   font-size: var(--type-meta);
 }
 .command-bar__command {
@@ -167,6 +211,10 @@
   border-radius: var(--radius-surface);
   background: var(--sidebar-bg);
 }
+/* Over a live space the panel takes the popover ground, so the matches sink one step. */
+.command-bar--floating .command-bar__hits {
+  background: var(--command-bar-chip);
+}
 .command-bar__hit {
   justify-content: flex-start;
   gap: 10px;
@@ -180,49 +228,60 @@
   margin-left: auto;
 }
 
-/* Agent chips. */
+/* Agent tiles (MPR-2, `launcher.js:323-334`): one row of 36 tiles that never wraps. A picked tile
+   shrinks first and its name ellipsizes; a row with more tiles than the bar is wide scrolls
+   sideways, settling on a tile's edge, rather than clip a tile that could not then be pressed
+   (P16). The ⇧ key is outside the scroller, pinned to the row's right end. */
 .command-bar__chips {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  flex-wrap: nowrap;
+  gap: var(--space-6);
   align-items: center;
+  min-width: 0;
 }
-/* The key hint rides the chip row's right end (mock A, `.a-hint`). */
+.command-bar__tiles {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  gap: var(--space-6);
+  align-items: center;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+}
 .command-bar__hint {
   display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: auto;
-}
-.command-bar__hint kbd {
-  background: color-mix(in srgb, var(--text-primary) 7%, transparent);
-  color: var(--command-bar-ink-3);
+  flex: none;
 }
 .command-bar__chips[data-off] {
   opacity: 0.35;
   pointer-events: none;
 }
-.command-bar__missing {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
+/* A 36 ghost button framed by its inset hairline, which takes no room: padding 10, so an icon-only
+   tile is 36 wide. Hover, selected and pressed come from the control and the washes below. */
 .command-bar .command-bar__chip {
-  min-width: 36px;
+  position: relative;
+  flex: 0 1 auto;
+  scroll-snap-align: start;
+  min-width: var(--control-h-36);
   gap: 0;
-  padding: 0 var(--chip-pad-24);
+  padding: 0 var(--space-10);
   border-width: 0;
-  background: var(--command-bar-chip);
+  overflow: hidden;
+  box-shadow: inset 0 0 0 var(--seam-w) var(--control-frame);
+  color: var(--text-primary);
   transition:
-    background-color 160ms,
-    gap 200ms var(--ease, ease);
+    background-color var(--duration) var(--ease),
+    gap var(--duration) var(--ease);
 }
-.command-bar .command-bar__chip:not([data-on]):hover {
-  background: var(--state-hover-bg);
+.command-bar .command-bar__chip[aria-pressed="true"] {
+  gap: var(--space-in-lg);
+  background-color: var(--tab-active-bg);
 }
-.command-bar .command-bar__chip[data-on] {
-  gap: 8px;
-  background: color-mix(in srgb, var(--chrome-2), var(--text-primary) 3%);
+.command-bar .command-bar__chip[aria-pressed="true"]:focus-visible {
+  background-color: var(--tab-active-focus-bg);
 }
 .command-bar__glyph {
   width: var(--icon-16);
@@ -232,21 +291,37 @@
   opacity: var(--state-disabled-opacity);
   transition: opacity var(--duration) var(--ease);
 }
-.command-bar__chip:is(:hover, :focus-visible) .command-bar__glyph,
-.command-bar__chip[data-on] .command-bar__glyph {
+.command-bar__chip[aria-pressed="true"] .command-bar__glyph {
   opacity: 1;
 }
 .command-bar__chip-name {
+  min-width: 0;
   max-width: 0;
   overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
   opacity: 0;
   transition:
     max-width 220ms var(--ease, ease),
-    opacity 160ms;
+    opacity var(--duration) var(--ease);
 }
-.command-bar__chip[data-on] .command-bar__chip-name {
+.command-bar__chip[aria-pressed="true"] .command-bar__chip-name {
   max-width: 160px;
+  opacity: 1;
+}
+/* P2: an agent Deck did not find keeps its dimmed tile, and a download mark says pressing it
+   installs. The mark sits in the tile's corner at full strength; only the logo is dimmed. */
+.command-bar__download {
+  position: absolute;
+  right: var(--space-2);
+  bottom: var(--space-2);
+  color: var(--text-primary);
+  pointer-events: none;
+}
+
+/* With nothing to offer the tile is disabled, and the control already halves it: the logo keeps
+   its own full strength so the pair does not read as a quarter. */
+.command-bar__chip--missing:disabled .command-bar__glyph {
   opacity: 1;
 }
 
@@ -269,21 +344,89 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* A leading + (a new space) or split mark (beside a pane), then one line that truncates (P6, P16). */
 .command-bar__destination {
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-icon-label);
   font-size: var(--type-meta);
-  color: var(--command-bar-ink-3);
+  /* 16, the mock's line: the preset's 1.5 would make it 18 and the 12 icon must not stretch it. */
+  line-height: var(--leading-meta);
+  color: var(--text-faint);
 }
-.command-bar__destination b {
+.command-bar__destination > svg {
+  flex: none;
+}
+.command-bar__destination-text {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.command-bar__destination b {
   font-weight: 600;
-  color: var(--command-bar-ink-2);
+  color: var(--text-muted);
+}
+
+/* Narrow bars (P16). The bar's content never exceeds its frame for any width from 240 up:
+   frame padding 8 + gaps 8 + chip + filter + Run (name + 2 + caret), each at the step's minimums.
+   Run is 88 wide with its ↵ badge hidden and the label "Run 4" at worst (caret 36), 90 at step C
+   (halves padded 8, caret 32). Worst-case sums, with the 14px label at about 7px a character:
+   - above 400 (step A at most): 16 + 104 chip + 96 filter + 128 Run = 344, so it fits from 344;
+   - 301 to 400 (step B): 16 + 89 + 72 + 102 = 279, fits from 279, so 305 and 400 clear it;
+   - 251 to 300 (step C): 16 + 64 + 56 + 90 = 226, fits from 226, so 257 clears it by 31;
+   - 250 and under (step D): 16 + 46 + 56 + 90 = 208, fits from 208, so 240 clears it by 32, and
+     231 (a floating panel's content over a 305 stage) by 23.
+   These blocks come after every rule they override: a container query adds no specificity, so an
+   earlier one loses to a later base rule of the same weight. */
+@container command-bar (max-width: 520px) {
+  /* Step A: the branch label goes; the avatar, the name and the caret stay. */
+  .command-bar__branch {
+    display: none;
+  }
+}
+@container command-bar (max-width: 400px) {
+  /* Step B: Run loses its ↵ badge (the label and the caret stay), the chip pads 8 and keeps three
+     characters of its name, and the filter keeps its lens and a few characters of placeholder. */
+  .command-bar__bar {
+    --command-bar-field-min: 72px;
+    --command-bar-chip-min: calc(
+      var(--control-pad-28) * 2 + var(--icon-box-24) + var(--space-icon-label) * 2 +
+        var(--icon-12) + 3ch
+    );
+  }
+  .command-bar .command-bar__project {
+    padding-inline: var(--control-pad-28);
+  }
+  .command-bar__run kbd {
+    display: none;
+  }
+}
+@container command-bar (max-width: 300px) {
+  /* Step C: the chip keeps the avatar and the caret and lets the name go to nothing; Run's halves
+     pad 8. */
+  .command-bar__bar {
+    --command-bar-field-min: 56px;
+    --command-bar-chip-min: calc(
+      var(--control-pad-28) * 2 + var(--icon-box-24) + var(--space-icon-label) * 2 + var(--icon-12)
+    );
+  }
+  .command-bar__run > :first-child:not(:last-child),
+  .command-bar__run > :last-child:not(:first-child) {
+    padding-inline: var(--space-8);
+  }
+}
+@container command-bar (max-width: 250px) {
+  /* Step D: the chip is its avatar alone; pressing it still opens the project menu. */
+  .command-bar__bar {
+    --command-bar-chip-min: calc(
+      var(--control-pad-28) * 2 + var(--icon-box-24) + var(--space-icon-label)
+    );
+  }
+  .command-bar__caret-mark {
+    display: none;
+  }
 }
 
 /* The project menu: search, a list that scrolls inside itself, a rule, two fixed actions. */
@@ -293,6 +436,8 @@
   top: 52px;
   left: 8px;
   width: 320px;
+  /* Never wider than the bar it hangs from, so a narrow stage gets no sideways scroll (P16). */
+  max-width: calc(100% - var(--space-16));
   padding: 4px;
   border-radius: var(--radius-surface);
   background: var(--command-bar-raised);

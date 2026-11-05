@@ -1,6 +1,6 @@
 import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
 import { Button } from "../ui/controls/button";
-import { DeckIcon, GLYPH_ROW } from "../ui/controls/deck-icon";
+import { DeckIcon, GLYPH_FEATURE } from "../ui/controls/deck-icon";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -33,9 +33,9 @@ export function CommandBarProfileMenu(props: CommandBarProfileMenuProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={<Button size="xl" aria-label="Launch profile" disabled={props.disabled} />}
+        render={<Button aria-label="Launch profile" disabled={props.disabled} />}
       >
-        <DeckIcon icon={ArrowDown01Icon} size={GLYPH_ROW} />
+        <DeckIcon icon={ArrowDown01Icon} size={GLYPH_FEATURE} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {props.sections.map((section) => (

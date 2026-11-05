@@ -18,12 +18,9 @@
   --stage-gutter: 0px;
 }
 
-/* The mock's 40px bar. Every consumer of `--frame-h` follows, so the rail's top row, the stage
-   bar and the dock header keep meeting on one line. The cut-over moves this value to
-   `01-tokens.css` with `FRAME_HEIGHT_PX`, the Windows caption overlay's height. */
-:root.shell-frame {
-  --frame-h: calc(40px / var(--gui-zoom, 1));
-}
+/* `--frame-h` is declared once, in `01-tokens.css`, at 34 with `FRAME_HEIGHT_PX` (the Windows
+   caption overlay's height). This switch no longer raises it: the rail's top row, the stage bar
+   and the dock header meet on that one line, and the rail's 36 search bar sits under it. */
 
 /* The frame and the rail are one side surface with the dock, painted from the preset. Their old
    stylesheets keep reading these two names, so everything in the column moves together: surface,

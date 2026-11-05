@@ -907,14 +907,16 @@ actions. §11 covers a full-window screen and §13 an anchored popover; neither 
   `App` writes `--sidebar-w` and `[data-sidebar-collapsed]` onto `:root`
   ([`applySidebarShell`](../src/ui/sidebar-shell.ts)). On Electron the collapsed column is
   DL-27.29's avatar column; Tauri hides it.
-  The frame row ([`SidebarFrameActions`](../src/ui/sidebar-toggle.tsx)) holds the traffic
-  lights and the hide control at the left and, right-aligned, the Deck logo, the `Deck`
-  label and the running version (`V1.2.3`), truncated on a narrow sidebar with the full
-  value in a tooltip; the gap is a window drag region. Local Electron builds show an
-  accent-filled `DEV` badge instead of the version (`isDevelopment` in
-  [`platform.ts`](../src/lib/platform.ts)). A 1px `--hair-strong` bottom border separates
-  the row from navigation. Below it the Electron rail mounts the create row (DL-27.14); Tauri's
-  `RepositoryRail` keeps a pinned `New Workspace` launcher.
+  The frame row ([`SidebarFrameActions`](../src/ui/sidebar-toggle.tsx)) is `--frame-h` (34)
+  tall and holds the traffic lights and the hide control, and nothing else: it carries no
+  logo, name or version. The gap after the control is a window drag region, and on Windows
+  the caption buttons' room is reserved on the right. A development build marks the hide
+  control with a 6px `--accent` dot at its top-right corner (`isDevelopment` in
+  [`platform.ts`](../src/lib/platform.ts)); the dot is decoration, and the control's accessible
+  name and tooltip end in "(Development build)". A packaged build shows no mark. The same
+  control, dot included, moves to the stage strip while the column is hidden. No line
+  separates the row from navigation: the rail's 36 search and controls bar (RCP-7) sits
+  directly under it. Tauri's `RepositoryRail` keeps a pinned `New Workspace` launcher.
 - **DL-18.10** A strip chip is a document or the browser, and both look identical: 28 high
   (`--control-h-28`), padded 8, `--radius-tab`, a 14px label, a 240 `max-width` (full name in
   `title`), the 20 close box and the DL-21.1 wash when selected (RCP-20). It never narrows past
@@ -1271,7 +1273,7 @@ shadow.
   checkout opens. The header carries no state mark, age or worktree level of its own; its
   `N need you` count (DL-27.27) is not a state mark.
 - **DL-27.13** Retired. Replaced by DL-27.28.
-- **DL-27.14** On Electron the identity row (`toggle → logo → Deck`) is followed by a create row
+- **DL-27.14** On Electron the frame row (the hide control, DL-18.9) is followed by a create row
   outside the scrolling list: three equal 24px buttons reading `Worktree`, `Folder`, `Agent`
   ([`rail-create-row.tsx`](../src/ui/rail-create-row.tsx)), in `--type-body` with `ROW_ICON`
   and DL-23 tooltips that name the target. `Worktree` and `Folder` carry a `--hair` outline.

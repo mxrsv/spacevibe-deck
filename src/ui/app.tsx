@@ -2794,7 +2794,7 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
         ) : null
       }
       // Sidebar layout keeps the frame row for the traffic lights and the
-      // sidebar identity: hide control, then the Deck brand (DL-18.9). The
+      // sidebar's hide control, with no brand beside it (DL-18.9). The
       // feature toolbar remains on the stage strip's trailing end, so it is
       // not squeezed by the column's width and does not fold into `More` the
       // moment that column narrows. Top-tab mode is unchanged: `TabBar` still

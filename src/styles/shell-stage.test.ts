@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseRules } from "./css-weight-sites";
 
@@ -32,8 +32,11 @@ describe("the flush stage stylesheet", () => {
     expect(loose, "a selector without the switch's class changes the old look").toEqual([]);
   });
 
-  it("raises the frame row to the mock's 40px only under the switch's root class", () => {
-    expect(value(":root.shell-frame", "--frame-h")).toBe("calc(40px / var(--gui-zoom, 1))");
+  it("leaves the frame row's height to the one --frame-h in 01-tokens.css", () => {
+    const declaring = readdirSync("src/styles")
+      .filter((name) => name.endsWith(".css"))
+      .filter((name) => /--frame-h\s*:/.test(readFileSync(`src/styles/${name}`, "utf8")));
+    expect(declaring).toEqual(["01-tokens.css"]);
   });
 
   it("closes the gutter, the corners and the card edge", () => {

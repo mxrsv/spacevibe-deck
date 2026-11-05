@@ -88,8 +88,8 @@ export function withPaneFlash(selection: PaneFlashSelection): PaneFlashSelection
 }
 
 /**
- * `--frame-h` sizes the shell's grid row, which sits above `.stage`, so the flush stage's class
- * cannot reach it. On `:root` for the same reason as `sidebar-shell.ts`: props on the element
+ * The frame row and the rail sit beside `.stage`, not inside it, so the flush stage's class cannot
+ * reach them. On `:root` for the same reason as `sidebar-shell.ts`: props on the element
  * `DesktopChrome` returns never update.
  */
 export function applyShellFrame(root: HTMLElement): void {

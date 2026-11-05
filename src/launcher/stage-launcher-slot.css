@@ -23,11 +23,12 @@
   top: calc(var(--frame-h) + var(--notice-h));
 }
 /* Over a live space the slot is a scrim, not a page: the panes below stay visible and dimmed. They are
-   inert and the slot is only an overlay, so no pane resizes and no PTY hears of it. A flat wash of the
-   stage ground like `.modal-scrim`, without its blur, which would repaint with every terminal frame. */
+   inert and the slot is only an overlay, so no pane resizes and no PTY hears of it. The same
+   `--scrim-bg` colour the modals dim under (RCP-11), and no `filter` or blur, which would repaint with
+   every terminal frame (DL-1.3). The command bar floats on it as a panel at `--elev-2`. */
 .stage-launcher--floating {
   overflow: visible;
-  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  background: var(--scrim-bg);
 }
 
 /* A form in the slot (spec LCH-8): the Open board's Clone, Create workspace and Worktree forms were

@@ -89,19 +89,22 @@ this rule.
 
 ### Installing a missing agent
 
-A built-in agent that Deck did not find shows **Install** on its row in Settings → Quick agents
-and as a dimmed tile on the launcher, after the agents you can run. Hover it to see the exact command. It opens
+A built-in agent that Deck did not find shows **Install** on its row in Settings → Quick agents.
+On the launcher it stays in the row of agent tiles as a dimmed tile with a download mark, and
+pressing the tile installs it; there is no separate Install button, and the row never wraps.
+Hover the tile to see the exact command. It opens
 a terminal named `Install <Agent>` in a new space (in your home folder when no folder is open),
 types the vendor's install command and runs it there, so you see every prompt and answer them
-in that terminal. Pressing **Install** again while that terminal is open takes you back to it.
+in that terminal. Pressing **Install** (or the tile) again while that terminal is open takes you
+back to it. If the terminal cannot be opened, the launcher says so in a line under the tiles.
 
 Deck does not watch the installer finish. It looks again when you return to the Deck window or
 open an agent list, or when you press **Refresh**, and the row then moves to **Installed**
 without a restart. An agent installed this way is also added to your quick agents. A terminal
 that was already open keeps the `PATH` it started with, so start a newly installed agent from a
-new terminal. An agent whose install command Deck has not verified shows **Get** instead, which
-opens its website. Install and Get appear only for enabled built-in agents, never for custom
-ones, and only in the Electron app
+new terminal. An agent whose install command Deck has not verified shows **Get** instead (on the
+launcher, the same tile), which opens its website. Install and Get appear only for enabled
+built-in agents, never for custom ones, and only in the Electron app
 ([install control](../../src/launcher/agent-install-control.tsx)).
 
 ## Quick agents

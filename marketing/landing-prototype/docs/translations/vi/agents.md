@@ -1,5 +1,5 @@
 ---
-translated-from: d2278942
+translated-from: 20b3a668
 ---
 
 # Agent
@@ -89,19 +89,21 @@ cấp nên không bị giới hạn này.
 ### Cài agent còn thiếu
 
 Agent có sẵn mà Deck không tìm thấy sẽ có nút **Install** trên dòng của nó trong
-Settings → Quick agents, và hiện thành một ô mờ trong launcher, xếp sau các agent chạy được. Rê
-chuột lên để xem chính xác lệnh sẽ chạy. Nút này mở một terminal tên `Install <Agent>` trong một
-space mới (ở thư mục home nếu chưa mở thư mục nào), gõ lệnh cài của nhà cung cấp và chạy luôn ở
-đó, nên bạn thấy mọi câu hỏi và trả lời ngay trong terminal đó. Bấm **Install** lần nữa khi
-terminal đó còn mở sẽ đưa bạn quay lại nó.
+Settings → Quick agents. Trong launcher, agent đó vẫn nằm trong hàng các ô agent, dưới dạng một ô
+mờ có dấu tải xuống, và bấm vào ô là cài; không có nút Install riêng, nên hàng này không bao giờ
+xuống dòng. Rê chuột lên ô để xem chính xác lệnh sẽ chạy. Việc cài mở một terminal tên
+`Install <Agent>` trong một space mới (ở thư mục home nếu chưa mở thư mục nào), gõ lệnh cài của
+nhà cung cấp và chạy luôn ở đó, nên bạn thấy mọi câu hỏi và trả lời ngay trong terminal đó. Bấm
+**Install** (hoặc bấm ô) lần nữa khi terminal đó còn mở sẽ đưa bạn quay lại nó. Nếu không mở được
+terminal, launcher báo bằng một dòng dưới các ô.
 
 Deck không ngồi chờ bộ cài chạy xong. Nó tìm lại khi bạn quay về cửa sổ Deck, mở một danh sách
 agent, hoặc bấm **Refresh**, và lúc đó dòng của agent chuyển sang **Installed** mà không cần khởi
 động lại. Agent cài theo cách này cũng được thêm vào quick agent của bạn. Terminal đã mở từ trước
 vẫn giữ `PATH` lúc nó khởi động, nên hãy chạy agent vừa cài từ một terminal mới. Agent nào có lệnh
-cài mà Deck chưa kiểm chứng thì hiện nút **Get**, bấm vào sẽ mở website của nó. Install và Get chỉ
-xuất hiện với agent có sẵn đang bật, không bao giờ với agent tự thêm, và chỉ có trong app
-Electron.
+cài mà Deck chưa kiểm chứng thì hiện nút **Get** (trong launcher là chính ô đó), bấm vào sẽ mở
+website của nó. Install và Get chỉ xuất hiện với agent có sẵn đang bật, không bao giờ với agent
+tự thêm, và chỉ có trong app Electron.
 
 ## Quick agent
 

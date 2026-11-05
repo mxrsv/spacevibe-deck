@@ -4,6 +4,7 @@ import type { AgentOption } from "../lib/agent-catalog";
 import type { LaunchCommandChoices } from "../lib/launch-command";
 import type { RecentWorkspace } from "../lib/workspace-recents";
 import { click, mount, press } from "../ui/controls/preset-test-kit";
+import { PICK_HINT } from "./command-bar-tiles";
 import { StageLauncherBar, type StageLauncherBarProps } from "./stage-launcher-bar";
 
 const NOW = 1_000_000_000_000;
@@ -107,9 +108,10 @@ describe("StageLauncherBar", () => {
   it("closes on Escape, and offers the ⇧ hint on the chip row", async () => {
     const onClose = vi.fn();
     const view = await mount(<StageLauncherBar {...props({ onClose })} />);
-    expect(document.querySelector(".command-bar__chips .command-bar__hint")?.textContent).toContain(
-      "adds",
-    );
+    // P6: the key alone, its meaning in the accessible name.
+    const hint = document.querySelector(".command-bar__chips .command-bar__hint");
+    expect(hint?.textContent).toBe("⇧");
+    expect(hint?.getAttribute("aria-label")).toBe(PICK_HINT);
     await press(document.querySelector(".command-bar__filter") as HTMLElement, { key: "Escape" });
     expect(onClose).toHaveBeenCalledOnce();
     await view.unmount();

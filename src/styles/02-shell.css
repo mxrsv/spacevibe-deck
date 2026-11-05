@@ -93,41 +93,21 @@
   align-self: stretch;
 }
 
-.sidebar-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-inline-start: auto;
-  min-width: 0;
-  color: var(--text-primary);
-  font: 600 var(--type-title) / 1 var(--ui-font);
-  white-space: nowrap;
+/* P5: the frame carries no brand, so a development build marks the hide control with a dot at the
+   glyph's top-right corner. It sits on the button, out of flow, and the 28 box does not move. */
+.iconbtn--dev {
+  position: relative;
 }
 
-.sidebar-brand img {
-  display: block;
-  flex: none;
-}
-
-.sidebar-brand__version {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--text-muted);
-  font: 400 var(--type-meta) / 1 var(--ui-font);
-}
-
-/* CMP-6: a badge is 20 high, a pill, read only, and neutral (CMP-19 rule 8). */
-.sidebar-brand__dev {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  height: 20px;
-  padding: 0 8px;
-  border-radius: 999px;
-  background: var(--muted);
-  color: var(--muted-foreground);
-  font: 600 var(--type-micro) / 1 var(--ui-font);
+.iconbtn__dev-dot {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-4);
+  width: var(--space-6);
+  height: var(--space-6);
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  pointer-events: none;
 }
 
 /* DL-27.14: keep the launcher above the project scrollport. */

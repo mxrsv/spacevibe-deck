@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { render } from "preact";
-import deckLogoUrl from "../../.github/assets/icon.svg";
 import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SidebarFrameActions, SidebarNewButton, SidebarToggle } from "./sidebar-toggle";
@@ -71,26 +70,37 @@ describe("SidebarToggle", () => {
     expect(control().getAttribute("aria-pressed")).toBe("false");
   });
 
-  it("pairs the collapse control with Deck branding", () => {
+  it("holds the collapse control and the drag gap, and no brand", () => {
+    appVersion.value = "1.2.0";
     act(() => render(<SidebarFrameActions collapsed={false} onToggle={vi.fn()} />, host));
+    const row = host.querySelector(".sidebar-frame-actions") as HTMLElement;
     expect(control().getAttribute("aria-label")).toBe("Collapse the sidebar");
-    expect(host.querySelector(".sidebar-brand")?.textContent).toBe("Deck");
-    expect(host.querySelector(".sidebar-brand img")?.getAttribute("src")).toBe(deckLogoUrl);
+    expect(row.textContent).toBe("");
+    expect(row.querySelector("img")).toBeNull();
+    expect(row.querySelector("[data-tauri-drag-region]")).not.toBeNull();
     expect(host.querySelector(".sidebar-new")).toBeNull();
   });
 
-  it("shows DEV for a local build even before the version loads", () => {
+  it("marks a development build with a dot on the toggle and says so in its name", () => {
     initializeDesktopEnvironment({ platform: "macos", homeDir: "/Users/dev", isDevelopment: true });
     act(() => render(<SidebarFrameActions collapsed={false} onToggle={vi.fn()} />, host));
-    expect(host.querySelector(".sidebar-brand__dev")?.textContent).toBe("DEV");
-    act(() => {
-      appVersion.value = "43.3.0";
-    });
-    expect(host.querySelector(".sidebar-brand__dev")?.textContent).toBe("DEV");
-    expect(host.querySelector(".sidebar-brand__version")).toBeNull();
+    const button = control();
+    const dot = button.querySelector(".iconbtn__dev-dot");
+    expect(dot).not.toBeNull();
+    expect(dot?.getAttribute("aria-hidden")).toBe("true");
+    expect(button.getAttribute("aria-label")).toBe("Collapse the sidebar (Development build)");
+    expect(button.getAttribute("title")).toBe("Collapse the sidebar (Development build)");
+    expect(host.querySelector(".sidebar-frame-actions")?.textContent).toBe("");
   });
 
-  it("keeps the version label for a packaged build", () => {
+  it("keeps the dot and the meaning on the collapsed toggle that moves to the stage strip", () => {
+    initializeDesktopEnvironment({ platform: "macos", homeDir: "/Users/dev", isDevelopment: true });
+    act(() => render(<SidebarToggle collapsed onToggle={vi.fn()} />, host));
+    expect(control().querySelector(".iconbtn__dev-dot")).not.toBeNull();
+    expect(control().getAttribute("aria-label")).toBe("Expand the sidebar (Development build)");
+  });
+
+  it("shows no dot and no version in a packaged build", () => {
     initializeDesktopEnvironment({
       platform: "macos",
       homeDir: "/Users/dev",
@@ -98,8 +108,9 @@ describe("SidebarToggle", () => {
     });
     appVersion.value = "1.2.0";
     act(() => render(<SidebarFrameActions collapsed={false} onToggle={vi.fn()} />, host));
-    expect(host.querySelector(".sidebar-brand__dev")).toBeNull();
-    expect(host.querySelector(".sidebar-brand__version")?.textContent).toBe("V1.2.0");
+    expect(control().querySelector(".iconbtn__dev-dot")).toBeNull();
+    expect(control().getAttribute("aria-label")).toBe("Collapse the sidebar");
+    expect(host.textContent).not.toContain("1.2.0");
   });
 
   it("ends the identity row with a small New that keeps its full accessible name", () => {
