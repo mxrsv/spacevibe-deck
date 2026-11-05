@@ -6,6 +6,7 @@
  * figures are the repository's, for the agents a row names: two agents of one kind in a repository
  * share them, and an agent the scanner does not read has none. Anything finer is a scanner change.
  */
+import { limitWindowLabel } from "../../lib/agent-limits";
 import { agentTotals } from "../../lib/usage-aggregate";
 import { totalTokens, type UsageAgent, type UsageSnapshot } from "../../lib/usage-snapshot";
 import { startOfLocalDay } from "../usage/usage-ranges";
@@ -73,4 +74,48 @@ export function runningFor(startedAt: number, nowMs: number): string {
     return `${Math.floor(age / HOUR)}h ${Math.floor((age % HOUR) / MINUTE)}m`;
   }
   return `${Math.floor(age / DAY)}d`;
+}
+
+const FIVE_HOUR_MINUTES = 300;
+const WEEK_MINUTES = 10_080;
+
+/** A limit window's short name: `5h`, `Week`, or its length (`1d`, `90m`) for any other. */
+export function windowName(durationMinutes: number): string {
+  if (durationMinutes === FIVE_HOUR_MINUTES) {
+    return "5h";
+  }
+  if (durationMinutes === WEEK_MINUTES) {
+    return "Week";
+  }
+  return limitWindowLabel(durationMinutes);
+}
+
+/** What is left of a window, 0 to 100: the source reports usage and every figure shown is remaining. */
+export function remainingPercent(usedPercent: number): number {
+  return Math.min(100, Math.max(0, Math.floor(100 - usedPercent)));
+}
+
+const TIME_PARTS: Intl.DateTimeFormatOptions = {
+  weekday: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+};
+
+/**
+ * When a window resets, short enough for a card's last line: `resets in 2h 10m` within the day,
+ * `resets Mon 09:00` beyond it (the local weekday and clock).
+ */
+export function resetsLabel(resetsAtMs: number, nowMs: number): string {
+  const minutes = Math.max(1, Math.ceil((resetsAtMs - nowMs) / MINUTE));
+  if (minutes < 24 * 60) {
+    const hours = Math.floor(minutes / 60);
+    return hours === 0 ? `resets in ${minutes}m` : `resets in ${hours}h ${minutes % 60}m`;
+  }
+  const parts = new Map(
+    new Intl.DateTimeFormat("en-US", TIME_PARTS)
+      .formatToParts(new Date(resetsAtMs))
+      .map((part) => [part.type, part.value]),
+  );
+  return `resets ${parts.get("weekday")} ${parts.get("hour")}:${parts.get("minute")}`;
 }

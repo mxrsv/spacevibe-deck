@@ -13,12 +13,14 @@ import { createDiffSides, type DiffSidesPorts } from "../../files/changes/diff-s
 import { defaultFileClient } from "../../files/file-client";
 import type { FileSurfaceController } from "../../files/file-surface-controller";
 import { ChangeCounts } from "../blocks/change-counts";
+import { stateClasses } from "../blocks/recipe-classes";
 import { Button } from "../controls/button";
 import { DeckIcon } from "../controls/deck-icon";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../controls/tooltip";
 import { cardKey, dockFoldedCards, selectDockFile, toggleDockCardFold } from "./agent-dock-state";
 import { CardBody } from "./dock-changes-card-body";
 import { DockChangesFileMenu, useFileMenu } from "./dock-changes-file-menu";
+import { DOCK_CARD } from "./dock-view-parts";
 
 /** How far past the viewport a card starts reading its two sides. */
 const NEAR_MARGIN = "600px 0px";
@@ -52,16 +54,16 @@ function CardPath({ entry }: { entry: ChangeEntry }) {
     <>
       {folder === "" ? null : (
         <>
-          <span dir="rtl" className="min-w-0 truncate text-left font-normal text-muted-foreground">
+          <span dir="rtl" className="min-w-0 truncate text-left font-normal text-(--text-muted)">
             <bdi dir="ltr">{folder}</bdi>
           </span>
-          <span className="shrink-0 font-normal text-muted-foreground">/</span>
+          <span className="shrink-0 font-normal text-(--text-muted)">/</span>
         </>
       )}
       <span
         className={cn(
           "max-w-full shrink-0 truncate",
-          entry.status === "deleted" && "text-muted-foreground line-through",
+          entry.status === "deleted" ? "text-(--text-muted) line-through" : "text-(--text-primary)",
         )}
       >
         {baseName(entry.path)}
@@ -126,14 +128,14 @@ function Card({ root, entry, initial, controller, ports, reads }: CardProps) {
       // `data-flash` is set and cleared by the Changes view on a list press, outside rendering.
       // RCP-22: a rounded card on `--card-bg`; it clips (`overflow: clip`, not `hidden`) so its
       // head sticks to the stack's scroller. `.dock-card[data-flash]` draws the flash bar.
-      className="dock-card relative overflow-clip rounded-(--radius-tab) bg-(--card-bg)"
+      className={cn("dock-card", DOCK_CARD)}
     >
+      {/* The sticky ground is opaque, so the diff never shows through; the row on it is what
+          hovers (RCP-9), as the mock's `.card-head > .row` does. The header's one verb is the
+          fold: a press anywhere but on a button folds the card. The chevron folds on its own
+          press, which is the keyboard's way in; the path opens instead. */}
       <div
-        className="group/card-header sticky top-0 z-10 box-border flex h-(--row-24) items-center gap-(--space-icon-label) bg-(--card-bg) pr-(--space-pad-row) pl-1"
-        // `box-border`: the row height includes the bottom rule, as a list row's does; there is
-        // no global box-sizing reset. The path button `shrink`s so its folder part can clip.
-        // The header's one verb is the fold: a press anywhere but on a button folds the card. The
-        // chevron folds on its own press, which is the keyboard's way in; the path opens instead.
+        className="sticky top-0 z-10 bg-(--card-bg)"
         onClick={(event) => {
           if ((event.target as Element).closest("button") === null) {
             toggleDockCardFold(key);
@@ -141,57 +143,67 @@ function Card({ root, entry, initial, controller, ports, reads }: CardProps) {
         }}
         {...menu.triggerProps}
       >
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          aria-label={`${label} ${entry.path}`}
-          aria-expanded={!folded}
-          onClick={() => toggleDockCardFold(key)}
+        <div
+          role="group"
+          aria-label={entry.status === "deleted" ? `${entry.path} (deleted)` : entry.path}
+          className={cn(
+            "group/card-header relative flex h-(--row-24) items-center gap-(--space-in-lg) rounded-(--radius-control) px-(--space-pad-row) text-(--text-primary)",
+            stateClasses(false),
+          )}
         >
-          <DeckIcon icon={folded ? ArrowRight01Icon : ArrowDown01Icon} />
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          title={entry.path}
-          disabled={entry.status === "deleted"}
-          className="h-auto min-w-0 shrink gap-0 rounded-sm px-1 py-0 text-xs hover:bg-transparent hover:underline focus-visible:bg-transparent"
-          onClick={preview}
-        >
-          <CardPath entry={entry} />
-        </Button>
-        <span className="flex-1" />
-        {counts.kind === "counts" ? (
-          <ChangeCounts added={counts.added} removed={counts.removed} sans />
-        ) : counts.kind === "binary" ? (
-          <span className="shrink-0 text-xs text-(--text-faint)">binary</span>
-        ) : null}
-        {entry.status === "deleted" ? null : (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  aria-label="Open in File"
-                  // Only under the pointer or the keyboard, so a narrow header keeps its path.
-                  className="hidden group-focus-within/card-header:inline-flex group-hover/card-header:inline-flex"
-                  onClick={keep}
-                />
-              }
-            >
-              <DeckIcon icon={ArrowUpRight01Icon} />
-            </TooltipTrigger>
-            <TooltipContent side="left">Open in File</TooltipContent>
-          </Tooltip>
-        )}
-        <DockChangesFileMenu
-          root={root}
-          entry={entry}
-          open={menu.open}
-          onOpenChange={menu.setOpen}
-          onOpenFile={keep}
-        />
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={`${label} ${entry.path}`}
+            aria-expanded={!folded}
+            onClick={() => toggleDockCardFold(key)}
+          >
+            <DeckIcon icon={folded ? ArrowRight01Icon : ArrowDown01Icon} />
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            title={entry.path}
+            disabled={entry.status === "deleted"}
+            className="h-full min-w-0 shrink gap-0 rounded-(--radius-control) px-1 py-0"
+            onClick={preview}
+          >
+            <CardPath entry={entry} />
+          </Button>
+          <span className="flex-1" />
+          {counts.kind === "counts" ? (
+            <ChangeCounts added={counts.added} removed={counts.removed} sans />
+          ) : counts.kind === "binary" ? (
+            <span className="shrink-0 text-xs text-(--text-faint)">binary</span>
+          ) : null}
+          {entry.status === "deleted" ? null : (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label="Open in File"
+                    // Hidden, not removed, until the row is under the pointer or the keyboard: a
+                    // narrow header keeps its path and nothing shifts (the mock's `.ib-hit`).
+                    className="invisible group-focus-within/card-header:visible group-hover/card-header:visible"
+                    onClick={keep}
+                  />
+                }
+              >
+                <DeckIcon icon={ArrowUpRight01Icon} />
+              </TooltipTrigger>
+              <TooltipContent side="left">Open in File</TooltipContent>
+            </Tooltip>
+          )}
+          <DockChangesFileMenu
+            root={root}
+            entry={entry}
+            open={menu.open}
+            onOpenChange={menu.setOpen}
+            onOpenFile={keep}
+          />
+        </div>
       </div>
       {folded ? null : near || loadedFor.current !== null ? (
         <CardBody view={sides.view.value} />

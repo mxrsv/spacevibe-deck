@@ -1,8 +1,10 @@
 /**
  * Where the stacked dock sits and how wide it is (spec LAY-9, OD-4).
  *
- * The column rests at 320px and resizes by the same grip as the tabbed dock (`DockResizeGrip`).
- * It keeps that width in a narrow window; a dragged width is capped by the window instead.
+ * The column rests at the mock's 360px and widens to the mock's 560px (`dock.js` `col(360, ...)`
+ * and `col(560, ...)`; MPR-1 to MPR-8 take the widths from the mock). It resizes by the same grip
+ * as the tabbed dock (`DockResizeGrip`) and keeps its width in a narrow window; a dragged width is
+ * capped by the window instead. These are the dock's own sizes, not global tokens.
  */
 import { computed, signal } from "@preact/signals";
 import { isReleaseSwitchEnabled } from "../../lib/release-switches";
@@ -10,15 +12,22 @@ import { DEFAULT_SETTINGS } from "../../settings/settings-schema";
 import { rendererReleaseSwitches } from "../../terminal/action-availability";
 import { dockWidthCeiling } from "../panel-resize";
 
-export const AGENT_DOCK_WIDTH = 320;
+/** The width the column rests at; also the tabbed dock's floor (`DOCK_WIDTH_MIN`). */
+export const AGENT_DOCK_WIDTH = 360;
+
+/**
+ * The 1px `border-left` the column carries (`27-dock-stacked.css`). It sits inside the column's
+ * width, so a column of 560 has a body of 559.
+ */
+export const AGENT_DOCK_SEAM = 1;
 
 /** Read at render time, never into a constant (release-switch convention). */
 export function agentDockEnabled(): boolean {
   return isReleaseSwitchEnabled("agentDock", rendererReleaseSwitches());
 }
 
-/** The width the strip's maximize control gives the dock (the owner-approved mock is 700px). */
-export const AGENT_DOCK_WIDE = 700;
+/** The width the strip's maximize control gives the dock: the mock's widened dock. */
+export const AGENT_DOCK_WIDE = 560;
 /** What the window must keep for the sidebar and a usable stage beside a wide dock. */
 export const AGENT_DOCK_STAGE_RESERVE = 760;
 
@@ -31,7 +40,7 @@ if (typeof window !== "undefined") {
 
 /**
  * The width the stage and the diff column leave for the dock (`--dock-w`). With the switch off it
- * is the live drag width, else the stored one, untouched. With it on, the column rests at 320px
+ * is the live drag width, else the stored one, untouched. With it on, the column rests at 360px
  * while the stored width is still the legacy default (420, which nobody chose); a width the user
  * dragged to is honoured. The live width wins during a drag, so the column follows the pointer.
  */

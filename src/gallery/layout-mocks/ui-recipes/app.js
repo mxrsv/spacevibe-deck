@@ -496,6 +496,14 @@
   Deck.sectionHead = (label, { count, icon: ic } = {}) =>
     `<div class="sec-head">${ic ? icon(ic, 12) : ""}<span class="t-ellipsis">${esc(label)}</span>${count != null ? Deck.badge(String(count)) : ""}</div>`;
 
+  // A changed file's status as a mark, never a letter (P11): M = accent dot, A = green +, D = red −; 12 glyph in a 20 box.
+  Deck.statusMark = (s) => {
+    const word = { M: "Modified", A: "Added", D: "Deleted" }[s] || "Modified";
+    const kind = { M: "is-mod", A: "is-add", D: "is-del" }[s] || "is-mod";
+    const glyph = s === "A" ? icon("plus", 12) : s === "D" ? icon("minus", 12) : "";
+    return `<span class="status-mark ${kind}" role="img" aria-label="${word}" title="${word}">${glyph}</span>`;
+  };
+
   /* ---------- menus ---------- */
   Deck.menuItem = ({
     icon: ic,

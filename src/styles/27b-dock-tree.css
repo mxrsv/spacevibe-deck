@@ -1,49 +1,78 @@
-/* ── The dock's file tree pane (src/ui/agent-dock/dock-file-tree.tsx) ──────
+/* ── The dock's Files tree (src/ui/agent-dock/dock-file-tree.tsx) ───────────
    Every rule is keyed on `.dock-tree`, so the legacy Explorer's `.file-tree__*` rows
-   (14-dock.css) keep their 22px, rounded, always-visible-actions look. Row height and the left
-   inset come from `TreeMetricsContext`, not from here. */
+   (14b-dock-surfaces.css) keep their 22px, rounded, always-visible-actions look. The rows are the
+   mock's `.row.row-24.tree-row` (layout-mocks/ui-recipes/chrome.css, MPR-5): 24 high, 2 apart, a
+   radius-4 box inset 8 from the scroller, one 12 glyph leading, the end holding a folder's dot or a
+   changed file's status mark. Row height, gap, indent and the left inset come from
+   `TreeMetricsContext`, not from here. */
 
-/* Full-bleed square rows in the UI sans, as the Changes rows above. */
+/* The rows leave the scroller's edge a gap of 8 on each side, as the mock's list pad does. */
 .dock-tree .file-tree__row {
-  gap: 6px;
-  padding-right: 12px;
-  border-radius: 0;
+  left: var(--space-8);
+  right: var(--space-8);
+  gap: var(--space-in-lg);
+  padding-right: var(--space-pad-row);
+  border-radius: var(--radius-control);
   color: var(--text-primary);
 }
 
-.dock-tree .file-tree__row.is-ignored {
-  color: var(--text-faint);
-}
-
+/* RCP-9: hover equals keyboard focus, then selected, then selected with focus, then pressed. */
 .dock-tree .file-tree__row:hover,
-.dock-tree .file-tree__row.is-active {
+.dock-tree .file-tree__row:focus-visible {
   color: var(--text-primary);
   background: var(--state-hover-bg);
 }
 
-.dock-tree .file-tree__row.is-ignored .file-tree__icon {
-  opacity: 0.6;
+.dock-tree .file-tree__row.is-active {
+  background: var(--tab-active-bg);
 }
 
-/* Changes in a folder: a small dot at the row's right edge, in the accent ink. */
+.dock-tree .file-tree__row.is-active:focus-visible {
+  background: var(--tab-active-focus-bg);
+}
+
+.dock-tree .file-tree__row:active {
+  background-image: linear-gradient(var(--state-pressed-bg), var(--state-pressed-bg));
+}
+
+/* The leading glyph: a caret or a file's type, 12 on the muted ink. */
+.dock-tree .file-tree__lead {
+  display: flex;
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+/* A gitignored entry reads dimmed; on the selected wash faint ink fails 4.5:1, so it steps up. */
+.dock-tree .file-tree__row.is-ignored,
+.dock-tree .file-tree__row.is-ignored .file-tree__lead {
+  color: var(--text-faint);
+}
+
+.dock-tree .file-tree__row.is-ignored.is-active,
+.dock-tree .file-tree__row.is-ignored.is-active .file-tree__lead {
+  color: var(--text-muted);
+}
+
+/* P11: a deleted file's name is struck through and muted (no letter anywhere). */
+.dock-tree .file-tree__row.is-deleted .file-tree__name {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+
+/* Changes in a folder: one dot at the row's end, the mock's `.dot.is-need` (chrome.css): 8 square,
+   `--status-unread`. A changed file's status mark is another thing (an accent dot of 6). */
 .dock-tree .file-tree__dot {
   flex-shrink: 0;
-  width: 6px;
-  height: 6px;
+  width: var(--space-8);
+  height: var(--space-8);
   margin-left: auto;
-  border-radius: 50%;
-  background: var(--accent);
+  border-radius: var(--radius-pill);
+  background: var(--status-unread);
 }
 
-/* The root's actions wait for the pointer or the keyboard (owner, 2026-11-02): a cluster of six
-   glyphs at rest was most of the root row. */
-.dock-tree .file-tree__actions {
-  opacity: 0;
-  transition: opacity var(--duration) var(--ease);
-}
-
-.dock-tree:hover .file-tree__actions,
-.dock-tree .file-tree__row:focus-visible .file-tree__actions,
-.dock-tree .file-tree__actions:focus-within {
-  opacity: 1;
+/* A changed file's status mark (`ChangeStatusMark`, 12 in a 20 box) closes the row. */
+.dock-tree .file-tree__mark {
+  display: flex;
+  flex-shrink: 0;
+  margin-left: auto;
 }

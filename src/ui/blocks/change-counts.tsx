@@ -1,9 +1,8 @@
 /**
- * A change's added and removed line counts (`+12 −3`), as Changes, the dock and the hunk queue
- * show them; a zero side is neutral ink, not green or red (DL-3.2). `--term-ok` and `--term-err`
- * are the terminal palette's green and red: the layout mock declares them in `mocks.css`, the app
- * on `.agent-dock__column` (27-dock-stacked.css). A region that uses this block outside the dock
- * declares them on its own root.
+ * A change's added and removed line counts (`+12 −3`), as the dock's Changes view shows them; a
+ * zero side is neutral ink, not green or red (DL-3.2). A side with lines is text in a status hue,
+ * so it reads `--ink-ok` and `--ink-fail`: the hue stepped toward `--text-primary` until it holds
+ * 4.5:1 on the card and the band it sits on (RCP-10).
  */
 export function ChangeCounts({
   added,
@@ -21,10 +20,8 @@ export function ChangeCounts({
         sans ? "shrink-0 text-xs tabular-nums" : "shrink-0 font-mono text-code tabular-nums"
       }
     >
-      <span className={added > 0 ? "text-(--term-ok)" : "text-muted-foreground"}>+{added}</span>{" "}
-      <span className={removed > 0 ? "text-(--term-err)" : "text-muted-foreground"}>
-        −{removed}
-      </span>
+      <span className={added > 0 ? "text-(--ink-ok)" : "text-(--text-muted)"}>+{added}</span>{" "}
+      <span className={removed > 0 ? "text-(--ink-fail)" : "text-(--text-muted)"}>−{removed}</span>
     </span>
   );
 }

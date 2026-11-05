@@ -26,6 +26,7 @@ import {
   loadMonaco,
   type MonacoApi,
 } from "../editor-host";
+import { editorWordWrap } from "../editor-word-wrap";
 import { activeFileTab, clearReveal, documentFor, pendingReveal } from "../file-surface-store";
 import { editorSettings, type FileSurfaceController } from "../file-surface-controller";
 import { ExternalChangeBar } from "./external-change-bar";
@@ -116,6 +117,7 @@ export function FileEditor(props: FileEditorProps) {
           fontFamily: `${settings.value.fontFamily}, ${monoFontFallback()}`,
           fontSize: textFontSize(settings.value),
           tabSize: 2,
+          wordWrap: editorWordWrap.peek() ? "on" : "off",
           // The file's own ending is restored on save (`applyEol`); the editor
           // works in LF throughout so nothing rewrites endings silently.
           value: "",
@@ -290,6 +292,14 @@ export function FileEditor(props: FileEditorProps) {
       fontFamily: `${next.fontFamily}, ${monoFontFallback()}`,
       fontSize: textFontSize(next),
     });
+  });
+
+  // The dock's Wrap lines toggle (MPR-5) reaches the one editor instance as it is flipped.
+  useSignalEffect(() => {
+    // Read before the handle is checked: an effect that reads the signal only when the editor
+    // exists never subscribes while Monaco is still loading.
+    const wordWrap = editorWordWrap.value ? "on" : "off";
+    handleRef.current?.editor.updateOptions({ wordWrap });
   });
 
   if (document === undefined) {

@@ -255,6 +255,7 @@ Approved after PR #98 shipped tokens only. This ledger is binding: the app's com
   - **Size:** 12 in a 20 box.
   - **Accessible name and tooltip:** "Modified", "Added" or "Deleted".
   - **Folders:** a folder holding changes keeps its single dot.
+  - **Mock (2026-11-05):** `Deck.statusMark` in `app.js`, `.status-mark` in `chrome.css`, the Window tab's Changes list and the Dock tab's trees draw the marks; a deleted name is struck through.
 - **P12–P19 (owner, 2026-11-05):**
   - **P12:** tab strip as the mock draws it; rewrite DL-35.3.
   - **P13:** rail + menu = LCH-8's four plus Resume a session….

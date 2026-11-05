@@ -128,6 +128,7 @@ vi.mock("../editor-host", async () => {
   };
 });
 
+import { toggleEditorWordWrap } from "../editor-word-wrap";
 import { FileEditor } from "./file-editor";
 import {
   createFileSurfaceController,
@@ -255,6 +256,25 @@ describe("FileEditor", () => {
     expect(host.querySelector(".fileview__editor")).not.toBeNull();
     expect(stub.themes).toContain("deck");
     expect(stub.focused).toBeGreaterThan(0);
+  });
+
+  it("wraps long lines as the dock's Wrap lines toggle says, from the first paint and as it flips", async () => {
+    openFileTab("/r", PATH, { keep: true });
+    updateDocument(PATH, { file: textFile(), text: "const a = 1;\n" });
+    mount();
+    await act(async () => {});
+    expect(stub.options.wordWrap).toBe("off");
+
+    // A signal effect runs on the next animation frame, so the option follows it.
+    await act(async () => {
+      toggleEditorWordWrap();
+    });
+    await vi.waitFor(() => expect(stub.options.wordWrap).toBe("on"));
+
+    await act(async () => {
+      toggleEditorWordWrap();
+    });
+    await vi.waitFor(() => expect(stub.options.wordWrap).toBe("off"));
   });
 
   async function mountWithDocument(): Promise<void> {

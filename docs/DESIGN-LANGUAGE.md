@@ -183,9 +183,11 @@ only the pre-JS fallbacks.
 - **DL-3.2** `--green` means on / enabled / success. `--red` means danger / destructive /
   error. `--yellow` means needs your eyes: a question, a permission wait, or a finished run
   nobody has checked — one step below `--red`'s failure. None of them is decoration.
-  A diff is the one place green and red mean added and removed. Its counts print `+N` in
-  `--green` and `−M` in `--red`, a zero side in the count's neutral ink
-  ([`DiffCounts`](../src/files/ui/changes-list.tsx)); in the diff column an added line or word
+  A diff is the one place green and red mean added and removed. Its counts print `+N` and `−M`
+  in status ink, a zero side in the count's neutral ink: the legacy Changes list in `--green` and
+  `--red` ([`DiffCounts`](../src/files/ui/changes-list.tsx)), the stacked dock in `--ink-ok` and
+  `--ink-fail` (RCP-10, [`ChangeCounts`](../src/ui/blocks/change-counts.tsx)), which are those
+  hues stepped toward `--text-primary` until the number holds 4.5:1 on the card; in the diff column an added line or word
   sits on a low `--green` wash and a removed one on a low `--red` wash, taken from the live
   theme ([`monacoThemeFor`](../src/files/editor-host.ts)), so syntax colour stays legible on
   top.
@@ -794,8 +796,12 @@ comes from limit readings, cost from recorded token history; neither is a subscr
   never moves its neighbours. The selected option stays visible
   beside every historical figure, an empty period says which period is empty, and the selection
   resets when the screen closes (DL-13.6).
-- **DL-16.8** The dock's Usage tab stays a summary and carries one quiet **Details** control that
-  opens the [usage page](../src/ui/usage/usage-page.tsx). The page is a full-bleed `--bg` surface
+- **DL-16.8** The legacy dock's Usage tab stays a summary and carries one quiet **Details** control
+  that opens the [usage page](../src/ui/usage/usage-page.tsx). The stacked dock's Usage view is the
+  same summary under a 40 band: "Today", the repository's name, an info button ("What these figures
+  cover", whose tooltip is the scope) and **Usage details** as an icon button; there is no helper
+  paragraph under the figures. With no focused agent the view is that band over one centred line
+  with a 16 faint icon (P4). The page is a full-bleed `--bg` surface
   laid over the whole stage, the way Settings lies over the window: only the rail stays uncovered. The
   [inner content box](../src/styles/12-usage.css) is centered and capped at 1050px, shrinking with
   the stage on smaller windows; the background still covers the stage. The
@@ -1018,6 +1024,11 @@ covering it; the file explorer is the resident instance.
   A tab the running host cannot serve is omitted, not disabled. The selection persists as a
   setting and is re-resolved against host support on every read, so changing host never
   paints an empty column ([`availableDockTabs`](../src/ui/dock/dock-tab-registry.ts)).
+  The agent dock's strip is not this tab row: it is a 34 bar of four always-shown 28 view icons
+  (Changes, Usage, History, Files), a gap of 8, the open files' compact tabs, then `+`, widen and
+  hide, parts 4 apart ([`DockTabStrip`](../src/ui/agent-dock/dock-tab-strip.tsx)). Files is the
+  project tree at full width and is never omitted; a file tab's close box keeps its room on every
+  tab and shows on hover, keyboard focus and the selected tab.
 - **DL-19.8** A screen that moves into the column leaves its rail behind: §11's 120px rail
   would take a third of a 360px panel, so it becomes a compact chip row above the content,
   with the same `role="tablist"` and DL-21.1/21.2 selection language, walked with ←/→. A
@@ -1027,7 +1038,14 @@ covering it; the file explorer is the resident instance.
   icon-only controls, visible at rest, sized to the row rather than to chrome: the 20 icon box
   (RCP-4) with a 12 glyph, because `.iconbtn`'s 28 would overflow the 22px data row, whose height
   every virtual-list index is computed from
-  ([`TreeRootActions`](../src/files/ui/tree-root-actions.tsx)). The explorer's tree-root
+  ([`TreeRootActions`](../src/files/ui/tree-root-actions.tsx)). The agent dock's Files view has no
+  tree-root row and no cluster: its 40 band carries a search field, Refresh and, where the host can
+  create, New file as 28 icon buttons, and the tree below draws the project's children at depth 0
+  ([`DockFileTree`](../src/ui/agent-dock/dock-file-tree.tsx), `FileTreeView`'s `bare` mode). The
+  cluster's other actions (New folder, where the host can create; Show hidden files and Show
+  ignored files as checked items; Collapse all) are in a menu opened by a right-click on the tree
+  or its band, or the Menu key, with no visible control
+  ([`DockFileTreeMenu`](../src/ui/agent-dock/dock-file-tree-menu.tsx)). The explorer's tree-root
   cluster is New file and New folder (omitted when the host cannot create), Show hidden
   files, Show ignored files, Refresh and Collapse all: 107px at DL-19.4's floor, and the
   root's name truncates first. Show hidden files and Show ignored files are toggles:
@@ -1057,6 +1075,17 @@ covering it; the file explorer is the resident instance.
   needs, never moving keyboard focus or the roving tab stop and never opening the dock. A
   document outside the root, under an ignored path while Show ignored files is off, or a
   dot-path while hidden files are off marks nothing and changes no filter. The mark remains while the terminal has keyboard focus.
+  In the agent dock a document is a file tab in the strip, not a panel beside the list. The band
+  above it is 40 high and holds the breadcrumb (project, folders, file; the file at 600), Open in,
+  Wrap lines and the tree toggle as 28 controls, with no Save button (⌘S saves). The tree pane
+  beside the editor takes 40% of the body, only in a dock at least 560 wide or when the toggle asks
+  for it, and has no band of its own. A tree row is 24 high with 2 between rows, radius 4, inset 8
+  and indented 12 a level; the marked row carries `--tab-active-bg`, hover and keyboard focus
+  `--state-hover-bg`. A row leads with one 12 glyph, a caret for a folder and the type glyph for a
+  file; a folder holding changes ends in one 8 dot (`--status-unread`), a changed file in the shared
+  status mark (modified: accent dot, added: green +, deleted: red −, each 12 in a 20 box, named
+  "Modified", "Added" or "Deleted" for assistive technology; no letter), and an ignored entry rests
+  at `--text-faint`.
 - **DL-19.11** The diff column is the Changes list's transient second docked column. It
   stands directly left of the Explorer and follows DL-19.1 and DL-19.2: the grid's right inset
   is the dock plus the column, with one `--hair` seam on its inner edge. Its header is
@@ -1072,6 +1101,14 @@ covering it; the file explorer is the resident instance.
   diff in the editor's theme and font ([`DiffColumn`](../src/files/ui/diff-column.tsx)).
   Why: every width change resizes each pane's terminal, so the column changes width only when
   the window or the dock does.
+- **DL-19.12** The external-change prompt in the agent dock is a warn notice across the dock under
+  the breadcrumb band, not a bar inside the editor: a 16 alert glyph in `--status-unread`, the
+  sentence ("‹name› changed on disk and you have unsaved changes." or "‹name› was deleted on disk
+  and you have unsaved changes.") and the two answers as 28 buttons, the lead one primary (Reload,
+  Keep mine; Close, Save again). The sentence takes the row and the buttons wrap beneath it in a
+  narrow dock. The editor's own bar is drawn only outside the dock
+  ([`DockExternalChangeBar`](../src/ui/agent-dock/dock-external-change-bar.tsx),
+  `ExternalChangeBarHost`).
 
 ## 23. Action tooltips and the `More` menu
 
@@ -1992,6 +2029,7 @@ section therefore means naming DL, or the gate does not see the citation.
 | The collapsed rail is a shipping surface | `building` | built and unit-verified, native walk and owner eye review owed | 2026-10-07 on `feat/rail-collapsed` (DL-27.29, DL-18.9 amended): the avatar column, its needs-you badge and current mark, the flyout and `toggle-sidebar` (⌘B, Ctrl+Shift+L). No `electron:dev` walk. The walk must cover the traffic lights over a 52px column on macOS, a drag past the floor and back out, an avatar flyout over the browser tab, Esc returning focus to the avatar, and ⌘B from a terminal, a document and the tree |
 | The rail's tools row is a shipping surface | `building` | built and unit-verified, native walk and owner eye review owed | 2026-10-07 on `main` (DL-28, DL-23.4, DL-23.8 and DL-32.8 amended): the icon row above the usage summary, the collapsed `Tools` button and its popover, the above-opening tooltip, and `More` shrinking to the pane group (the four pane-header actions shipped here were removed 2026-10-10, DL-32.8). Gallery-screenshotted; no `electron:dev` walk, no `electron:smoke`. The walk must cover the six tools by pointer and by chord, Prompts anchoring from the row and from the collapsed button, the tooltip above at a short window, the collapsed popover over the browser tab, and a shell pane's `More` |
 | The flush stage's tab bar is a shipping surface | `building` | built and unit-verified, native walk and owner eye review owed | 2026-11-05 (DL-18.6, DL-18.10, DL-35.3): bar, tab menu, breadcrumb behind `shellStage`; no `electron:dev` walk. The walk must cover select and close, `+`, the menu, zero tabs, 900 wide with rail and dock open, and the browser with no terminal tab |
+| The stacked dock's Changes, Usage and History views match the mock's Dock tab (MPR-5) | `building` | built and unit-verified behind `agentDock`; owner eye review and the composed-app capture owed | 2026-11-05: Changes has the 40 band, the sticky card stack, the list/tree pane beside it (P14) with the P11 status mark on every file row, and a 32 panel footer on `--tab-rest-bg` with the totals and the list/tree toggle (RCP-21); Usage has the facts as cards and a card per scanned agent with remaining-allowance meters; History has the band, 32 rows with a short age, and the icon, loading and error bodies. |
 
 The violations table above is the DL-specific ledger; this one is for claims
 that do not match the tree. Do not remove this section (D7).

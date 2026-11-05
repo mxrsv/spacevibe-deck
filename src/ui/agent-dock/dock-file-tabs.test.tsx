@@ -24,6 +24,7 @@ import type { FileClient } from "../../files/file-client";
 import {
   activeWorkspace,
   documentFor,
+  pendingTreeFocus,
   resetFileSurfaces,
   surfaceFor,
   updateDocument,
@@ -36,6 +37,7 @@ import { activeTabIndex, statusInfo, tabViews } from "../../terminal/tabs-store"
 import { byRole, click, mount, settle, waitUntil } from "../controls/preset-test-kit";
 import { AgentDock } from "./agent-dock";
 import { dockSurface, resetAgentDockState, setDockView } from "./agent-dock-state";
+import { editorWordWrap } from "../../files/editor-word-wrap";
 import { DockFileBody } from "./dock-file-body";
 import { DockFileTree } from "./dock-file-tree";
 import { fakeFileClient, testFileBodies } from "./dock-files-test-kit";
@@ -271,7 +273,7 @@ describe("file tabs in the dock strip", () => {
   });
 });
 
-describe("the Explorer tab behind +", () => {
+describe("the Files view", () => {
   it("shows the project tree full width, and opening a file from it makes a file tab", async () => {
     const files = testFileBodies({
       client: treeClient,
@@ -280,8 +282,9 @@ describe("the Explorer tab behind +", () => {
       ),
     });
     const view = await mount(dock(files));
-    await click(button("Open a file"));
-    expect(selected()).toEqual(["Explorer"]);
+    await click(button("Files"));
+    expect(button("Files").getAttribute("aria-pressed")).toBe("true");
+    expect(selected()).toEqual([]);
     await waitUntil(() =>
       [...document.body.querySelectorAll('[role="treeitem"]')].some((r) =>
         (r.textContent ?? "").includes("tree-file.ts"),
@@ -298,13 +301,33 @@ describe("the Explorer tab behind +", () => {
     await view.unmount();
   });
 
-  it("goes back to the fixed view when closed with no file open", async () => {
+  it("is always on the strip, takes the body from a view, and gives it back to any view icon", async () => {
     setDockView("usage");
     const view = await mount(dock());
-    await click(button("Open a file"));
+    expect(button("Files").getAttribute("aria-pressed")).toBe("false");
+    await click(button("Files"));
     expect(bodyText()).toContain("explorer body");
-    await click(button("Close Explorer"));
+    expect(bodyText()).not.toContain("usage body");
+    await click(button("Usage"));
     expect(bodyText()).toContain("usage body");
+    expect(button("Files").getAttribute("aria-pressed")).toBe("false");
+    await view.unmount();
+  });
+
+  it("leaves the open file tabs where they are, and a tab brings its file back over the tree", async () => {
+    const files = testFileBodies({ document: () => <p>editing</p> });
+    const view = await mount(dock(files));
+    await act(async () => {
+      await files.controller.openFile(ROOT, A, true);
+    });
+    await settle();
+    await click(button("Files"));
+    expect(bodyText()).toContain("explorer body");
+    expect(tabNames()).toEqual(["a.ts"]);
+    expect(selected()).toEqual([]);
+    await click(tabs()[0]);
+    expect(bodyText()).toContain("editing");
+    expect(button("Files").getAttribute("aria-pressed")).toBe("false");
     await view.unmount();
   });
 });
@@ -362,12 +385,83 @@ describe("the file body", () => {
     observeWidth(400);
     const view = await mountBody();
     const path = document.body.querySelector('[aria-label="File path"]') as HTMLElement;
-    expect([...path.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["src", "ui"]);
+    // The project leads, then the folders; the file is the bold last crumb.
+    expect([...path.querySelectorAll("button")].map((b) => b.textContent)).toEqual([
+      "main",
+      "src",
+      "ui",
+    ]);
     expect(path.querySelector("b")?.textContent).toBe("a.ts");
 
     const folder = path.querySelector("button") as HTMLElement;
     await click(folder);
     expect(tree()).not.toBeNull();
+    await view.unmount();
+  });
+
+  it("puts Open in, Wrap lines and the tree toggle in the 40 band, with no Save button", async () => {
+    observeWidth(400);
+    const view = await mountBody();
+    expect(button("Save")).toBeNull();
+    const band = button("Wrap lines").parentElement as HTMLElement;
+    expect(band.contains(button("Show the file tree"))).toBe(true);
+    expect(band.querySelector('[aria-label="File path"]')).not.toBeNull();
+    await view.unmount();
+  });
+
+  it("wraps the editor's lines from the band, and the button reads pressed while it does", async () => {
+    observeWidth(400);
+    const view = await mountBody();
+    expect(editorWordWrap.value).toBe(false);
+    expect(button("Wrap lines").getAttribute("aria-pressed")).toBe("false");
+    await click(button("Wrap lines"));
+    expect(editorWordWrap.value).toBe(true);
+    expect(button("Wrap lines").getAttribute("aria-pressed")).toBe("true");
+    await click(button("Wrap lines"));
+    expect(editorWordWrap.value).toBe(false);
+    await view.unmount();
+  });
+
+  it("names the project first in the path, and a project press shows the tree without a row to focus", async () => {
+    observeWidth(400);
+    const view = await mountBody();
+    const path = document.body.querySelector('[aria-label="File path"]') as HTMLElement;
+    const project = path.querySelector("button") as HTMLElement;
+    expect(project.textContent).toBe("main");
+    await click(project);
+    expect(tree()).not.toBeNull();
+    expect(pendingTreeFocus.value).toBeNull();
+    await view.unmount();
+  });
+
+  it("raises the external-change notice across the dock, once, and answers through the controller", async () => {
+    observeWidth(400);
+    const files = testFileBodies({ client: treeClient });
+    const resolve = vi.spyOn(files.controller, "resolve").mockResolvedValue();
+    const view = await mount(
+      <DockFileBody controller={files.controller} workspacePath={ROOT} canCreate={false} />,
+    );
+    await act(async () => {
+      await files.controller.openFile(ROOT, A, true);
+    });
+    updateDocument(A, { dirty: true, prompt: "prompt-changed" });
+    await settle();
+    const notices = [...document.body.querySelectorAll('[role="status"]')].filter((node) =>
+      (node.textContent ?? "").includes("changed on disk"),
+    );
+    expect(notices).toHaveLength(1);
+    expect(notices[0].textContent).toContain("a.ts changed on disk and you have unsaved changes.");
+    // Under the band, over the editor: the notice is the band's next sibling.
+    expect(button("Wrap lines").parentElement?.nextElementSibling).toBe(notices[0]);
+    expect([...notices[0].querySelectorAll("button")].map((b) => b.textContent)).toEqual([
+      "Reload",
+      "Keep mine",
+    ]);
+
+    await click(notices[0].querySelectorAll("button")[0] as HTMLElement);
+    expect(resolve).toHaveBeenLastCalledWith(A, "reload");
+    await click(notices[0].querySelectorAll("button")[1] as HTMLElement);
+    expect(resolve).toHaveBeenLastCalledWith(A, "keep-mine");
     await view.unmount();
   });
 });

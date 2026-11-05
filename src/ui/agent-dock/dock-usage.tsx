@@ -1,5 +1,6 @@
 import {
-  ArrowRight01Icon,
+  ArrowUpRight01Icon,
+  ChartHistogramIcon,
   Coins01Icon,
   DollarCircleIcon,
   InformationCircleIcon,
@@ -8,6 +9,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import { useEffect } from "preact/hooks";
 import { formatUsd } from "../../lib/usage-pricing";
+import { useAgentLimits } from "../usage/use-agent-limits";
 import { tabViews } from "../../terminal/tabs-store";
 import {
   startUsagePolling,
@@ -17,13 +19,22 @@ import {
   usageStale,
 } from "../../usage/usage-store";
 import { displayAgent } from "../agent-rail-card-model";
-import { Button } from "../controls/button";
+import { EmptyState } from "../blocks/empty-state";
 import { DeckIcon, GLYPH_ROW, type DeckGlyph } from "../controls/deck-icon";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../controls/tooltip";
 import { railNow, runRailClock } from "../project-rail/project-rail-state";
 import type { RailItem } from "../rail-view-model";
-import { formatTokensCompact } from "../usage/usage-format";
+import { formatTokensCompact, USAGE_AGENT_ORDER } from "../usage/usage-format";
+import { DockUsageCards } from "./dock-usage-cards";
 import { repoUsageToday, runningFor, usageAgentOf, type RepoUsageToday } from "./dock-usage-model";
+import {
+  DockBand,
+  DockBandButton,
+  DockBandMeta,
+  DockBandTitle,
+  DockNotice,
+  DOCK_CARD,
+} from "./dock-view-parts";
 
 const EM_DASH = "—";
 
@@ -37,8 +48,8 @@ export interface DockUsageProps {
 }
 
 /**
- * One figure: its glyph and value to the eye, its name to assistive technology and to the
- * tooltip (the label is not repeated on screen).
+ * One figure on a card: its glyph and value to the eye, its name to assistive technology and to
+ * the tooltip (the label is not repeated on screen).
  */
 function Fact({
   label,
@@ -51,10 +62,18 @@ function Fact({
 }) {
   return (
     <Tooltip>
-      <TooltipTrigger render={<div className="inline-flex h-7 items-center gap-1" />}>
+      <TooltipTrigger
+        render={
+          <div
+            className={`${DOCK_CARD} flex min-w-0 items-center gap-(--space-icon-label) p-(--space-pad-row)`}
+          />
+        }
+      >
         <dt className="sr-only">{label}</dt>
-        <DeckIcon icon={icon} size={GLYPH_ROW} class="text-muted-foreground" />
-        <dd className="tabular-nums text-foreground">{value}</dd>
+        <DeckIcon icon={icon} size={GLYPH_ROW} class="text-(--text-muted)" />
+        <dd className="min-w-0 truncate text-sm font-semibold tabular-nums text-(--text-primary)">
+          {value}
+        </dd>
       </TooltipTrigger>
       <TooltipContent>{label}</TooltipContent>
     </Tooltip>
@@ -82,12 +101,34 @@ function startedAtOf(item: RailItem): number | null {
   return pane?.startedAt ?? null;
 }
 
+/** Loading: the tiles the facts and an agent card will fill, as grey blocks (static, DL-1.2). */
+function UsageTiles() {
+  const block = "h-(--leading-body) rounded-(--radius-tight) bg-(--hair)";
+  return (
+    <div role="status" aria-busy="true" className="flex flex-col gap-(--space-pad-row)">
+      <span className="sr-only">Reading this machine's usage…</span>
+      <div className="grid grid-cols-2 gap-(--space-pad-row)">
+        {[0, 1, 2, 3].map((index) => (
+          <div key={index} className={`${DOCK_CARD} p-3`}>
+            <div className={block} />
+          </div>
+        ))}
+      </div>
+      <div className={`${DOCK_CARD} flex flex-col gap-(--space-group-sm) p-3`}>
+        <div className={block} />
+        <div className={block} />
+      </div>
+    </div>
+  );
+}
+
 /**
  * The stacked dock's Usage section (LAY-6): the focused agent's repository today, in tokens and
  * estimated cost, the space's cost beside it when the space holds other agents, and how long the
- * agent has been running. The figures are the repository's, for that agent and not one session:
- * the scanner has no session dimension, and reads Claude Code and Codex only, so any other agent
- * has a dash and a line that says why. The full page is one press away.
+ * agent has been running, then a card per scanned agent with what is left of its limits. The
+ * figures are the repository's, for that agent and not one session: the scanner has no session
+ * dimension, and reads Claude Code and Codex only, so any other agent has a dash and a line that
+ * says why. The full page is one press away, from the band.
  */
 export function DockUsage({ item, space, onOpenDetails }: DockUsageProps) {
   // Mounted only while unfolded, so a folded Usage polls nothing (the legacy tab's rule).
@@ -96,6 +137,7 @@ export function DockUsage({ item, space, onOpenDetails }: DockUsageProps) {
     return () => stopUsagePolling();
   }, []);
   useEffect(() => runRailClock(), []);
+  const limits = useAgentLimits();
 
   const snapshot = usageSnapshot.value;
   const now = railNow.value;
@@ -111,62 +153,65 @@ export function DockUsage({ item, space, onOpenDetails }: DockUsageProps) {
   const spaceKinds = [...new Set(kinds.filter((kind) => kind !== null))];
   const together = repo === null ? null : repoUsageToday(snapshot, repo, spaceKinds, now);
   const startedAt = item === null ? null : startedAtOf(item);
-  // What the figures are the figures of: a tooltip, not a paragraph under them.
+  // What the figures are the figures of: the info button's tooltip, not a paragraph under them.
   const scope =
     agent === null
       ? ""
       : scanned === null
         ? `Usage is read for Claude Code and Codex only, not ${displayAgent(agent)}.`
         : `Every ${displayAgent(agent)} session in ${repo === null ? "this folder" : repoName(repo)} today, not this one alone. Estimated at API prices.`;
+  const figuresOf = (kind: (typeof USAGE_AGENT_ORDER)[number]): string => {
+    const today = repo === null ? null : repoUsageToday(snapshot, repo, [kind], now);
+    return `${tokensOf(today)} · ${costOf(today)}`;
+  };
 
   return (
-    <div className="flex flex-col px-3 pb-2 text-xs">
-      {snapshot === null && usageLoading.value ? (
-        <p className="pt-2 text-xs text-muted-foreground">Reading this machine's usage…</p>
-      ) : null}
-      {usageStale.value ? (
-        <p className="pt-2 text-xs text-muted-foreground">Stale: showing the last good read.</p>
-      ) : null}
-      {agent === null ? (
-        <p className="py-2 text-muted-foreground">Focus an agent to see its usage.</p>
-      ) : (
-        <div className="flex items-center gap-3 py-1">
-          <dl className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
-            <Fact label="Tokens today" value={tokensOf(own)} icon={Coins01Icon} />
-            <Fact label="Cost today" value={costOf(own)} icon={DollarCircleIcon} />
-            {space.length > 0 ? (
-              <Fact label="Space cost today" value={costOf(together)} icon={UserGroupIcon} />
-            ) : null}
-            <Fact
-              label="Running for"
-              value={startedAt === null ? EM_DASH : runningFor(startedAt, now)}
-              icon={Timer01Icon}
+    <div className="flex h-full min-h-0 flex-col">
+      {/* RCP-7: the view's header band is 40; the scope rides on the info button. */}
+      <DockBand>
+        <DockBandTitle>Today</DockBandTitle>
+        <DockBandMeta grow>{repo === null ? "" : repoName(repo)}</DockBandMeta>
+        <DockBandButton
+          label="What these figures cover"
+          icon={InformationCircleIcon}
+          tip={scope === "" ? undefined : scope}
+          description={scope === "" ? undefined : scope}
+        />
+        <DockBandButton label="Usage details" icon={ArrowUpRight01Icon} onClick={onOpenDetails} />
+      </DockBand>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {usageStale.value ? (
+          <DockNotice tone="warn">Stale: showing the last good read.</DockNotice>
+        ) : null}
+        {agent === null ? (
+          <EmptyState icon={ChartHistogramIcon}>Focus an agent to see its usage.</EmptyState>
+        ) : snapshot === null && usageLoading.value ? (
+          <div className="p-(--space-pad-row)">
+            <UsageTiles />
+          </div>
+        ) : (
+          <div className="flex flex-col gap-(--space-pad-row) p-(--space-pad-row)">
+            <dl className="grid grid-cols-2 gap-(--space-pad-row)">
+              <Fact label="Tokens today" value={tokensOf(own)} icon={Coins01Icon} />
+              <Fact label="Cost today" value={costOf(own)} icon={DollarCircleIcon} />
+              {space.length > 0 ? (
+                <Fact label="Space cost today" value={costOf(together)} icon={UserGroupIcon} />
+              ) : null}
+              <Fact
+                label="Running for"
+                value={startedAt === null ? EM_DASH : runningFor(startedAt, now)}
+                icon={Timer01Icon}
+              />
+            </dl>
+            <DockUsageCards
+              agents={USAGE_AGENT_ORDER}
+              limits={limits.snapshot}
+              nowMs={limits.nowMs}
+              figuresOf={figuresOf}
             />
-          </dl>
-          <Tooltip>
-            <TooltipTrigger render={<Button variant="ghost" size="icon-xs" aria-label={scope} />}>
-              <DeckIcon icon={InformationCircleIcon} />
-            </TooltipTrigger>
-            <TooltipContent className="max-w-64">{scope}</TooltipContent>
-          </Tooltip>
-        </div>
-      )}
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              className="self-end"
-              aria-label="Usage details"
-              onClick={onOpenDetails}
-            />
-          }
-        >
-          <DeckIcon icon={ArrowRight01Icon} />
-        </TooltipTrigger>
-        <TooltipContent>Usage details</TooltipContent>
-      </Tooltip>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

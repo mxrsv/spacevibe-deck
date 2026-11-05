@@ -162,6 +162,21 @@
   overflow-y: auto;
 }
 
+/* RCP-20 (the agent dock's file tab, dock-file-tab.tsx): the tab yields to exactly its parts, the
+   glyph, the title's 40, the unsaved dot when there is one and the close box that always keeps
+   its room, so the title truncates first and never disappears. */
+.dock-file-tab {
+  --tab-dot: 0px;
+  min-width: calc(
+    2 * var(--space-in-lg) + var(--icon-14) + var(--space-icon-label) + var(--tab-title-min) +
+      var(--tab-dot) + var(--icon-box-20) + var(--space-icon-label)
+  );
+}
+
+.dock-file-tab[data-dirty] {
+  --tab-dot: calc(var(--space-8) + var(--space-icon-label));
+}
+
 .file-tree-shell {
   display: flex;
   height: 100%;

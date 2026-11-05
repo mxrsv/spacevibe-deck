@@ -1,19 +1,17 @@
 import {
+  ArrowExpand01Icon,
   ArrowLeft01Icon,
   ArrowRight01Icon,
-  Cancel01Icon,
+  ArrowShrink01Icon,
   Folder01Icon,
   PlusSignIcon,
   ChartHistogramIcon,
   Clock01Icon,
   FileEditIcon,
-  Maximize01Icon,
-  Minimize01Icon,
 } from "@hugeicons/core-free-icons";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { FileSurfaceController } from "../../files/file-surface-controller";
 import { documentFor, promoteFileTab, surfaceFor } from "../../files/file-surface-store";
-import { cn } from "@/lib/cn";
 import { Button } from "../controls/button";
 import { DeckIcon, type DeckGlyph } from "../controls/deck-icon";
 import { Kbd } from "../controls/kbd";
@@ -28,6 +26,7 @@ import {
 } from "./agent-dock-state";
 import { DockFileTab } from "./dock-file-tab";
 import { closeGuarded } from "./dock-file-tabs-close";
+import { scrollArrowsFit, tabMinWidthIn } from "./dock-tab-overflow";
 
 const VIEW_ICON: Readonly<Record<DockViewId, DeckGlyph>> = {
   changes: FileEditIcon,
@@ -44,7 +43,10 @@ const VIEW_LABEL: Readonly<Record<DockViewId, string>> = {
 /** What one arrow press moves when no tab is there to measure. */
 const FALLBACK_SCROLL_STEP = 120;
 
-/** Whether the file tabs run past their region, and which way they can still move. */
+/**
+ * Whether the strip draws its scroll arrows (the tabs run past their region and the region can
+ * spare the room, `scrollArrowsFit`), and which way the tabs can still move.
+ */
 interface TabOverflow {
   readonly overflowing: boolean;
   readonly atStart: boolean;
@@ -59,13 +61,21 @@ function useTabOverflow(
   watch: readonly unknown[],
 ): { readonly overflow: TabOverflow; readonly measure: () => void } {
   const [overflow, setOverflow] = useState<TabOverflow>(NO_OVERFLOW);
+  // The arrows' room is already out of the region's width while they show; the verdict adds it back.
+  const arrowsShown = useRef(false);
+  arrowsShown.current = overflow.overflowing;
   const measure = (): void => {
     const node = list.current;
     if (node === null) {
       return;
     }
     const next: TabOverflow = {
-      overflowing: node.scrollWidth > node.clientWidth,
+      overflowing: scrollArrowsFit({
+        scrollWidth: node.scrollWidth,
+        clientWidth: node.clientWidth,
+        arrowsShown: arrowsShown.current,
+        tabMinWidth: tabMinWidthIn(node),
+      }),
       atStart: node.scrollLeft <= 0,
       atEnd: node.scrollLeft + node.clientWidth >= node.scrollWidth - 1,
     };
@@ -114,7 +124,9 @@ function bringIntoStrip(container: HTMLElement | null, tab: HTMLElement | null |
   }
   const left = tab.offsetLeft;
   const right = left + tab.offsetWidth;
-  if (left < container.scrollLeft) {
+  // A tab wider than the region (an unsaved tab in the resting dock) shows its start, glyph and
+  // title, not its tail.
+  if (left < container.scrollLeft || tab.offsetWidth > container.clientWidth) {
     container.scrollLeft = left;
   } else if (right > container.scrollLeft + container.clientWidth) {
     container.scrollLeft = right - container.clientWidth;
@@ -122,9 +134,11 @@ function bringIntoStrip(container: HTMLElement | null, tab: HTMLElement | null |
 }
 
 /**
- * The dock's one strip (DOCK-1, DOCK-6): the fixed view icons, a divider, then the file tabs in a
- * region of their own that scrolls sideways while the icons and `+` stay put, and the active tab
- * is kept in view. `+` opens the Explorer tab, which exists only while it is the selected surface.
+ * The dock's one strip (DOCK-1, DOCK-6, MPR-5): a 34 bar holding four view icons (Changes, Usage,
+ * History, and Files, which is always there, P3), a gap, then the file tabs in a region of their
+ * own that scrolls sideways while the icons and `+` stay put, and the active tab is kept in view.
+ * Files is the `explorer` surface: the project tree at full width. `+` ("Open a file") takes the
+ * same surface, so a file is one press from the tree.
  */
 export function DockTabStrip({
   views,
@@ -141,8 +155,7 @@ export function DockTabStrip({
   const paths = tabs.map((tab) => tab.path);
   const activePath = surface === "file" ? surfaceState.activePath : null;
   const list = useRef<HTMLDivElement>(null);
-  const explorerOpen = surface === "explorer";
-  const { overflow, measure } = useTabOverflow(list, [tabs.length, explorerOpen, root]);
+  const { overflow, measure } = useTabOverflow(list, [tabs.length, root]);
   const maximized = dockMaximized.value;
   const canWiden = dockWideAffordable.value;
 
@@ -185,50 +198,34 @@ export function DockTabStrip({
     }
   }, [openedPath, surface]);
 
-  const leaveExplorer = (): void => {
-    if (surfaceState.activePath !== null) {
-      selectDockFile();
-    } else {
-      setDockView(view);
-    }
-  };
-
   return (
     <div
       role="toolbar"
       aria-label="Dock views"
-      // RCP-12: no line under the strip; the views and the file tabs part by an 8 gap.
-      className="agent-dock__strip box-border flex h-[var(--frame-h)] shrink-0 items-center gap-0.5 px-2"
+      // RCP-7: the bar is `--frame-h` (34), padded 8, its parts 4 apart. RCP-12: no line under it;
+      // the views and the file tabs part by the tab region's 8 margin.
+      className="agent-dock__strip box-border flex h-[var(--frame-h)] shrink-0 items-center gap-(--space-4) px-(--space-in-lg)"
     >
       {views.map((id) => (
-        <Tooltip key={id}>
-          <TooltipTrigger
-            render={
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={VIEW_LABEL[id]}
-                aria-pressed={surface === "view" && id === view}
-                className={
-                  surface === "view" && id === view
-                    ? "bg-(--tab-active-bg) text-(--text-primary) hover:bg-(--tab-active-bg) focus-visible:bg-(--tab-active-focus-bg)"
-                    : "text-(--text-muted)"
-                }
-                onClick={() => setDockView(id)}
-              />
-            }
-          >
-            <DeckIcon icon={VIEW_ICON[id]} />
-          </TooltipTrigger>
-          <TooltipContent side="bottom">{VIEW_LABEL[id]}</TooltipContent>
-        </Tooltip>
+        <ViewIcon
+          key={id}
+          label={VIEW_LABEL[id]}
+          icon={VIEW_ICON[id]}
+          pressed={surface === "view" && id === view}
+          onPress={() => setDockView(id)}
+        />
       ))}
-      <span aria-hidden="true" className="w-2 shrink-0" />
+      <ViewIcon
+        label="Files"
+        icon={Folder01Icon}
+        pressed={surface === "explorer"}
+        onPress={selectDockExplorer}
+      />
       <div
         ref={list}
         role="tablist"
         aria-label="Open files"
-        className="relative flex min-w-0 flex-1 items-stretch self-stretch overflow-x-auto [scrollbar-width:none]"
+        className="relative ml-(--space-8) flex min-w-0 flex-1 items-center gap-(--space-4) self-stretch overflow-x-auto [scrollbar-width:none]"
         onScroll={measure}
       >
         {root === null
@@ -249,29 +246,6 @@ export function DockTabStrip({
                 onClose={(targets) => void closeGuarded(controller, root, targets)}
               />
             ))}
-        {surface === "explorer" ? (
-          <div
-            role="tab"
-            aria-selected="true"
-            aria-label="Explorer"
-            className={cn(
-              "group/tab relative flex h-full shrink-0 items-center gap-1.5 px-2.5 text-xs",
-              "text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-primary",
-            )}
-          >
-            <DeckIcon icon={Folder01Icon} />
-            <span>Explorer</span>
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              aria-label="Close Explorer"
-              tabIndex={-1}
-              onClick={leaveExplorer}
-            >
-              <DeckIcon icon={Cancel01Icon} />
-            </Button>
-          </div>
-        ) : null}
       </div>
       {overflow.overflowing ? (
         <>
@@ -294,14 +268,9 @@ export function DockTabStrip({
           render={
             <Button
               variant="ghost"
-              size="icon-sm"
+              size="icon"
               aria-label="Open a file"
-              aria-pressed={surface === "explorer"}
-              className={
-                surface === "explorer"
-                  ? "bg-(--tab-active-bg) text-(--text-primary)"
-                  : "text-(--text-muted)"
-              }
+              className="text-(--text-muted)"
               onClick={selectDockExplorer}
             />
           }
@@ -315,14 +284,14 @@ export function DockTabStrip({
         <TooltipTrigger render={<span className="shrink-0" />}>
           <Button
             variant="ghost"
-            size="icon-sm"
+            size="icon"
             aria-label={maximized ? "Restore the panel width" : "Widen the panel"}
             aria-pressed={maximized}
             disabled={!maximized && !canWiden}
-            className="text-muted-foreground"
+            className="text-(--text-muted)"
             onClick={toggleDockMaximized}
           >
-            <DeckIcon icon={maximized ? Minimize01Icon : Maximize01Icon} />
+            <DeckIcon icon={maximized ? ArrowShrink01Icon : ArrowExpand01Icon} />
           </Button>
         </TooltipTrigger>
         <TooltipContent side="bottom">
@@ -338,9 +307,9 @@ export function DockTabStrip({
           render={
             <Button
               variant="ghost"
-              size="icon-sm"
+              size="icon"
               aria-label={closeLabel}
-              className="shrink-0 text-muted-foreground"
+              className="shrink-0 text-(--text-muted)"
               onClick={onClose}
             />
           }
@@ -373,10 +342,47 @@ function ScrollArrow({
         render={
           <Button
             variant="ghost"
-            size="icon-sm"
+            size="icon"
             aria-label={label}
             disabled={disabled}
-            className="shrink-0 text-muted-foreground"
+            className="shrink-0 text-(--text-muted)"
+            onClick={onPress}
+          />
+        }
+      >
+        <DeckIcon icon={icon} />
+      </TooltipTrigger>
+      <TooltipContent side="bottom">{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** One of the four always-shown view icons: a 28 box holding a 16 glyph, the selected one washed. */
+function ViewIcon({
+  label,
+  icon,
+  pressed,
+  onPress,
+}: {
+  readonly label: string;
+  readonly icon: DeckGlyph;
+  readonly pressed: boolean;
+  onPress(): void;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={label}
+            aria-pressed={pressed}
+            className={
+              pressed
+                ? "bg-(--tab-active-bg) text-(--text-primary) hover:bg-(--tab-active-bg) focus-visible:bg-(--tab-active-focus-bg)"
+                : "text-(--text-muted)"
+            }
             onClick={onPress}
           />
         }

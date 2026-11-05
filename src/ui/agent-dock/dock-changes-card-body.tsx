@@ -124,7 +124,7 @@ function CardLines({ view }: { view: DiffSidesView | null }) {
   }
   const gutter = gutterWidth(shown.hunks);
   return (
-    <div className="overflow-x-auto bg-background py-1 font-mono text-code leading-5 whitespace-pre">
+    <div className="overflow-x-auto font-mono text-code leading-(--leading-meta) whitespace-pre">
       {/* As wide as the longest line, so every row's wash runs to the end when it scrolls. */}
       <div className="w-max min-w-full">
         {shown.hunks.map((hunk) => (

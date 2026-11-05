@@ -48,6 +48,7 @@ import {
   type PaneView,
   type TabView,
 } from "../../terminal/tabs-store";
+import { agentLimits } from "../../usage/agent-limits-store";
 import {
   startUsagePolling,
   stopUsagePolling,
@@ -155,11 +156,11 @@ const usage = (): Record<string, string> =>
       row.querySelector("dd")?.textContent ?? "",
     ]),
   );
-/** The note on what the figures cover: the info control's name, which its tooltip repeats. */
+/** The note on what the figures cover: the info button's description, which its tooltip repeats. */
 const scopeNote = (): string =>
   body()
-    ?.querySelector('button[aria-label$="API prices."], button[aria-label^="Usage is read"]')
-    ?.getAttribute("aria-label") ?? "";
+    ?.querySelector('button[aria-label="What these figures cover"]')
+    ?.getAttribute("aria-description") ?? "";
 const historyRows = (): HTMLElement[] => [
   ...(body()?.querySelectorAll<HTMLElement>("li button") ?? []),
 ];
@@ -198,6 +199,7 @@ beforeEach(async () => {
   deadProjects.value = new Set();
   sessionsLoading.value = false;
   sessionsLoadState.value = LOAD_READY;
+  agentLimits.value = [];
   resetAgentDockState();
   resetRevealDockTabForTests();
   vi.mocked(startUsagePolling).mockClear();
@@ -315,6 +317,80 @@ describe("the Usage view", () => {
     const view = await mount(dock());
     expect(body()?.textContent).toContain("Focus an agent to see its usage.");
     expect(Object.keys(usage())).toEqual([]);
+    // The band and its two buttons stay, and the line wears an icon, centred under them.
+    expect(body()?.textContent).toContain("Today");
+    expect(body()?.querySelector('button[aria-label="What these figures cover"]')).not.toBeNull();
+    expect(body()?.querySelector('button[aria-label="Usage details"]')).not.toBeNull();
+    expect(body()?.querySelector('[role="status"] svg')).not.toBeNull();
+    await view.unmount();
+  });
+
+  it("heads the view with Today, the repository, and the two buttons", async () => {
+    const view = await mount(dock());
+    const band = (body()?.querySelector('button[aria-label="Usage details"]')?.parentElement ??
+      null) as HTMLElement;
+    expect(band.textContent).toBe("Todaymain");
+    expect(band.querySelector('button[aria-label="What these figures cover"]')).not.toBeNull();
+    await view.unmount();
+  });
+
+  it("draws a card per scanned agent: what is left of each limit, and when it resets", async () => {
+    agentLimits.value = [
+      {
+        agent: "claude",
+        state: "ready",
+        observedAtMs: NOW,
+        windows: [
+          { durationMinutes: 300, usedPercent: 38, resetsAtMs: NOW + 130 * MINUTE },
+          { durationMinutes: 10_080, usedPercent: 59, resetsAtMs: NOW + 4 * 24 * 60 * MINUTE },
+        ],
+      },
+      {
+        agent: "codex",
+        state: "ready",
+        observedAtMs: NOW,
+        windows: [{ durationMinutes: 300, usedPercent: 90, resetsAtMs: NOW + 40 * MINUTE }],
+      },
+    ];
+    const view = await mount(dock());
+    const card = (name: string): HTMLElement =>
+      body()?.querySelector(`section[aria-label="${name}"]`) as HTMLElement;
+    const meters = (name: string): number[] =>
+      [...card(name).querySelectorAll('[role="meter"]')].map((meter) =>
+        Number(meter.getAttribute("aria-valuenow")),
+      );
+    // Remaining, not used: the rail's rings read the same way.
+    expect(meters("Claude Code")).toEqual([62, 41]);
+    expect(meters("Codex")).toEqual([10]);
+    expect(card("Claude Code").textContent).toContain("5h");
+    expect(card("Claude Code").textContent).toContain("62%");
+    expect(card("Claude Code").textContent).toContain("Week");
+    expect(card("Claude Code").textContent).toContain("resets in 2h 10m");
+    expect(card("Claude Code").textContent).toContain("1M · $1.00");
+    expect(card("Codex").textContent).toContain("resets in 40m");
+    // A nearly empty window is the one that turns red.
+    const fill = (name: string, at: number): string =>
+      card(name).querySelectorAll('[role="meter"] > div')[at].className;
+    expect(fill("Codex", 0)).toContain("bg-(--status-failed)");
+    expect(fill("Claude Code", 0)).not.toContain("bg-(--status-failed)");
+    await view.unmount();
+  });
+
+  it("says why an agent has no limit reading instead of drawing a meter", async () => {
+    agentLimits.value = [{ agent: "claude", state: "error", observedAtMs: NOW, windows: [] }];
+    const view = await mount(dock());
+    const card = body()?.querySelector('section[aria-label="Claude Code"]') as HTMLElement;
+    expect(card.querySelector('[role="meter"]')).toBeNull();
+    expect(card.textContent).toContain("Could not refresh limits");
+    await view.unmount();
+  });
+
+  it("shows loading as grey tiles, not a line", async () => {
+    usageSnapshot.value = null;
+    usageLoading.value = true;
+    const view = await mount(dock());
+    expect(body()?.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(body()?.querySelector("dl")).toBeNull();
     await view.unmount();
   });
 
@@ -361,8 +437,9 @@ describe("the History view", () => {
       "Resume Fix the token refresh",
       "Resume Rename the rail ids",
     ]);
-    expect(rows[0].textContent).toContain("5 minutes ago");
-    expect(rows[1].textContent).toContain("Yesterday");
+    // Short ages, as the rail's remembered rows print them, in a cell at the row's end.
+    expect(rows[0].textContent).toBe("Fix the token refresh5m");
+    expect(rows[1].textContent).toBe("Rename the rail ids1d");
     await view.unmount();
   });
 
@@ -402,6 +479,36 @@ describe("the History view", () => {
     const view = await mount(dock());
     await click(historyRows()[0]);
     expect(onResume).toHaveBeenCalledWith(wanted);
+    await view.unmount();
+  });
+
+  it("heads the list with the agent, how many sessions, and a rescan", async () => {
+    sessionEntries.value = [
+      entry({ sessionId: "a", title: "Fix the token refresh" }),
+      entry({ sessionId: "b", title: "Rename the rail ids" }),
+    ];
+    const view = await mount(dock());
+    const rescanButton = body()?.querySelector(
+      'button[aria-label="Rescan sessions"]',
+    ) as HTMLElement;
+    expect(rescanButton.parentElement?.textContent).toBe("Claude Code2");
+    vi.mocked(refreshSessions).mockClear();
+    await click(rescanButton);
+    expect(refreshSessions).toHaveBeenCalledTimes(1);
+    await view.unmount();
+  });
+
+  it("wears an icon on the empty line and a placeholder while it reads", async () => {
+    const view = await mount(dock());
+    expect(body()?.querySelector('[role="status"] svg')).not.toBeNull();
+    expect(historyText()).toContain("No Claude Code sessions in /r/main.");
+
+    await act(async () => {
+      sessionsLoading.value = true;
+    });
+    await settle();
+    expect(body()?.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(historyText()).not.toContain("No Claude Code sessions");
     await view.unmount();
   });
 
@@ -446,7 +553,13 @@ describe("the History view", () => {
     await settle();
     expect(historyText()).toContain("Couldn't read recorded sessions.");
     vi.mocked(refreshSessions).mockClear();
-    await click(body()?.querySelector(".load-error__retry") as HTMLElement);
+    const retry = [...(body()?.querySelectorAll("button") ?? [])].find(
+      (button) => button.textContent === "Retry",
+    ) as HTMLElement;
+    expect(retry.closest('[role="alert"]')?.textContent).toContain(
+      "Couldn't read recorded sessions.",
+    );
+    await click(retry);
     expect(refreshSessions).toHaveBeenCalledTimes(1);
 
     sessionsLoadState.value = LOAD_READY;

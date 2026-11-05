@@ -21,22 +21,24 @@ import {
   clearTreeFocus,
   listingErrorsFor,
   pendingTreeFocus,
-  setShowHidden,
-  setShowIgnored,
   surfaceFor,
   treeRows,
 } from "../file-surface-store";
+import { toggleShowHidden, toggleShowIgnored } from "../tree-filter-toggles";
 import { resolveFocusIndex } from "../tree-focus";
 import { filterRows, relativeTo } from "../tree-filter";
 import { createTargetDirectory } from "../create-target";
 import { createEntryRequest } from "../../chrome/events";
 import type { EntryKind } from "../../host/file-create-host";
+import type { ChangeStatus } from "../../host/git-changes-host";
 import { TreeRootActions } from "./tree-root-actions";
 import type { FileSurfaceController } from "../file-surface-controller";
 import { DeckIcon, GLYPH_INLINE, GLYPH_ROW } from "../../ui/controls/deck-icon";
+import { ChangeStatusMark } from "../../ui/blocks/change-status-mark";
+import { SkeletonRows } from "../../ui/blocks/skeleton-rows";
 import { chevronForRow, iconForRow } from "./file-icons";
 import { LoadError } from "../../ui/controls/load-error";
-import { TreeMetricsContext } from "./tree-metrics";
+import { DEFAULT_TREE_INDENT, TreeMetricsContext } from "./tree-metrics";
 import { useRevealActiveDocument } from "./use-reveal-active-document";
 
 export interface FileTreeViewProps {
@@ -55,6 +57,18 @@ export interface FileTreeViewProps {
    * Absent: no dots.
    */
   readonly markedFolders?: ReadonlySet<string>;
+  /**
+   * The agent dock's Files view (MPR-5): the project's own row and its action cluster are left
+   * out, because the view's band names the project and carries the actions, and each row leads
+   * with ONE 12 glyph, a caret for a folder and the file's type glyph for a file. The model keeps
+   * the root as row 0, so every index below still counts it; it is only not drawn.
+   */
+  readonly bare?: boolean;
+  /**
+   * The status of each changed file, keyed by its path relative to the root, `/`-separated. A
+   * file listed here ends in the shared status mark (P11). Absent: no marks.
+   */
+  readonly changeStatuses?: ReadonlyMap<string, ChangeStatus>;
 }
 
 /** Rows kept mounted just past the viewport edge, so a fast arrow-key or
@@ -62,12 +76,21 @@ export interface FileTreeViewProps {
 const OVERSCAN = 8;
 
 export function FileTreeView(props: FileTreeViewProps) {
-  const { controller, workspacePath, canCreate, filter, markedFolders } = props;
-  // The windowing math is built on this number, not read from layout, so it stays correct even
-  // for an offscreen row.
-  const { rowHeight, inset } = useContext(TreeMetricsContext);
+  const { controller, workspacePath, canCreate, filter, markedFolders, changeStatuses } = props;
+  const bare = props.bare === true;
+  // The windowing math is built on these numbers, not read from layout, so it stays correct even
+  // for an offscreen row. A row is `rowHeight` tall and starts every `pitch`.
+  const {
+    rowHeight,
+    inset,
+    rowGap = 0,
+    indent = DEFAULT_TREE_INDENT,
+  } = useContext(TreeMetricsContext);
+  const pitch = rowHeight + rowGap;
   const surface = surfaceFor(workspacePath);
   const rows = filterRows(treeRows(workspacePath), filter ?? "");
+  // The bare tree never draws row 0, so it is never the tab stop or an arrow's target either.
+  const firstIndex = bare ? 1 : 0;
   const loaded = surface.listings.has(workspacePath);
   const listingErrors = listingErrorsFor(workspacePath);
 
@@ -85,18 +108,42 @@ export function FileTreeView(props: FileTreeViewProps) {
   const [viewportHeight, setViewportHeight] = useState(0);
   const [focusedPath, setFocusedPath] = useState<string | null>(null);
 
-  const focusedIndex = resolveFocusIndex(rows, focusedPath, lastIndexRef.current);
+  const focusedIndex = Math.max(
+    firstIndex,
+    resolveFocusIndex(rows, focusedPath, lastIndexRef.current),
+  );
   lastIndexRef.current = focusedIndex;
+  // The bare tree hangs row 0 above the scroller's top (a negative margin on the rows), so row
+  // `i` sits at `i * pitch - origin` in the scroller.
+  const origin = bare ? pitch : 0;
 
   // The row of the document on the stage (DL-19.10). Its reveal never takes
-  // focus, so it needs none of the keyboard machinery below.
+  // focus, so it needs none of the keyboard machinery below. It counts the root as row 0 and
+  // scrolls as if every row sat `origin` lower than the bare tree draws it, so the bare tree puts
+  // the offset back: a row above the viewport lands flush with the top, one below ends 2px
+  // clear of the bottom. A row only partly clipped at the top, which the hook reads as inside the
+  // window, is not scrolled (an `origin` option on the hook would close that).
   const markedPath = useRevealActiveDocument({
     controller,
     workspacePath,
     containerRef,
-    rowHeight,
-    onScrolled: setScrollTop,
+    rowHeight: pitch,
+    onScrolled: (next) => {
+      const corrected = Math.max(0, next - origin);
+      if (containerRef.current !== null) {
+        containerRef.current.scrollTop = corrected;
+      }
+      setScrollTop(corrected);
+    },
   });
+
+  // The bare tree has no root row to collapse, so a root a legacy Explorer left collapsed opens.
+  const rootExpanded = surface.rootExpanded;
+  useEffect(() => {
+    if (bare && !rootExpanded) {
+      controller.toggleRoot(workspacePath);
+    }
+  }, [bare, rootExpanded, controller, workspacePath]);
 
   // The root listing is not loaded by anything else — without this the tree
   // stays empty forever the first time a workspace is shown.
@@ -141,7 +188,7 @@ export function FileTreeView(props: FileTreeViewProps) {
       return;
     }
     if (viewportHeight > 0) {
-      const rowTop = index * rowHeight;
+      const rowTop = index * pitch - origin;
       const rowBottom = rowTop + rowHeight;
       if (rowTop < node.scrollTop) {
         node.scrollTop = rowTop;
@@ -212,19 +259,9 @@ export function FileTreeView(props: FileTreeViewProps) {
     };
   }
 
-  // The filter is part of the watch scope: it changes `visibleDirectories`.
-  // Only the controller may restate that scope, and `refreshTree` already
-  // does, through every successful listing it triggers.
-  function toggleHidden(): void {
-    setShowHidden(workspacePath, !surfaceFor(workspacePath).showHidden);
-    controller.refreshTree(workspacePath);
-  }
-
-  // Same reasoning as `toggleHidden`: the ignore filter shapes the watch scope.
-  function toggleIgnored(): void {
-    setShowIgnored(workspacePath, !surfaceFor(workspacePath).showIgnored);
-    controller.refreshTree(workspacePath);
-  }
+  // The filters are part of the watch scope (`tree-filter-toggles.ts` restates it).
+  const toggleHidden = (): void => toggleShowHidden(controller, workspacePath);
+  const toggleIgnored = (): void => toggleShowIgnored(controller, workspacePath);
 
   function handleRowClick(row: TreeRow, target: HTMLDivElement): void {
     setFocusedPath(row.path);
@@ -239,7 +276,7 @@ export function FileTreeView(props: FileTreeViewProps) {
   }
 
   function handleKeyDown(event: KeyboardEvent): void {
-    if (rows.length === 0) {
+    if (rows.length <= firstIndex) {
       return;
     }
     // A cluster button on the root row is a descendant of the container that
@@ -262,7 +299,7 @@ export function FileTreeView(props: FileTreeViewProps) {
     }
     if (event.key === "ArrowUp") {
       event.preventDefault();
-      const next = Math.max(0, focusedIndex - 1);
+      const next = Math.max(firstIndex, focusedIndex - 1);
       pendingFocusRef.current = rows[next].path;
       setFocusedPath(rows[next].path);
       return;
@@ -312,9 +349,11 @@ export function FileTreeView(props: FileTreeViewProps) {
   // anything is a directory large enough that windowing matters, and a real
   // window always reports a real height before that directory is visible.
   const measured = viewportHeight > 0;
-  const startIndex = measured ? Math.max(0, Math.floor(scrollTop / rowHeight) - OVERSCAN) : 0;
+  const startIndex = measured
+    ? Math.max(0, Math.floor((scrollTop + origin) / pitch) - OVERSCAN)
+    : 0;
   const endIndex = measured
-    ? Math.min(rows.length, Math.ceil((scrollTop + viewportHeight) / rowHeight) + OVERSCAN)
+    ? Math.min(rows.length, Math.ceil((scrollTop + origin + viewportHeight) / pitch) + OVERSCAN)
     : rows.length;
   const visible = rows.slice(startIndex, endIndex);
 
@@ -324,7 +363,7 @@ export function FileTreeView(props: FileTreeViewProps) {
   // listing failed still say which folder failed and still be refreshed.
   let status: ComponentChild = null;
   if (!loaded && !listingErrors.has(workspacePath)) {
-    status = <p class="file-tree__status">Loading…</p>;
+    status = bare ? <SkeletonRows /> : <p class="file-tree__status">Loading…</p>;
   } else if (loaded && surface.rootExpanded && rows.length === 1) {
     status = (
       <p class="file-tree__status">{(filter ?? "").trim() === "" ? "No files" : "No matches"}</p>
@@ -332,11 +371,20 @@ export function FileTreeView(props: FileTreeViewProps) {
   }
 
   const body = (
-    <div class="file-tree__rows" style={{ height: `${rows.length * rowHeight}px` }}>
+    <div
+      class="file-tree__rows"
+      style={{ height: `${rows.length * pitch}px`, marginTop: `${-origin}px` }}
+    >
       {visible.map((row, offset) => {
         const index = startIndex + offset;
         const isRoot = row.path === workspacePath;
+        if (bare && isRoot) {
+          return null;
+        }
         const isMarked = row.path === markedPath;
+        const relative = relativeTo(workspacePath, row.path);
+        const changeStatus = row.directory ? undefined : changeStatuses?.get(relative);
+        const hasChanges = row.directory && !isRoot && markedFolders?.has(relative) === true;
         return (
           <div
             key={row.path}
@@ -353,37 +401,54 @@ export function FileTreeView(props: FileTreeViewProps) {
             aria-selected={row.directory ? undefined : isMarked}
             tabIndex={index === focusedIndex ? 0 : -1}
             // One fixed indent token per depth.
-            class={`file-tree__row${isRoot ? " is-root" : ""}${isMarked ? " is-active" : ""}${row.ignored ? " is-ignored" : ""}`}
+            class={`file-tree__row${isRoot ? " is-root" : ""}${isMarked ? " is-active" : ""}${row.ignored ? " is-ignored" : ""}${changeStatus === "deleted" ? " is-deleted" : ""}`}
             // Colour alone cannot say a row is ignored (WCAG 1.4.1).
             aria-description={row.ignored ? "Ignored" : undefined}
             style={{
-              top: `${index * rowHeight}px`,
+              top: `${index * pitch}px`,
               height: `${rowHeight}px`,
-              paddingLeft: `${inset + row.depth * 14}px`,
+              paddingLeft: `${inset + (row.depth - firstIndex) * indent}px`,
             }}
             title={isRoot ? workspacePath : undefined}
             onClick={(event) => handleRowClick(row, event.currentTarget as HTMLDivElement)}
             onDblClick={() => handleDoubleClick(row)}
           >
-            <span
-              class="file-tree__chevron"
-              style={{ visibility: row.directory ? "visible" : "hidden" }}
-            >
-              <DeckIcon icon={chevronForRow(row)} size={GLYPH_INLINE} />
-            </span>
-            {/* Design §3.2: no type glyph on the root — the caret at depth 0
-                already says "this is the folder everything is in". */}
-            {isRoot ? null : (
-              <span class="file-tree__icon">
-                <DeckIcon icon={iconForRow(row)} size={GLYPH_ROW} />
+            {bare ? (
+              // One 12 glyph leads the row: a caret for a folder, the type glyph for a file.
+              <span class="file-tree__lead">
+                <DeckIcon
+                  icon={row.directory ? chevronForRow(row) : iconForRow(row)}
+                  size={GLYPH_INLINE}
+                />
               </span>
+            ) : (
+              <>
+                <span
+                  class="file-tree__chevron"
+                  style={{ visibility: row.directory ? "visible" : "hidden" }}
+                >
+                  <DeckIcon icon={chevronForRow(row)} size={GLYPH_INLINE} />
+                </span>
+                {/* Design §3.2: no type glyph on the root — the caret at depth 0
+                    already says "this is the folder everything is in". */}
+                {isRoot ? null : (
+                  <span class="file-tree__icon">
+                    <DeckIcon icon={iconForRow(row)} size={GLYPH_ROW} />
+                  </span>
+                )}
+              </>
             )}
             {/* DL-19: a data row keeps its content's real casing. */}
             <span class="file-tree__name">{row.name}</span>
-            {row.directory && !isRoot && markedFolders?.has(relativeTo(workspacePath, row.path)) ? (
+            {hasChanges ? (
               <span class="file-tree__dot" role="img" aria-label="Contains changes" />
             ) : null}
-            {isRoot && (
+            {changeStatus === undefined ? null : (
+              <span class="file-tree__mark">
+                <ChangeStatusMark status={changeStatus} />
+              </span>
+            )}
+            {isRoot && !bare && (
               <TreeRootActions
                 canCreate={canCreate}
                 showHidden={surface.showHidden}

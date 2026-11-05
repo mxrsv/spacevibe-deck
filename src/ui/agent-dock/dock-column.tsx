@@ -33,11 +33,11 @@ export interface DockChangesBodies {
   readonly count: (root: string | null) => number | null;
 }
 
-/** The documents: file tabs in the strip, the Explorer tab behind `+`, and the open file's body. */
+/** The documents: file tabs in the strip, the Files view behind its icon and `+`, and the open file's body. */
 export interface DockFileBodies {
   /** Opens, activates and closes the file tabs; the strip drives it, the bodies read the store. */
   readonly controller: FileSurfaceController;
-  /** The Explorer tab: the project tree at full width, rooted at `root`. */
+  /** The Files view: the project tree at full width, rooted at `root`. */
   readonly explorer: (root: string | null) => ComponentChildren;
   /** The active file: breadcrumb row, editor and tree pane. Only called with a root that has one. */
   readonly document: (root: string) => ComponentChildren;

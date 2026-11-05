@@ -13,9 +13,11 @@ export type DockViewId = "changes" | "usage" | "history";
 export const DOCK_VIEWS: readonly DockViewId[] = ["changes", "usage", "history"];
 
 /**
- * What the body shows: a fixed view, the active file tab, or the Explorer tab (`+`). Kept apart
- * from `dockView` so choosing a file never forgets which view the user left, and so a fixed icon
- * can take the body without closing any file tab (the file surface store keeps those).
+ * What the body shows: a fixed view, the active file tab, or the Files view ("explorer": the
+ * project tree at full width, behind the Files icon and `+`). Kept apart from `dockView` so
+ * choosing a file never forgets which view the user left, and so a fixed icon can take the body
+ * without closing any file tab (the file surface store keeps those). Files is a surface and not a
+ * `DockViewId` because the legacy dock's settings and chords already name it "explorer".
  */
 export type DockSurface = "view" | "file" | "explorer";
 
@@ -38,12 +40,12 @@ export function setDockView(view: DockViewId): void {
   dockSurface.value = "view";
 }
 
-/** The `+` tab: the project tree at full width. */
+/** The Files icon and `+`: the project tree at full width. */
 export function selectDockExplorer(): void {
   dockSurface.value = "explorer";
 }
 
-/** The active file tab takes the body. Also the Explorer tab's way out when a file opens. */
+/** The active file tab takes the body. Also the Files view's way out when a file opens. */
 export function selectDockFile(): void {
   dockSurface.value = "file";
 }
@@ -54,8 +56,13 @@ export function selectDockFile(): void {
  */
 export const dockTreePane = signal<boolean | null>(null);
 
-/** The Changes view's own list pane beside the card stack (DOCK-10); off until the user asks. */
-export const dockChangesList = signal(false);
+/**
+ * The Changes view's own list pane beside the card stack (DOCK-10, P14). On, as the mock draws a
+ * roomy dock: the pane still shows only while the body is wide enough (`TREE_PANE_MIN_BODY`), so
+ * the narrow dock is the stack alone, and the toggle turns it off for good.
+ */
+export const DEFAULT_DOCK_CHANGES_LIST = true;
+export const dockChangesList = signal(DEFAULT_DOCK_CHANGES_LIST);
 
 /** A Changes card's key in `dockFoldedCards`: NUL cannot sit in a path, so no two roots collide. */
 export const cardKey = (root: string, path: string): string => `${root}\0${path}`;
@@ -97,7 +104,7 @@ export function resetAgentDockState(): void {
   dockView.value = DEFAULT_VIEW;
   dockSurface.value = "view";
   dockTreePane.value = null;
-  dockChangesList.value = false;
+  dockChangesList.value = DEFAULT_DOCK_CHANGES_LIST;
   dockFoldedCards.value = new Set();
   dockWideRequested.value = false;
 }

@@ -1,4 +1,10 @@
-import { Refresh01Icon, SidebarLeft01Icon } from "@hugeicons/core-free-icons";
+import {
+  Folder01Icon,
+  GitBranchIcon,
+  GitCompareIcon,
+  Refresh01Icon,
+  SidebarLeft01Icon,
+} from "@hugeicons/core-free-icons";
 import { useEffect, useRef } from "preact/hooks";
 import {
   changesController,
@@ -11,9 +17,7 @@ import type { DiffSidesPorts } from "../../files/changes/diff-sides";
 import type { FileSurfaceController } from "../../files/file-surface-controller";
 import { repositoryScans } from "../../repositories/repositories-store";
 import { ChangeCounts } from "../blocks/change-counts";
-import { Button } from "../controls/button";
-import { DeckIcon } from "../controls/deck-icon";
-import { Tooltip, TooltipContent, TooltipTrigger } from "../controls/tooltip";
+import { EmptyState } from "../blocks/empty-state";
 import {
   cardKey,
   dockChangesList,
@@ -21,12 +25,22 @@ import {
   selectDockFile,
   unfoldDockCard,
 } from "./agent-dock-state";
+import { dockChangesMode } from "./dock-changes-mode";
+import { DockChangesFooter } from "./dock-changes-footer";
 import { DockChangesStack } from "./dock-changes-stack";
 import { DockChangesTree } from "./dock-changes-tree";
 import { useRoomyBody } from "./dock-file-body";
 import { watchedRoot } from "./dock-changes-watch";
+import {
+  DockBand,
+  DockBandButton,
+  DockBandMeta,
+  DockBandTitle,
+  DockNotice,
+  DockLoading,
+} from "./dock-view-parts";
 
-const NOT_A_REPOSITORY = "Not a git repository";
+const NOT_A_REPOSITORY = "Not a git repository.";
 /** How long a list press lights the card it brought up (the mock's flash). */
 const FLASH_MS = 1400;
 
@@ -54,23 +68,25 @@ export interface DockChangesProps {
   readonly ports?: DiffSidesPorts;
 }
 
-const Note = ({ children, failure = false }: { children: string; failure?: boolean }) => (
-  <p
-    role="status"
-    className={
-      failure
-        ? "px-(--space-in-lg) py-2 text-xs text-(--ink-fail)"
-        : "px-(--space-in-lg) py-2 text-xs text-(--text-faint)"
-    }
-  >
+/** A count the list could not show (`omittedLabel`): one meta line under the cards. */
+const Omitted = ({ children }: { children: string }) => (
+  <p role="status" className="px-(--space-in-lg) py-2 text-xs text-(--text-faint)">
     {children}
   </p>
 );
 
+/** The band of a view with nothing to list: its name, and the room the actions would take. */
+const BareBand = () => (
+  <DockBand>
+    <DockBandTitle grow>Uncommitted</DockBandTitle>
+  </DockBand>
+);
+
 /**
  * The Changes view of the tabbed dock: the checkout's uncommitted changes as a stack of per-file
- * diff cards (DOCK-10), with the folder tree as an optional pane that scrolls to a card. What it
- * reads is held by `DockChangesWatch`.
+ * diff cards (DOCK-10) under a 40 band, with the changed files as a tree or a flat list in an
+ * optional pane beside them that scrolls to a card (P14), and a panel footer of totals at the
+ * foot. What it reads is held by `DockChangesWatch`.
  */
 export function DockChanges({ root, controller, changes: injected, ports }: DockChangesProps) {
   const changes = injected ?? changesController();
@@ -81,9 +97,15 @@ export function DockChanges({ root, controller, changes: injected, ports }: Dock
   return (
     <>
       {root === null ? (
-        <Note>This tab has no workspace to show.</Note>
+        <>
+          <BareBand />
+          <EmptyState icon={Folder01Icon}>This tab has no workspace to show.</EmptyState>
+        </>
       ) : plain ? (
-        <Note>{NOT_A_REPOSITORY}</Note>
+        <>
+          <BareBand />
+          <EmptyState icon={GitBranchIcon}>{NOT_A_REPOSITORY}</EmptyState>
+        </>
       ) : (
         <DockChangesBody
           key={root}
@@ -151,57 +173,45 @@ function DockChangesBody({
   const openFile = (entry: ChangeEntry): void => {
     void controller.openFile(root, absolutePath(root, entry.path), true).then(selectDockFile);
   };
+  const mode = dockChangesMode.value;
   return (
     <div ref={body} className="flex h-full min-h-0 flex-col">
-      {live?.failure ? <Note failure>{failureLine(live.failure)}</Note> : null}
       {/* RCP-7: the view's header band is 40. */}
-      <div className="flex h-(--control-h-40) items-center gap-2 px-(--space-in-lg)">
-        <span className="text-xs font-semibold text-(--text-primary)">Uncommitted</span>
+      <DockBand>
+        <DockBandTitle>Uncommitted</DockBandTitle>
         {snapshot !== null && entries.length > 0 ? (
-          <span className="min-w-0 flex-1 truncate text-xs tabular-nums text-(--text-faint)">
-            {entries.length} {entries.length === 1 ? "file" : "files"}{" "}
+          <span className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
+            <DockBandMeta>
+              {entries.length} {entries.length === 1 ? "file" : "files"}
+            </DockBandMeta>
+            {/* Not drawn in a flex row, but it keeps the text one reading: "6 files +25 −12". */}{" "}
             <ChangeCounts added={snapshot.totals.added} removed={snapshot.totals.removed} sans />
           </span>
         ) : (
           <span className="flex-1" />
         )}
-        {roomy ? (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={listLabel}
-                  aria-pressed={list}
-                  onClick={() => (dockChangesList.value = !list)}
-                />
-              }
-            >
-              <DeckIcon icon={SidebarLeft01Icon} />
-            </TooltipTrigger>
-            <TooltipContent side="left">{listLabel}</TooltipContent>
-          </Tooltip>
+        {roomy && entries.length > 0 ? (
+          <DockBandButton
+            label={listLabel}
+            icon={SidebarLeft01Icon}
+            pressed={list}
+            onClick={() => (dockChangesList.value = !list)}
+          />
         ) : null}
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Refresh changes"
-                onClick={() => changes.trigger("refresh")}
-              />
-            }
-          >
-            <DeckIcon icon={Refresh01Icon} />
-          </TooltipTrigger>
-          <TooltipContent side="left">Refresh changes</TooltipContent>
-        </Tooltip>
-      </div>
-      {snapshot === null && (live === null || live.reading) ? <Note>Reading changes…</Note> : null}
+        <DockBandButton
+          label="Refresh changes"
+          icon={Refresh01Icon}
+          onClick={() => changes.trigger("refresh")}
+        />
+      </DockBand>
+      {live?.failure ? <DockNotice tone="fail">{failureLine(live.failure)}</DockNotice> : null}
+      {snapshot === null && (live === null || live.reading) ? (
+        <DockLoading label="Reading changes…" />
+      ) : null}
       {snapshot !== null && entries.length === 0 ? (
-        <Note>{snapshot.initial ? "No files yet." : "No changes against HEAD."}</Note>
+        <EmptyState icon={GitCompareIcon}>
+          {snapshot.initial ? "No files yet." : "No changes against HEAD."}
+        </EmptyState>
       ) : null}
       {entries.length > 0 ? (
         <div className="flex min-h-0 flex-1">
@@ -210,6 +220,7 @@ function DockChangesBody({
               <DockChangesTree
                 root={root}
                 entries={entries}
+                mode={mode}
                 onOpen={(entry) => showCard(entry.path)}
                 onOpenFile={openFile}
               />
@@ -228,7 +239,16 @@ function DockChangesBody({
         </div>
       ) : null}
       {snapshot !== null && snapshot.omitted > 0 ? (
-        <Note>{omittedLabel(snapshot.omitted)}</Note>
+        <Omitted>{omittedLabel(snapshot.omitted)}</Omitted>
+      ) : null}
+      {snapshot !== null && entries.length > 0 ? (
+        <DockChangesFooter
+          files={entries.length}
+          added={snapshot.totals.added}
+          removed={snapshot.totals.removed}
+          mode={mode}
+          onMode={(next) => (dockChangesMode.value = next)}
+        />
       ) : null}
     </div>
   );

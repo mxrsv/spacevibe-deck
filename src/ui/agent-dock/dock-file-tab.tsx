@@ -33,7 +33,7 @@ export interface DockFileTabProps {
 
 /**
  * One file tab: type glyph, name (italic while it is the preview), an unsaved dot and a close
- * mark on the active tab only. A right-click or the menu key opens Close, Close others,
+ * mark that shows on hover, focus and the selected tab. A right-click or the menu key opens Close, Close others,
  * Close to the right, Close all and Copy path. No count or badge sits on it (DOCK-7).
  */
 export function DockFileTab({
@@ -58,10 +58,12 @@ export function DockFileTab({
       aria-label={dirty ? `${name}, unsaved changes` : name}
       title={path}
       data-path={path}
+      data-dirty={dirty ? "" : undefined}
       className={cn(
         // RCP-20: the dock's file tab is the strip tab at its compact width: 28, padded 8, on the
-        // resting wash; the selected one takes the full wash, with no bar (DL-21.6).
-        "group/tab relative flex h-(--control-h-28) min-w-0 max-w-32 shrink-0 items-center gap-(--space-icon-label) self-center rounded-(--radius-tab) px-(--space-8) text-sm",
+        // resting wash; the selected one takes the full wash, with no bar (DL-21.6). Its minimum
+        // is its parts plus a 40 title (`.dock-file-tab`), so the title truncates first.
+        "dock-file-tab group/tab relative flex h-(--control-h-28) max-w-32 shrink items-center gap-(--space-icon-label) self-center rounded-(--radius-tab) px-(--space-in-lg) text-sm",
         active
           ? `text-(--text-primary) ${STATE_MOTION} ${STATE_SELECTED}`
           : `bg-(--tab-rest-bg) text-(--text-muted) ${STATE_MOTION} ${STATE_IDLE}`,
@@ -88,23 +90,26 @@ export function DockFileTab({
       <DeckIcon icon={fileIcon(name)} size={GLYPH_ROW} />
       <span className={cn("min-w-0 truncate", preview && "italic")}>{name}</span>
       {dirty ? (
-        <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-(--status-idle)" />
+        <span
+          aria-hidden="true"
+          className="size-2 shrink-0 rounded-(--radius-pill) bg-(--status-idle)"
+        />
       ) : null}
-      {active ? (
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          aria-label={`Close ${name}`}
-          tabIndex={-1}
-          className="shrink-0"
-          onClick={(event: MouseEvent) => {
-            event.stopPropagation();
-            run("one");
-          }}
-        >
-          <DeckIcon icon={Cancel01Icon} />
-        </Button>
-      ) : null}
+      {/* Close keeps its room always and shows on hover, keyboard focus and the selected tab
+          (RCP-20), so a tab never changes width when the pointer arrives. */}
+      <Button
+        variant="ghost"
+        size="icon-xs"
+        aria-label={`Close ${name}`}
+        tabIndex={-1}
+        className="invisible ml-auto shrink-0 group-hover/tab:visible group-focus-visible/tab:visible group-aria-selected/tab:visible"
+        onClick={(event: MouseEvent) => {
+          event.stopPropagation();
+          run("one");
+        }}
+      >
+        <DeckIcon icon={Cancel01Icon} />
+      </Button>
       <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
         <DropdownMenuTrigger
           nativeButton={false}

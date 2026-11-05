@@ -149,7 +149,7 @@
     }
     for (const e of n.files)
       out.push(
-        `<button class="row row-24 tree-row${e.name === pressed ? " is-selected" : ""}" style="--depth:${depth}"><span class="dk-ph"></span><span class="row-title grow ${e.status === "D" ? "t-muted" : ""}">${e.status === "D" ? `<s>${esc(e.name)}</s>` : esc(e.name)}</span></button>`,
+        `<button class="row row-24 tree-row${e.name === pressed ? " is-selected" : ""}" style="--depth:${depth}"><span class="dk-ph"></span><span class="row-title grow ${e.status === "D" ? "t-muted" : ""}">${e.status === "D" ? `<s>${esc(e.name)}</s>` : esc(e.name)}</span>${D.statusMark(e.status)}</button>`,
       );
   };
   const changesTree = (es, worst, pressed) => {
@@ -199,15 +199,15 @@
     ["files", 1, 1, { open: 1, dot: 1 }],
     ["changes", 2, 1],
     ["ui", 2, 1, { open: 1, dot: 1 }],
-    ["rail-row.tsx", 3, 0, { sel: 1 }],
-    ["changes-list.tsx", 3, 0],
-    ["diff-column.tsx", 3, 0],
+    ["rail-row.tsx", 3, 0, { sel: 1, st: "M" }],
+    ["changes-list.tsx", 3, 0, { st: "A" }],
+    ["diff-column.tsx", 3, 0, { st: "D" }],
     ["styles", 1, 1, { dot: 1 }],
     [".gitignore", 0, 0, { ignored: 1 }],
     ["package.json", 0, 0],
   ];
   const projRow = ([name, depth, dir, o = {}], state = "") =>
-    `<button class="row row-24 tree-row ${o.sel ? "is-selected" : ""} ${o.ignored ? "is-ignored" : ""} ${f(state)}" style="--depth:${depth}">${dir ? icon(o.open ? "caretDown" : "caretRight", 12) : icon("fileText", 12)}<span class="row-title grow">${esc(name)}</span>${o.dot ? '<span class="dot is-need" aria-label="Contains changes"></span>' : ""}</button>`;
+    `<button class="row row-24 tree-row ${o.sel ? "is-selected" : ""} ${o.ignored ? "is-ignored" : ""} ${f(state)}" style="--depth:${depth}">${dir ? icon(o.open ? "caretDown" : "caretRight", 12) : icon("fileText", 12)}<span class="row-title grow ${o.st === "D" ? "t-muted" : ""}">${o.st === "D" ? `<s>${esc(name)}</s>` : esc(name)}</span>${o.dot ? '<span class="dot is-need" aria-label="Contains changes"></span>' : ""}${o.st ? D.statusMark(o.st) : ""}</button>`;
   const projTree = (data, worst) => {
     const extra = worst
       ? [

@@ -1070,14 +1070,32 @@ p {
   color: var(--text-faint);
   font-variant-numeric: tabular-nums;
 }
-.tree-status.is-add {
+/* P11: a changed file's status is a mark, never a letter: M = accent dot, A = green +, D = red − (12 glyph in a 20 box) */
+.status-mark {
+  margin-left: auto;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-box-20);
+  height: var(--icon-box-20);
+}
+.status-mark.is-add {
   color: var(--ink-ok);
 }
-.tree-status.is-del {
+.status-mark.is-del {
   color: var(--ink-fail);
 }
-.tree-status.is-mod {
-  color: var(--ink-need);
+.row.is-deleted .row-title {
+  color: var(--text-muted);
+  text-decoration: line-through;
+} /* P11: a deleted file's name is struck through */
+.status-mark.is-mod::before {
+  content: "";
+  width: var(--space-6);
+  height: var(--space-6);
+  border-radius: var(--radius-pill);
+  background: var(--accent);
 }
 .row.is-ignored :is(.row-title, .ico) {
   color: var(--text-faint);

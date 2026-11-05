@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { UsageBucket, UsageSnapshot, UsageSource } from "../../lib/usage-snapshot";
-import { repoUsageToday, runningFor, usageAgentOf } from "./dock-usage-model";
+import {
+  remainingPercent,
+  repoUsageToday,
+  resetsLabel,
+  runningFor,
+  usageAgentOf,
+  windowName,
+} from "./dock-usage-model";
 
 // A local midday, so "today" and "yesterday" are unambiguous in any time zone.
 const NOW = new Date(2026, 9, 24, 12, 0, 0).getTime();
@@ -136,5 +143,40 @@ describe("runningFor", () => {
 
   it("never reads negative when a clock disagrees", () => {
     expect(runningFor(NOW + minute, NOW)).toBe("under a minute");
+  });
+});
+
+describe("windowName", () => {
+  it("names the two windows the agents report, and any other by its length", () => {
+    expect(windowName(300)).toBe("5h");
+    expect(windowName(10_080)).toBe("Week");
+    expect(windowName(1440)).toBe("1d");
+    expect(windowName(90)).toBe("90m");
+  });
+});
+
+describe("remainingPercent", () => {
+  it("turns used into what is left, whole and inside 0 to 100", () => {
+    expect(remainingPercent(38)).toBe(62);
+    expect(remainingPercent(38.4)).toBe(61);
+    expect(remainingPercent(100)).toBe(0);
+    expect(remainingPercent(120)).toBe(0);
+    expect(remainingPercent(-5)).toBe(100);
+  });
+});
+
+describe("resetsLabel", () => {
+  const minute = 60_000;
+  it("counts down inside the day", () => {
+    expect(resetsLabel(NOW + 130 * minute, NOW)).toBe("resets in 2h 10m");
+    expect(resetsLabel(NOW + 40 * minute, NOW)).toBe("resets in 40m");
+    expect(resetsLabel(NOW + 30_000, NOW)).toBe("resets in 1m");
+    expect(resetsLabel(NOW - minute, NOW)).toBe("resets in 1m");
+  });
+
+  it("names the local weekday and clock beyond the day", () => {
+    // NOW is a Saturday noon; the 26th is the Monday after.
+    expect(resetsLabel(new Date(2026, 9, 26, 9, 0).getTime(), NOW)).toBe("resets Mon 09:00");
+    expect(resetsLabel(new Date(2026, 9, 27, 0, 5).getTime(), NOW)).toBe("resets Tue 00:05");
   });
 });

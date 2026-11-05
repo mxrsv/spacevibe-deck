@@ -7,7 +7,16 @@
  * purpose, because a bar for something Deck already handled is noise the user
  * has to dismiss.
  */
+import { createContext } from "preact";
+import { useContext } from "preact/hooks";
 import type { ChangeAction, ChangeResolution } from "../external-change";
+
+/**
+ * Where the bar is drawn. The Explorer draws it inside the editor, above the text. The agent dock
+ * draws it itself, full width under its breadcrumb band, so it provides "dock" around the editor
+ * and the editor's own bar stays out of the way.
+ */
+export const ExternalChangeBarHost = createContext<"editor" | "dock">("editor");
 
 export interface ExternalChangeBarProps {
   readonly prompt: ChangeAction["kind"] | null;
@@ -16,6 +25,10 @@ export interface ExternalChangeBarProps {
 }
 
 export function ExternalChangeBar(props: ExternalChangeBarProps) {
+  const host = useContext(ExternalChangeBarHost);
+  if (host === "dock") {
+    return null;
+  }
   if (props.prompt !== "prompt-changed" && props.prompt !== "prompt-deleted") {
     return null;
   }

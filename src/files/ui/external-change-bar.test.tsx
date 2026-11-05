@@ -2,7 +2,7 @@
 import { render } from "preact";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChangeAction } from "../external-change";
-import { ExternalChangeBar } from "./external-change-bar";
+import { ExternalChangeBar, ExternalChangeBarHost } from "./external-change-bar";
 
 let host: HTMLDivElement | null = null;
 
@@ -61,5 +61,19 @@ describe("ExternalChangeBar", () => {
   it("never auto-decides — it renders buttons and nothing else happens", () => {
     const { onResolve } = mount("prompt-changed");
     expect(onResolve).not.toHaveBeenCalled();
+  });
+});
+
+describe("the bar inside the agent dock", () => {
+  it("takes the editor's own bar out of the way, so the notice shows once", () => {
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    render(
+      <ExternalChangeBarHost.Provider value="dock">
+        <ExternalChangeBar prompt="prompt-changed" fileName="index.ts" onResolve={vi.fn()} />
+      </ExternalChangeBarHost.Provider>,
+      host,
+    );
+    expect(host.querySelector(".filebar")).toBeNull();
   });
 });

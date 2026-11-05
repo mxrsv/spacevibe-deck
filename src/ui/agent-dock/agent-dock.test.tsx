@@ -33,7 +33,7 @@ import {
 import { click, mount, settle } from "../controls/preset-test-kit";
 import { testFileBodies } from "./dock-files-test-kit";
 import { AgentDock } from "./agent-dock";
-import { dockView, resetAgentDockState, setDockView } from "./agent-dock-state";
+import { dockChangesList, dockView, resetAgentDockState, setDockView } from "./agent-dock-state";
 import { resetRevealDockTabForTests } from "./use-reveal-dock-tab";
 
 const NOW = 1_800_000_000_000;
@@ -161,12 +161,13 @@ afterEach(async () => {
 describe("the tabbed dock in a wide window", () => {
   beforeEach(() => resizeTo(1440));
 
-  it("has one strip of fixed icons in order, then +, with no tab and no count", async () => {
+  it("has one strip of four view icons in order, then +, with no tab and no count", async () => {
     const view = await mount(dock());
     expect(icons()).toEqual([
       "Changes",
       "Usage",
       "History",
+      "Files",
       "Open a file",
       "Widen the panel",
       "Hide the side panel",
@@ -189,10 +190,28 @@ describe("the tabbed dock in a wide window", () => {
     expect(bodyText()).not.toContain("changes body");
     expect(bodyText()).not.toContain("explorer body");
 
-    await click(icon("Open a file"));
+    await click(icon("Files"));
     expect(bodyText()).toContain("explorer body");
     expect(bodyText()).not.toContain("usage body");
-    expect(pressed()).toEqual(["Open a file"]);
+    expect(pressed()).toEqual(["Files"]);
+
+    // `+` ("Open a file") brings the same Files view, from any view, and holds no state of its own.
+    await click(icon("Usage"));
+    await click(icon("Open a file"));
+    expect(bodyText()).toContain("explorer body");
+    expect(pressed()).toEqual(["Files"]);
+    await view.unmount();
+  });
+
+  it("shows Files in every host, even one with no git and no sessions", async () => {
+    const view = await mount(dock({ bodies: { ...BODIES, changes: null, history: null } }));
+    expect(icons()).toEqual([
+      "Usage",
+      "Files",
+      "Open a file",
+      "Widen the panel",
+      "Hide the side panel",
+    ]);
     await view.unmount();
   });
 
@@ -242,6 +261,7 @@ describe("the tabbed dock in a wide window", () => {
     expect(icons()).toEqual([
       "Changes",
       "Usage",
+      "Files",
       "Open a file",
       "Widen the panel",
       "Hide the side panel",
@@ -331,6 +351,15 @@ async function dragGrip(dx: number, release: boolean): Promise<void> {
   }
 }
 
+describe("the Changes list pane's default", () => {
+  it("starts on, since the mock's roomy dock shows it, and a reset returns to on", () => {
+    expect(dockChangesList.value).toBe(true);
+    dockChangesList.value = false;
+    resetAgentDockState();
+    expect(dockChangesList.value).toBe(true);
+  });
+});
+
 describe("the tabbed dock's resize grip", () => {
   beforeEach(async () => {
     await resizeTo(1440);
@@ -338,15 +367,15 @@ describe("the tabbed dock's resize grip", () => {
     dockCollapseArmed.value = false;
   });
 
-  it("widens the column from its 320px rest, follows the pointer, and writes one width on release", async () => {
+  it("widens the column from its 360px rest, follows the pointer, and writes one width on release", async () => {
     const view = await mount(dock());
     await dragGrip(-100, false);
-    // Dragging left widens it: 320 + 100, held live and not yet written.
-    expect(dockWidthLive.value).toBe(420);
+    // Dragging left widens it: 360 + 100, held live and not yet written.
+    expect(dockWidthLive.value).toBe(460);
     expect(settings.value.dockWidth).toBe(DEFAULT_SETTINGS.dockWidth);
     await dragGripEnd();
     expect(dockWidthLive.value).toBeNull();
-    expect(settings.value.dockWidth).toBe(420);
+    expect(settings.value.dockWidth).toBe(460);
     await view.unmount();
   });
 
@@ -441,6 +470,7 @@ describe("the folder the views show", () => {
     expect(icons()).toEqual([
       "Usage",
       "History",
+      "Files",
       "Open a file",
       "Widen the panel",
       "Hide the side panel",

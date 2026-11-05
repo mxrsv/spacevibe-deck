@@ -269,8 +269,8 @@ describe("the Changes stack", () => {
       [...card("src/new.ts").querySelectorAll<HTMLElement>("span")].find(
         (s) => s.textContent === text,
       ) as HTMLElement;
-    expect(side("+3").className).toBe("text-(--term-ok)");
-    expect(side("−0").className).toBe("text-muted-foreground");
+    expect(side("+3").className).toBe("text-(--ink-ok)");
+    expect(side("−0").className).toBe("text-(--text-muted)");
     await view.unmount();
   });
 
