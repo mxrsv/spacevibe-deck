@@ -2,14 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { AgentOption } from "../lib/agent-catalog";
 import type { LaunchCommandChoices } from "../lib/launch-command";
 import {
-  barProjectHits,
-  enterAction,
   filterAgents,
   matchParts,
   reduceMenuKey,
   resolveDefaultPick,
   togglePick,
-  type CommandBarProject,
 } from "./command-bar-model";
 
 const agent = (id: string, label: string, missing = false): AgentOption => ({
@@ -30,13 +27,6 @@ const COMMANDS: Record<string, LaunchCommandChoices> = {
   claude: { default: "claude", commands: ["claude", "claude --resume"] },
   codex: { default: "codex", commands: ["codex"] },
 };
-const project = (name: string, age: string | null = null): CommandBarProject => ({
-  path: `/p/${name}`,
-  name,
-  branch: "main",
-  age,
-});
-const PROJECTS = ["deck", "bench-api", "benchmark", "academy"].map((name) => project(name));
 
 describe("togglePick", () => {
   it("a plain press picks only that agent", () => {
@@ -72,43 +62,6 @@ describe("filter", () => {
       "opencode",
     ]);
     expect(filterAgents(AGENTS, COMMANDS, "  ").length).toBe(AGENTS.length);
-  });
-
-  it("lists at most five matching projects and never the targeted one", () => {
-    const many = Array.from({ length: 9 }, (_, n) => project(`app-${n}`));
-    expect(barProjectHits(many, "app", "/p/app-0").map((p) => p.name)).toEqual([
-      "app-1",
-      "app-2",
-      "app-3",
-      "app-4",
-      "app-5",
-    ]);
-    expect(barProjectHits(many, "", null)).toEqual([]);
-  });
-});
-
-describe("enterAction", () => {
-  const hits = barProjectHits(PROJECTS, "bench", "/p/deck");
-  it("runs the pick when nothing is typed", () => {
-    expect(enterAction("", AGENTS, COMMANDS, [])).toEqual({ kind: "run" });
-  });
-
-  it("runs the first matching agent that can run, before any project", () => {
-    expect(enterAction("codex", AGENTS, COMMANDS, hits)).toEqual({
-      kind: "run-agent",
-      agentId: "codex",
-    });
-  });
-
-  it("switches to the first matching project when no agent matches", () => {
-    expect(enterAction("bench", AGENTS, COMMANDS, hits)).toEqual({
-      kind: "pick-project",
-      path: "/p/bench-api",
-    });
-  });
-
-  it("skips a missing agent and falls back to the pick when nothing matches", () => {
-    expect(enterAction("gemini", AGENTS, COMMANDS, [])).toEqual({ kind: "run" });
   });
 });
 

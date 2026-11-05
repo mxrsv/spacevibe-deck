@@ -183,6 +183,68 @@ describe("CommandBar worktree surface", () => {
     await view.unmount();
   });
 
+  it("a project switch while the worktree is created neither retargets nor launches", async () => {
+    let resolveCreate: (value: { ok: true; path: string }) => void = () => {};
+    const create = vi.fn(
+      () => new Promise<{ ok: true; path: string }>((resolve) => (resolveCreate = resolve)),
+    );
+    const p = props({
+      worktreeHost: host({ create }),
+      projects: [
+        { path: "/w/deck", name: "deck", branch: "main", age: null },
+        { path: "/w/other", name: "other", branch: "main", age: null },
+      ],
+    });
+    const view = await mount(<CommandBar {...p} />);
+    await click(scope("Worktrees"));
+    await type("feat-new");
+    await press(filter(), { key: "Enter" });
+    await click(runButton());
+    await view.update(<CommandBar {...p} currentPath="/w/other" repoPath="/w/other" />);
+    await act(async () => resolveCreate({ ok: true, path: "/w/deck-worktrees/feat-new" }));
+    await settle();
+    expect(p.onPickProject).not.toHaveBeenCalled();
+    expect(p.onRun).not.toHaveBeenCalled();
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+      "Worktree created in deck. Pick it from the project menu.",
+    );
+    await view.unmount();
+  });
+
+  it("a rail request presets New worktree…; typing a name makes it the new destination; Esc backs out", async () => {
+    const p = props();
+    const view = await mount(<CommandBar {...p} newWorktreeRequest={0} />);
+    await view.update(<CommandBar {...p} newWorktreeRequest={1} />);
+    await settle();
+    expect(chipText()).toContain("New worktree…");
+    expect(chipText()).not.toContain("new");
+    expect(runButton().hasAttribute("disabled")).toBe(true);
+    expect(document.querySelector(".command-bar__create-only")?.hasAttribute("disabled")).toBe(
+      true,
+    );
+    expect(destination()).toBe("New worktree in deck");
+
+    await type("feat-x");
+    expect(chipText()).toContain("feat-x");
+    expect(chipText()).toContain("new");
+    expect(runButton().hasAttribute("disabled")).toBe(false);
+    expect(destination()).toBe("New worktree feat-x from main");
+    expect(kinds()).toEqual(["create-worktree"]);
+
+    await type("");
+    expect(chipText()).toContain("New worktree…");
+    expect(runButton().hasAttribute("disabled")).toBe(true);
+
+    const onClose = vi.fn();
+    await view.update(<CommandBar {...p} newWorktreeRequest={1} onClose={onClose} />);
+    await press(filter(), { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(chipText()).toContain("main");
+    expect(chipText()).not.toContain("New worktree…");
+    expect(runButton().hasAttribute("disabled")).toBe(false);
+    await view.unmount();
+  });
+
   it("choosing an existing branch row then Run attaches to it: checkoutExisting, no base", async () => {
     const p = props();
     const view = await mount(<CommandBar {...p} />);

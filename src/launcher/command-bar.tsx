@@ -171,8 +171,24 @@ export function CommandBar(props: CommandBarProps) {
         : query.trim() === ""
           ? null
           : 0;
-  const canRun = !firstRun && !pending && picked.length > 0;
+  const awaitingName = dest.destination.kind === "pending-worktree";
+  const canRun = !firstRun && !pending && !awaitingName && picked.length > 0;
   const newWorktree = dest.destination.kind === "new-worktree" ? dest.destination : null;
+  // LW-7: from "New worktree…" until a row or checkout is chosen, a typed new name is the target.
+  const fromPending = useRef(false);
+  const createRow = rows.find((row) => row.kind === "create-worktree");
+  const createName = createRow?.kind === "create-worktree" ? createRow.name : null;
+  const destKind = dest.destination.kind;
+  useEffect(() => {
+    if (!fromPending.current || repoPath === null) return;
+    if (createRow?.kind === "create-worktree") {
+      const action = destinationFromRow(createRow, repoPath);
+      if (action.type === "set-destination") dest.setDestination(action.destination);
+    } else if (destKind === "new-worktree") {
+      dest.setDestination({ kind: "pending-worktree", repoPath });
+    }
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- runs when the typed new name changes; `dest` is a fresh object every render
+  }, [createName]);
 
   useLayoutEffect(() => {
     if (active) (firstRun ? openField : filterField).current?.focus();
@@ -187,21 +203,28 @@ export function CommandBar(props: CommandBarProps) {
         : [...now, "worktrees"],
     );
     setHighlight(null);
+    if (repoPath !== null) {
+      fromPending.current = true;
+      dest.setDestination({ kind: "pending-worktree", repoPath });
+    }
     filterField.current?.focus();
   }
 
+  // The effects below fire on a request, not on every render: they call the latest closure.
+  const startRef = useRef(startNewWorktree);
+  startRef.current = startNewWorktree;
   const requested = useRef(props.newWorktreeRequest ?? 0);
   useEffect(() => {
     const next = props.newWorktreeRequest ?? 0;
     if (next === requested.current) return;
     requested.current = next;
-    startNewWorktree();
+    startRef.current();
   }, [props.newWorktreeRequest]);
 
   const { openInNewWorktree, onOpenedInNewWorktree } = props;
   useEffect(() => {
     if (openInNewWorktree !== true) return;
-    startNewWorktree();
+    startRef.current();
     onOpenedInNewWorktree?.();
   }, [openInNewWorktree, onOpenedInNewWorktree]);
 
@@ -216,6 +239,7 @@ export function CommandBar(props: CommandBarProps) {
   };
 
   const pickProject = (path: string): void => {
+    fromPending.current = false;
     setMenuOpen(false);
     setQuery("");
     setActiveScopes([]);
@@ -225,6 +249,7 @@ export function CommandBar(props: CommandBarProps) {
   };
 
   const chooseCheckout = (path: string): void => {
+    fromPending.current = false;
     setMenuOpen(false);
     dest.setDestination({ kind: "existing", path });
     if (path !== currentPath) props.onPickProject(path);
@@ -239,6 +264,7 @@ export function CommandBar(props: CommandBarProps) {
       return;
     }
     const action = destinationFromRow(row, repoPath ?? "");
+    fromPending.current = false;
     if (action.type === "pick-project") {
       pickProject(action.path);
       return;
@@ -276,7 +302,10 @@ export function CommandBar(props: CommandBarProps) {
       event.stopPropagation();
       setHighlight(null);
       if (query !== "") setQuery("");
-      else props.onClose?.();
+      else if (fromPending.current && currentPath !== null) {
+        fromPending.current = false;
+        dest.setDestination({ kind: "existing", path: currentPath });
+      } else props.onClose?.();
       return;
     }
     if (
@@ -378,7 +407,7 @@ export function CommandBar(props: CommandBarProps) {
                 setHighlight(null);
               }}
             />
-            {newWorktree === null ? null : (
+            {newWorktree === null && !awaitingName ? null : (
               <Tooltip>
                 <TooltipTrigger
                   render={
@@ -386,7 +415,7 @@ export function CommandBar(props: CommandBarProps) {
                       variant="secondary"
                       className="command-bar__create-only"
                       aria-label="Create only"
-                      disabled={pending}
+                      disabled={pending || awaitingName}
                       onClick={createOnly}
                     />
                   }
@@ -490,7 +519,11 @@ export function CommandBar(props: CommandBarProps) {
       ) : null}
       {firstRun || current === null ? null : (
         <p class="command-bar__destination">
-          {newWorktree !== null ? (
+          {awaitingName ? (
+            <>
+              New worktree in <b>{current.name}</b>
+            </>
+          ) : newWorktree !== null ? (
             <>
               New worktree <b>{newWorktree.branch}</b>
               {newWorktree.base === null ? null : (

@@ -329,6 +329,20 @@ describe("addWorktree with real Git", () => {
       expect((await git("rev-parse", "other")).trim()).not.toBe(baseCommit);
     });
 
+    it("starts at the branch, not at a tag with the same name", async () => {
+      await git("branch", "-M", "main");
+      await git("tag", "main");
+      await commit("Second");
+      const branchCommit = (await git("rev-parse", "refs/heads/main")).trim();
+      await git("checkout", "-q", "-b", "other");
+      const destPath = path.join(scratch, "tag-clash");
+      expect(await addWorktree({ repoPath, branch: "feat", destPath, base: "main" })).toEqual({
+        ok: true,
+        path: destPath,
+      });
+      expect((await head(destPath)).trim()).toBe(branchCommit);
+    });
+
     it("falls back to origin/<base> when no local branch has that name", async () => {
       const originCommit = (await git("rev-parse", "HEAD")).trim();
       await git("update-ref", "refs/remotes/origin/trunk", "HEAD");

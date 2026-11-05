@@ -12,8 +12,6 @@ export interface CommandBarProject {
 
 /** LCH-6: a run opens at most this many panes. */
 export const MAX_PICKED_AGENTS = 4;
-/** LCH-5: the filter lists this many matching projects under the bar. */
-export const BAR_PROJECT_HITS = 5;
 
 const normalize = (text: string): string => text.trim().toLowerCase();
 
@@ -80,18 +78,6 @@ export function matchProjects(
     : projects.filter((project) => project.name.toLowerCase().includes(needle));
 }
 
-/** The projects listed under the bar while a filter is typed: not the one already targeted. */
-export function barProjectHits(
-  projects: readonly CommandBarProject[],
-  query: string,
-  currentPath: string | null,
-): readonly CommandBarProject[] {
-  if (normalize(query) === "") return [];
-  return matchProjects(projects, query)
-    .filter((project) => project.path !== currentPath)
-    .slice(0, BAR_PROJECT_HITS);
-}
-
 export interface MatchParts {
   readonly before: string;
   readonly match: string;
@@ -108,29 +94,6 @@ export function matchParts(name: string, query: string): MatchParts {
     match: name.slice(at, at + needle.length),
     after: name.slice(at + needle.length),
   };
-}
-
-export type EnterAction =
-  | { readonly kind: "run" }
-  | { readonly kind: "run-agent"; readonly agentId: string }
-  | { readonly kind: "pick-project"; readonly path: string };
-
-/**
- * What Enter does outside a button. With an empty filter it runs the pick. With one typed it
- * runs the first matching agent that can run, else switches to the first matching project, else
- * runs the pick.
- */
-export function enterAction(
-  query: string,
-  agents: readonly AgentOption[],
-  commands: Readonly<Record<string, LaunchCommandChoices>>,
-  hits: readonly CommandBarProject[],
-): EnterAction {
-  if (normalize(query) === "") return { kind: "run" };
-  const agent = filterAgents(agents, commands, query).find((option) => !option.missing);
-  if (agent !== undefined) return { kind: "run-agent", agentId: agent.id };
-  const project = hits[0];
-  return project === undefined ? { kind: "run" } : { kind: "pick-project", path: project.path };
 }
 
 export interface MenuKeyResult {

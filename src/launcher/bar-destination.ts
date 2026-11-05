@@ -3,6 +3,8 @@ import type { BarRow } from "./bar-results";
 /** Where a run lands: an existing checkout, or a worktree the run creates first (L9). */
 export type Destination =
   | { readonly kind: "existing"; readonly path: string }
+  /** LW-7: a new worktree was asked for and its name is not typed yet. */
+  | { readonly kind: "pending-worktree"; readonly repoPath: string }
   | {
       readonly kind: "new-worktree";
       readonly repoPath: string;
@@ -57,11 +59,16 @@ export function destinationFromRow(row: BarRow, repoPath: string): RowAction {
   }
 }
 
+export const PENDING_CHIP_LABEL = "New worktree…";
+
 /** The chip's branch text; isNew renders the "· new" suffix. current is the live checkout's branch. */
 export function describeDestinationChip(
   dest: Destination,
   current: { readonly branch: string | null },
-): { readonly branchLabel: string; readonly isNew: boolean } {
+): { readonly branchLabel: string; readonly isNew: boolean; readonly pending?: true } {
+  if (dest.kind === "pending-worktree") {
+    return { branchLabel: PENDING_CHIP_LABEL, isNew: false, pending: true };
+  }
   if (dest.kind === "new-worktree") return { branchLabel: dest.branch, isNew: true };
   return { branchLabel: current.branch ?? "detached", isNew: false };
 }
@@ -76,6 +83,7 @@ export function planRun(
   mode: RunMode,
   pickedAgentIds: readonly string[],
 ): RunPlan {
+  if (destination.kind === "pending-worktree") return { steps: [] };
   if (destination.kind === "existing") {
     return { steps: mode === "run" && pickedAgentIds.length > 0 ? ["launch"] : [] };
   }

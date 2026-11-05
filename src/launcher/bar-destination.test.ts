@@ -81,6 +81,15 @@ describe("describeDestinationChip", () => {
     });
     expect(describeDestinationChip(existing, { branch: null }).branchLabel).toBe("detached");
   });
+
+  it("reads New worktree… for a worktree whose name is not typed yet", () => {
+    const pending: Destination = { kind: "pending-worktree", repoPath: "/r" };
+    expect(describeDestinationChip(pending, { branch: "main" })).toEqual({
+      branchLabel: "New worktree…",
+      isNew: false,
+      pending: true,
+    });
+  });
 });
 
 describe("planRun", () => {
@@ -90,6 +99,9 @@ describe("planRun", () => {
     expect(planRun(fresh, "run", ["claude"]).steps).toEqual(["create-worktree", "launch"]);
     expect(planRun(fresh, "create-only", ["claude"]).steps).toEqual(["create-worktree"]);
     expect(planRun(fresh, "create-only", []).steps).toEqual(["create-worktree"]);
+    const pending: Destination = { kind: "pending-worktree", repoPath: "/r" };
+    expect(planRun(pending, "run", ["claude"]).steps).toEqual([]);
+    expect(planRun(pending, "create-only", ["claude"]).steps).toEqual([]);
   });
   it("does not launch with no agent picked", () => {
     expect(planRun(existing, "run", []).steps).toEqual([]);

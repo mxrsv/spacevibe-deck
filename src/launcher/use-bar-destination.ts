@@ -31,7 +31,11 @@ export interface BarDestination {
   /** Short human message for the last failed creation, else null. */
   readonly createError: string | null;
   /** The chip's branch text, or null when the checkout has no branch to show. */
-  readonly chip: { readonly branchLabel: string | null; readonly isNew: boolean };
+  readonly chip: {
+    readonly branchLabel: string | null;
+    readonly isNew: boolean;
+    readonly pending: boolean;
+  };
   /** Run (create, retarget, launch) or Create only, as planRun orders. */
   execute(mode: RunMode, agentIds: readonly string[]): Promise<void>;
   /** Repeats the last failed creation. False when there is none. */
@@ -53,6 +57,9 @@ export function useBarDestination(args: BarDestinationArgs): BarDestination {
   const last = useRef<{ mode: RunMode; ids: readonly string[] } | null>(null);
   // A worktree that was created but could not be aimed at: Retry re-aims, never creates twice.
   const created = useRef<string | null>(null);
+  // The project the bar aims at right now, for a creation that outlives a project switch.
+  const aimed = useRef(currentPath);
+  aimed.current = currentPath;
 
   const destination: Destination =
     chosen !== null && chosen.key === currentPath
@@ -67,7 +74,11 @@ export function useBarDestination(args: BarDestinationArgs): BarDestination {
   const described = describeDestinationChip(destination, { branch });
   const chip = {
     isNew: described.isNew,
-    branchLabel: !described.isNew && branch === null ? null : described.branchLabel,
+    pending: described.pending === true,
+    branchLabel:
+      !described.isNew && described.pending !== true && branch === null
+        ? null
+        : described.branchLabel,
   };
 
   async function execute(mode: RunMode, agentIds: readonly string[]): Promise<void> {
@@ -78,6 +89,7 @@ export function useBarDestination(args: BarDestinationArgs): BarDestination {
     }
     if (!plan.steps.includes("create-worktree") || creating) return;
     last.current = { mode, ids: agentIds };
+    const startedFor = currentPath;
     let path = created.current;
     setCreateError(null);
     if (path === null) {
@@ -102,6 +114,15 @@ export function useBarDestination(args: BarDestinationArgs): BarDestination {
       path = result.path;
       created.current = path;
       args.reload();
+    }
+    if (aimed.current !== startedFor) {
+      // The owner moved on while Git worked: the new checkout must not steal the bar or launch.
+      created.current = null;
+      last.current = null;
+      const repoName =
+        destination.repoPath.split("/").filter(Boolean).pop() ?? destination.repoPath;
+      setCreateError(`Worktree created in ${repoName}. Pick it from the project menu.`);
+      return;
     }
     // The new checkout joins the rail and becomes the target before the agents start in it.
     if (args.onPickProject(path) === false) {

@@ -210,8 +210,11 @@ async function refExists(repoPath: string, ref: string): Promise<boolean> {
 
 /** The bar sends a branch name such as `main`: prefer the local branch, else `origin/<name>`. */
 async function resolveBase(repoPath: string, base: string): Promise<string | null> {
-  if (await refExists(repoPath, `refs/heads/${base}`)) return base;
-  if (await refExists(repoPath, `refs/remotes/origin/${base}`)) return `origin/${base}`;
+  // Full ref names: a tag called like the branch would make the bare name ambiguous.
+  if (await refExists(repoPath, `refs/heads/${base}`)) return `refs/heads/${base}`;
+  if (await refExists(repoPath, `refs/remotes/origin/${base}`)) {
+    return `refs/remotes/origin/${base}`;
+  }
   return null;
 }
 
