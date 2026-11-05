@@ -210,7 +210,7 @@ describe("CommandBar worktree surface", () => {
     await click(document.querySelector(".command-bar__project") as HTMLElement);
     await settle();
     const items = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
-    expect(items.map((el) => el.textContent)).toEqual(["main", "feat-aworktree"]);
+    expect(items.map((el) => el.textContent)).toEqual(["main", "feat-a1worktree"]);
     const actions = [...document.querySelectorAll<HTMLElement>(".command-bar-menu__action")];
     await click(actions.find((el) => el.textContent?.includes("New worktree")) as HTMLElement);
     expect(document.querySelector(".command-bar-menu")).toBeNull();

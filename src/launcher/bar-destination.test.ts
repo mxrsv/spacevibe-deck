@@ -24,7 +24,17 @@ describe("destinationFromRow", () => {
       { type: "pick-project", path: "/p" },
     );
     expect(
-      destinationFromRow({ kind: "worktree", key: "k", path: "/w", branch: "b", label: "b" }, "/r"),
+      destinationFromRow(
+        {
+          kind: "worktree",
+          key: "k",
+          path: "/w",
+          branch: "b",
+          label: "b",
+          status: { isMain: false, dirtyCount: 0, merged: true, ahead: 0, behind: 0 },
+        },
+        "/r",
+      ),
     ).toEqual({
       type: "set-destination",
       destination: { kind: "existing", path: "/w" },

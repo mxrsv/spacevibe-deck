@@ -5,6 +5,7 @@ import { DeckIcon, GLYPH_INLINE } from "../controls/deck-icon";
 import { Input } from "../controls/input";
 import { Popover, PopoverContent, PopoverTrigger } from "../controls/popover";
 import { railRepositories, focusedCheckout } from "../rail-create";
+import { routeWorktreeToLauncher } from "../../launcher/stage-launcher-worktree-request";
 import { ProjectRailCreate, type ProjectRailCreateProps } from "./project-rail-create";
 import { RailPopupGuard } from "./project-rail-menu-parts";
 import { ProjectRailOrganize } from "./project-rail-organize";
@@ -148,7 +149,10 @@ export function ProjectRailControls({ attention, ...props }: ProjectRailControls
         <ProjectRailCreate
           {...props}
           onNotice={setNotice}
-          onNewWorktree={() => setFormOpen(true)}
+          onNewWorktree={() => {
+            // With the launcher on, the bar is the one place a worktree is made (LW-7).
+            if (!routeWorktreeToLauncher(initialRepo)) setFormOpen(true);
+          }}
           plusRef={plusRef}
         />
       </div>

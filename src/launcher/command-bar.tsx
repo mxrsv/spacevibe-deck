@@ -17,6 +17,7 @@ import { Chord } from "../ui/blocks/chord";
 import { Kbd } from "../ui/controls/kbd";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/controls/tooltip";
 import { destinationFromRow } from "./bar-destination";
+import { removalKey, useBarRemovalView } from "./bar-removal-controls";
 import { buildBarResults, type BarRow } from "./bar-results";
 import { effectiveScopes, isListOpen, toggleScope, type BarScope } from "./bar-scopes";
 import { AgentChip } from "./command-bar-agent-chip";
@@ -80,6 +81,9 @@ export interface CommandBarProps {
   readonly repoPath?: string | null;
   /** A new value (not the first) puts the bar in new-worktree mode: scope on, filter focused. */
   readonly newWorktreeRequest?: number;
+  /** Mounted by the rail's Worktree verb: start in new-worktree mode, then say so. */
+  readonly openInNewWorktree?: boolean;
+  readonly onOpenedInNewWorktree?: () => void;
   /** The host calls behind worktrees; tests inject their own. */
   readonly worktreeHost?: BarWorktreeHost;
 }
@@ -130,6 +134,15 @@ export function CommandBar(props: CommandBarProps) {
     reload: repo.reload,
   });
   const pending = props.pending === true || dest.creating;
+  const aimedPath = dest.destination.kind === "existing" ? dest.destination.path : currentPath;
+  const removal = useBarRemovalView({
+    host,
+    repoPath,
+    worktrees: repo.worktrees,
+    defaultBranch: repo.defaultBranch,
+    activePath: aimedPath,
+    reload: repo.reload,
+  });
 
   // Only agents that can run: installing a missing one lives in Settings and on the launch page.
   const shownAgents = filterAgents(agents, commands, query).filter((agent) => !agent.missing);
@@ -141,6 +154,7 @@ export function CommandBar(props: CommandBarProps) {
         commands,
         projects,
         currentPath,
+        activePath: aimedPath,
         worktrees: repo.worktrees,
         branches: repo.branches,
         defaultBranch: repo.defaultBranch,
@@ -183,6 +197,13 @@ export function CommandBar(props: CommandBarProps) {
     startNewWorktree();
   }, [props.newWorktreeRequest]);
 
+  const { openInNewWorktree, onOpenedInNewWorktree } = props;
+  useEffect(() => {
+    if (openInNewWorktree !== true) return;
+    startNewWorktree();
+    onOpenedInNewWorktree?.();
+  }, [openInNewWorktree, onOpenedInNewWorktree]);
+
   const run = (ids: readonly string[]): void => {
     if (firstRun || pending || ids.length === 0) return;
     void dest.execute("run", ids);
@@ -211,11 +232,17 @@ export function CommandBar(props: CommandBarProps) {
 
   /** LW-4: a result only sets state; it never runs. */
   function applyRow(row: BarRow): void {
+    if (row.kind === "cleanup") {
+      if (removal.state.bulkOpen) removal.state.confirmBulk();
+      else removal.state.openBulk();
+      return;
+    }
     const action = destinationFromRow(row, repoPath ?? "");
     if (action.type === "pick-project") {
       pickProject(action.path);
       return;
     }
+    if (action.type === "noop") return;
     if (action.type === "pick-agent") {
       if (agents.find((agent) => agent.id === action.id)?.missing === true) return;
       setPickState({ key: pickKey, ids: togglePick(picked, action.id, false) });
@@ -232,6 +259,16 @@ export function CommandBar(props: CommandBarProps) {
 
   function onKeyDown(event: KeyboardEvent): void {
     if (event.isComposing || event.defaultPrevented) return;
+    const target = event.target as Element;
+    const consumed = removalKey(event, removal.state, {
+      rows,
+      shown,
+      query,
+      onField: target === filterField.current,
+      onButton: target.closest("button") !== null,
+      onFocusField: () => filterField.current?.focus(),
+    });
+    if (consumed) return;
     if (event.key === "Escape") {
       // The project menu answers its own Escape first (it stops the event), so this one is the bar's.
       event.preventDefault();
@@ -330,6 +367,7 @@ export function CommandBar(props: CommandBarProps) {
               onInput={(event: Event) => {
                 setQuery((event.target as HTMLInputElement).value);
                 setHighlight(null);
+                removal.state.dismiss();
               }}
             />
             <CommandBarScopes
@@ -384,7 +422,9 @@ export function CommandBar(props: CommandBarProps) {
                   path: entry.path,
                   label: entry.branch ?? entry.path.split("/").filter(Boolean).pop() ?? entry.path,
                   isMain: entry.isMain,
+                  worktree: entry,
                 }))}
+                removal={removal}
                 checkoutPath={dest.destination.kind === "existing" ? dest.destination.path : null}
                 onPickCheckout={chooseCheckout}
                 onCreateOnly={newWorktree === null ? undefined : createOnly}
@@ -411,6 +451,7 @@ export function CommandBar(props: CommandBarProps) {
         highlighted={shown}
         onHighlight={setHighlight}
         onApply={applyRow}
+        removal={removal}
       />
       <div class="command-bar__chips" data-off={firstRun ? "" : undefined}>
         {shownAgents.map((agent) => (

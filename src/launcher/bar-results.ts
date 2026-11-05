@@ -1,13 +1,22 @@
 import type { AgentOption } from "../lib/agent-catalog";
 import type { LaunchCommandChoices } from "../lib/launch-command";
 import { filterAgents, matchProjects, type CommandBarProject } from "./command-bar-model";
-import type { CleanupWorktree } from "./bar-cleanup";
+import { bulkCleanupCandidates, type CleanupWorktree } from "./bar-cleanup";
 import type { BarScope } from "./bar-scopes";
 
 /** A branch as the host lists it (structurally the host's BranchRow). */
 export interface BarBranch {
   readonly name: string;
   readonly hasWorktree: boolean;
+}
+
+/** The marks a worktree row carries (LW-6): the host's status, trimmed to what rows show. */
+export interface BarWorktreeStatus {
+  readonly isMain: boolean;
+  readonly dirtyCount: number;
+  readonly merged: boolean;
+  readonly ahead: number;
+  readonly behind: number;
 }
 
 /** L7: an icon on with nothing typed lists this many recent items per scope. */
@@ -35,6 +44,14 @@ export type BarRow =
       readonly branch: string | null;
       readonly label: string;
       readonly detail?: string;
+      readonly status: BarWorktreeStatus;
+    }
+  | {
+      /** LW-6: `Clean up N merged`, the first row of the Worktrees group. */
+      readonly kind: "cleanup";
+      readonly key: string;
+      readonly label: string;
+      readonly paths: readonly string[];
     }
   | { readonly kind: "branch"; readonly key: string; readonly name: string; readonly label: string }
   | {
@@ -54,6 +71,8 @@ export interface BarResultsInput {
   /** Most recent first. */
   readonly projects: readonly CommandBarProject[];
   readonly currentPath: string | null;
+  /** The checkout the bar is aimed at (never bulk-removed); defaults to currentPath. */
+  readonly activePath?: string | null;
   /** The current project's checkouts, most recent first. */
   readonly worktrees: readonly CleanupWorktree[];
   readonly branches: readonly BarBranch[];
@@ -84,6 +103,7 @@ export function buildBarResults(input: BarResultsInput): readonly BarRow[] {
   const recent = query === "";
   const cap = <T>(list: readonly T[]): readonly T[] =>
     recent ? list.slice(0, BAR_RECENT_CAP) : list;
+  const activePath = input.activePath === undefined ? input.currentPath : input.activePath;
   const has = (scope: BarScope): boolean => input.scopes.includes(scope);
   const rows: BarRow[] = [];
 
@@ -111,6 +131,16 @@ export function buildBarResults(input: BarResultsInput): readonly BarRow[] {
     }
   }
   if (has("worktrees")) {
+    // Bulk clean-up is offered with nothing typed, so a filter never hides what it would remove.
+    const stale = recent ? bulkCleanupCandidates(input.worktrees, activePath) : [];
+    if (stale.length > 0) {
+      rows.push({
+        kind: "cleanup",
+        key: "cleanup:merged",
+        label: `Clean up ${stale.length} merged`,
+        paths: stale.map((w) => w.path),
+      });
+    }
     const hits = input.worktrees.filter((w) => worktreeLabel(w).toLowerCase().includes(needle));
     for (const w of cap(hits)) {
       rows.push({
@@ -120,6 +150,13 @@ export function buildBarResults(input: BarResultsInput): readonly BarRow[] {
         branch: w.branch,
         label: worktreeLabel(w),
         detail: w.isMain ? "main checkout" : undefined,
+        status: {
+          isMain: w.isMain,
+          dirtyCount: w.dirtyCount,
+          merged: w.merged,
+          ahead: w.ahead,
+          behind: w.behind,
+        },
       });
     }
   }

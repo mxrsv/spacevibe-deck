@@ -9,6 +9,7 @@ vi.mock("./rail-add-folder", () => ({ rememberOnRail: vi.fn(), addFolderToRail: 
 vi.mock("./worktree-card-row", () => ({ whereOf: () => "repo · main" }));
 vi.mock("./controls/deck-icon", () => ({ ROW_ICON: 14, DeckIcon: () => <span /> }));
 
+import { launcherWorktreeRequest } from "../launcher/stage-launcher-worktree-request";
 import { initializeDesktopEnvironment, resetDesktopEnvironmentForTests } from "../lib/platform";
 import type { RailStreamGroup } from "./agent-rail-model";
 import { RailCreate } from "./rail-create";
@@ -29,6 +30,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  launcherWorktreeRequest.value = null;
   act(() => render(null, host));
   host.remove();
   vi.unstubAllGlobals();
@@ -109,5 +111,37 @@ describe("RailCreate Agent button and the stage launcher", () => {
     const boardOpens = pressAgent([], cardActions(open));
     expect(open).not.toHaveBeenCalled();
     expect(boardOpens()).toBe(1);
+  });
+});
+
+describe("RailCreate Worktree verb and the launcher (LW-7)", () => {
+  function pinHost(isDevelopment: boolean): void {
+    vi.stubGlobal("__deckHost", {});
+    initializeDesktopEnvironment({ platform: "macos", homeDir: "/home/test", isDevelopment });
+  }
+  const pressWorktree = (): void => {
+    act(() => {
+      host.querySelector<HTMLElement>('.rail-create__button[data-verb="worktree"]')?.click();
+    });
+  };
+  const cornerForm = (): Element | null =>
+    document.querySelector('[role="dialog"][aria-label="New worktree"]');
+
+  it("asks the launcher bar, aimed at the project, and opens no corner form, when the switch is on", () => {
+    pinHost(true);
+    mount(STREAM);
+    pressWorktree();
+
+    expect(launcherWorktreeRequest.value).toMatchObject({ repoPath: "/r/main" });
+    expect(cornerForm()).toBeNull();
+  });
+
+  it("opens the corner form and leaves the launcher alone when the switch is off", () => {
+    pinHost(false);
+    mount(STREAM);
+    pressWorktree();
+
+    expect(launcherWorktreeRequest.value).toBeNull();
+    expect(cornerForm()).not.toBeNull();
   });
 });

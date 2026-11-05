@@ -1,6 +1,7 @@
 import { createMenuActionHandler } from "../terminal/action-availability";
 import { AgentLaunchPage } from "../launcher/agent-launch-page";
 import { installStageLauncherCloseGuard } from "../launcher/stage-launcher-close-guard";
+import { launcherWorktreeRequest } from "../launcher/stage-launcher-worktree-request";
 import { stageLauncherEnabled } from "../launcher/stage-launcher-enabled";
 import { StageLauncherBar } from "../launcher/stage-launcher-bar";
 import { StageLauncherForm } from "../launcher/stage-launcher-form";
@@ -357,6 +358,8 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
   const stageLauncherNotice = useSignal<string | null>(null);
   /** Counts the rail's Worktree presses the command bar answers by entering new-worktree mode. */
   const stageBarWorktreeRequest = useSignal(0);
+  /** True while a bar that is about to mount must start in new-worktree mode (LW-7). */
+  const stageBarOpensForWorktree = useSignal(false);
   const taskOperationFlight = useRef<Promise<LaunchTaskOutcome> | null>(null);
   const launchAttempt = useSignal<TaskLaunchAttempt | null>(null);
   const tabsRef = useRef<TabManager | null>(null);
@@ -1834,6 +1837,17 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
     focusBarForWorktree: () => {
       stageBarWorktreeRequest.value += 1;
     },
+    armBarForWorktree: (on) => {
+      stageBarOpensForWorktree.value = on;
+    },
+  });
+
+  // The rail's Worktree verb, with the launcher on, lands here (LW-7).
+  useSignalEffect(() => {
+    const asked = launcherWorktreeRequest.value;
+    if (asked === null) return;
+    launcherWorktreeRequest.value = null;
+    stageActions.newWorktreeAt(asked.repoPath);
   });
 
   /** A space a launch created for a folder is named for it and the agent (DL-35.3). */
@@ -3016,6 +3030,10 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
               onOpenFolder={() => void openFolderFromStageLauncher()}
               onNewWorktree={newWorktreeFromStageLauncher}
               newWorktreeRequest={stageBarWorktreeRequest.value}
+              openInNewWorktree={stageBarOpensForWorktree.value}
+              onOpenedInNewWorktree={() => {
+                stageBarOpensForWorktree.value = false;
+              }}
               onClone={openCloneForm}
               onRetry={() => {
                 if (agentLaunchPage.failure.value === null) stageLauncherNotice.value = null;

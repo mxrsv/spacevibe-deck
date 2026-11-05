@@ -39,6 +39,7 @@ function harness(over: Partial<StageLauncherActionDeps> = {}) {
     requestRailWorktreeForm: vi.fn(),
     openStageWorktreeForm: vi.fn(),
     focusBarForWorktree: vi.fn(),
+    armBarForWorktree: vi.fn(),
     ...over,
   };
   return { deps, calls, actions: createStageLauncherActions(deps) };
@@ -326,5 +327,34 @@ describe("missingPaths", () => {
 
   it("treats an undefined answer as everything missing", () => {
     expect([...missingPaths(["/a"], undefined)]).toEqual(["/a"]);
+  });
+});
+
+describe("newWorktreeAt (LW-7)", () => {
+  it("aims a showing bar at the project and asks it for new-worktree mode", () => {
+    const { actions, deps } = harness({ barMode: () => "floating" });
+    actions.newWorktreeAt("/other");
+    expect(deps.aim).toHaveBeenCalledWith("/other");
+    expect(deps.focusBarForWorktree).toHaveBeenCalledTimes(1);
+    expect(deps.openLauncher).not.toHaveBeenCalled();
+  });
+
+  it("raises the floating bar over a live space, armed to start in the mode", () => {
+    let mode: "none" | "floating" = "none";
+    const { actions, deps } = harness({
+      barMode: () => mode,
+      openLauncher: vi.fn(() => {
+        mode = "floating";
+      }),
+    });
+    actions.newWorktreeAt("/repo");
+    expect(deps.armBarForWorktree).toHaveBeenCalledExactlyOnceWith(true);
+    expect(deps.openLauncher).toHaveBeenCalledWith("/repo");
+  });
+
+  it("disarms when the launcher refused to open", () => {
+    const { actions, deps } = harness({ barMode: () => "none", openLauncher: vi.fn() });
+    actions.newWorktreeAt("/repo");
+    expect(vi.mocked(deps.armBarForWorktree).mock.calls).toEqual([[true], [false]]);
   });
 });

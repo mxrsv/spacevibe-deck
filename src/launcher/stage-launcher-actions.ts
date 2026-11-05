@@ -51,6 +51,8 @@ export interface StageLauncherActionDeps {
   openStageWorktreeForm(repo: string | null): void;
   /** With the command bar showing, the bar is the one home for a new worktree (LW-1). */
   focusBarForWorktree(): void;
+  /** Marks that the bar about to mount starts in new-worktree mode (cleared once it has). */
+  armBarForWorktree(on: boolean): void;
 }
 
 export interface StageLauncherActions {
@@ -63,6 +65,8 @@ export interface StageLauncherActions {
   showAt(path: string): void;
   leaveForm(path: string | null): void;
   newWorktree(): void;
+  /** The rail's Worktree verb with the launcher on (LW-7): the bar, aimed at `path`, new mode. */
+  newWorktreeAt(path: string | null): void;
   retarget(path: string): boolean;
 }
 
@@ -122,6 +126,21 @@ export function createStageLauncherActions(deps: StageLauncherActionDeps): Stage
       const repo = deps.repoRootOf(deps.requestPath() ?? deps.residentPath());
       if (deps.railVisible()) deps.requestRailWorktreeForm(repo);
       else deps.openStageWorktreeForm(repo);
+    },
+
+    // The bar shows over a live space as a floating panel when none is up yet. A bar that has to
+    // mount for this starts in the mode itself: a counter bump before it exists would be missed.
+    newWorktreeAt(path) {
+      if (deps.barMode() !== "none") {
+        if (path !== null) deps.aim(path);
+        deps.focusBarForWorktree();
+        return;
+      }
+      const target = path ?? deps.requestPath() ?? deps.residentPath();
+      if (target === null) return;
+      deps.armBarForWorktree(true);
+      deps.openLauncher(target);
+      if (deps.barMode() === "none") deps.armBarForWorktree(false);
     },
 
     // A press on a project header while a bar is up aims it; false when none is up.

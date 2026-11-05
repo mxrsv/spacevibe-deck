@@ -50,6 +50,7 @@ import { sessionsSupported } from "../../sessions/sessions-store";
 import { resetDesktopEnvironmentForTests } from "../../lib/platform";
 import { addFolderToRail, rememberOnRail } from "../rail-add-folder";
 import type { CardActions } from "../worktree-card-menus";
+import { launcherWorktreeRequest } from "../../launcher/stage-launcher-worktree-request";
 import { byRole, waitUntil } from "../controls/preset-test-kit";
 import { requestWorktreeForm, worktreeFormRequest } from "./project-rail-worktree-request";
 import {
@@ -512,15 +513,18 @@ describe('the "+" menu with the stage launcher on', () => {
     expect(stageForm.value).toBeNull();
   });
 
-  it("opens the rail's own worktree form, since the rail is on screen", async () => {
+  it("hands New worktree… to the launcher bar instead of the rail's own form (LW-7)", async () => {
+    launcherWorktreeRequest.value = null;
     mount();
     await settle();
 
     await activate(trigger("New"));
     await pick("New worktree…");
-    await waitUntil(() => document.body.querySelector('form[aria-label="New worktree"]') !== null);
+    await waitUntil(() => launcherWorktreeRequest.value !== null);
 
+    expect(document.body.querySelector('form[aria-label="New worktree"]')).toBeNull();
     expect(stageForm.value).toBeNull();
+    launcherWorktreeRequest.value = null;
   });
 });
 

@@ -1,5 +1,6 @@
 import { useState } from "preact/hooks";
 import { available as worktreeHostAvailable } from "../host/worktree-host";
+import { routeWorktreeToLauncher } from "../launcher/stage-launcher-worktree-request";
 import { activeTabIndex, tabViews } from "../terminal/tabs-store";
 import { workspaceLabel } from "../lib/workspace-label";
 import type { RailStreamGroup, RailWorktreeGroup } from "./agent-rail-model";
@@ -121,6 +122,8 @@ export function RailCreate({
           worktreeHostAvailable
             ? (trigger) => {
                 setNotice(null);
+                // With the launcher on, the bar is the one place a worktree is made (LW-7).
+                if (routeWorktreeToLauncher(initialRepo)) return;
                 setForm((open) => (open === null ? trigger : null));
               }
             : undefined

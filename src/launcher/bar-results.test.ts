@@ -105,3 +105,38 @@ describe("isPlausibleBranchName", () => {
     "x.",
   ])("rejects %j", (n) => expect(isPlausibleBranchName(n)).toBe(false));
 });
+
+describe("worktree rows: status and bulk clean-up (LW-6)", () => {
+  const worktrees = [
+    {
+      path: "/p/deck",
+      branch: "main",
+      isMain: true,
+      dirtyCount: 0,
+      merged: true,
+      ahead: 0,
+      behind: 0,
+    },
+    { path: "/w/a", branch: "a", isMain: false, dirtyCount: 0, merged: true, ahead: 0, behind: 0 },
+    { path: "/w/b", branch: "b", isMain: false, dirtyCount: 2, merged: true, ahead: 1, behind: 3 },
+  ];
+  const input = { ...base, scopes: ["worktrees"] as const, explicitScope: true, worktrees };
+
+  it("carries the host status on each worktree row", () => {
+    const row = buildBarResults(input).find((r) => r.kind === "worktree" && r.path === "/w/b");
+    expect(row).toMatchObject({
+      status: { isMain: false, dirtyCount: 2, merged: true, ahead: 1, behind: 3 },
+    });
+  });
+
+  it("puts Clean up N first, counting clean merged rows but not the aimed checkout", () => {
+    const first = buildBarResults(input)[0];
+    expect(first).toMatchObject({ kind: "cleanup", label: "Clean up 1 merged", paths: ["/w/a"] });
+    const aimed = buildBarResults({ ...input, activePath: "/w/a" });
+    expect(aimed.some((r) => r.kind === "cleanup")).toBe(false);
+  });
+
+  it("is not offered while a filter is typed", () => {
+    expect(buildBarResults({ ...input, query: "a" }).some((r) => r.kind === "cleanup")).toBe(false);
+  });
+});

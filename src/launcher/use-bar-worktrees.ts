@@ -8,6 +8,8 @@ import {
   type AddWorktreeResult,
   type InspectWorktreesResult,
   type ListBranchesResult,
+  type RemoveWorktreeResult,
+  removeWorktree,
 } from "../host/worktree-host";
 import type { CleanupWorktree } from "./bar-cleanup";
 import type { BarBranch } from "./bar-results";
@@ -19,6 +21,8 @@ export interface BarWorktreeHost {
   inspect(repoPath: string): Promise<InspectWorktreesResult>;
   branches(repoPath: string): Promise<ListBranchesResult>;
   create(args: AddWorktreeArgs): Promise<AddWorktreeResult>;
+  /** Never forces. Absent in a host that cannot remove: the bar then reports a failure. */
+  remove?(repoPath: string, path: string): Promise<RemoveWorktreeResult>;
 }
 
 export const DEFAULT_BAR_WORKTREE_HOST: BarWorktreeHost = {
@@ -26,6 +30,7 @@ export const DEFAULT_BAR_WORKTREE_HOST: BarWorktreeHost = {
   inspect: (repoPath) => inspectWorktrees({ repoPath }),
   branches: (repoPath) => listBranches({ repoPath }),
   create: addWorktree,
+  remove: (repoPath, path) => removeWorktree({ repoPath, path }),
 };
 
 export interface BarWorktrees {

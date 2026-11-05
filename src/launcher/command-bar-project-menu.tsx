@@ -6,7 +6,7 @@ import {
   Search01Icon,
   Tick02Icon,
 } from "@hugeicons/core-free-icons";
-import type { RefObject } from "preact";
+import { Fragment, type RefObject } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Chord } from "../ui/blocks/chord";
 import { Button } from "../ui/controls/button";
@@ -18,7 +18,12 @@ import {
   reduceMenuKey,
   type CommandBarProject,
 } from "./command-bar-model";
+import { removalConfirm, type CleanupWorktree } from "./bar-cleanup";
+import { confirmDetail, removalBlockReason } from "./bar-worktree-removal";
 import { CommandBarProjectLogo } from "./command-bar-project-logo";
+import type { BarResultsRemoval } from "./command-bar-results";
+import { RowRemoveConfirm } from "./command-bar-row-confirm";
+import { WorktreeStatusMarks } from "./command-bar-status-marks";
 import "./command-bar.css";
 
 /** One checkout of the current project's repository, as the menu lists it (LW-5). */
@@ -27,6 +32,8 @@ export interface CommandBarCheckout {
   readonly label: string;
   /** The repository's main checkout: listed untagged, every other one is a `worktree`. */
   readonly isMain: boolean;
+  /** The host's status for the row; absent shows no marks and offers no removal. */
+  readonly worktree?: CleanupWorktree;
 }
 
 export interface CommandBarProjectMenuProps {
@@ -44,6 +51,8 @@ export interface CommandBarProjectMenuProps {
   readonly onPickCheckout?: (path: string) => void;
   /** Present while the destination is a new worktree: create it without launching. */
   readonly onCreateOnly?: () => void;
+  /** LW-6: `⌫` on a focused checkout starts its removal, confirmed inline on the row. */
+  readonly removal?: BarResultsRemoval;
   /** Escape, or a press outside the menu and its anchor. */
   readonly onClose: () => void;
   /** The chip that opened the menu: a press on it is the chip's to answer, not an outside press. */
@@ -73,6 +82,14 @@ export function CommandBarProjectMenu(props: CommandBarProjectMenuProps) {
     search.current?.focus();
   }, []);
 
+  // A removal that ends (done, cancelled) took its row's focus with it: hand it back to the search.
+  const confirming = props.removal?.state.confirming ?? null;
+  useEffect(() => {
+    if (confirming === null && !root.current?.contains(document.activeElement)) {
+      search.current?.focus();
+    }
+  }, [confirming]);
+
   // The highlight stays in view whatever moved it.
   useLayoutEffect(() => {
     list.current
@@ -93,6 +110,26 @@ export function CommandBarProjectMenu(props: CommandBarProjectMenuProps) {
 
   function onKeyDown(event: KeyboardEvent): void {
     if (event.isComposing) return;
+    const removal = props.removal?.state;
+    if (removal !== undefined && removal.confirming !== null) {
+      // The confirm is open: Enter is its button's press, Escape cancels it and nothing else.
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        removal.cancel();
+        search.current?.focus();
+      }
+      return;
+    }
+    const removable = (event.target as Element).closest<HTMLElement>("[data-checkout]");
+    if (removal !== undefined && removable !== null) {
+      if (event.key === "Backspace" || event.key === "Delete") {
+        event.preventDefault();
+        event.stopPropagation();
+        removal.start(removable.dataset.checkout ?? "");
+        return;
+      }
+    }
     // Enter on an action button is that button's press; only the search owns the list keys.
     const listKey = event.target === search.current;
     if (!(listKey ? LIST_KEYS : ["Escape"]).includes(event.key)) return;
@@ -167,22 +204,62 @@ export function CommandBarProjectMenu(props: CommandBarProjectMenuProps) {
         <>
           <div class="command-bar-menu__rule" role="separator" />
           <div role="group" aria-label="Checkouts">
-            {props.checkouts.map((checkout) => (
-              <Button
-                key={checkout.path}
-                variant="ghost"
-                role="menuitem"
-                className="command-bar-menu__row"
-                aria-current={checkout.path === props.checkoutPath ? "true" : undefined}
-                onClick={() => props.onPickCheckout?.(checkout.path)}
-              >
-                <DeckIcon icon={GitBranchIcon} size={GLYPH_ROW} />
-                <span class="command-bar-menu__name">{checkout.label}</span>
-                {checkout.isMain ? null : (
-                  <span class="command-bar-menu__end command-bar__meta">worktree</span>
-                )}
-              </Button>
-            ))}
+            {props.checkouts.map((checkout) => {
+              const removal = props.removal;
+              const target = checkout.worktree;
+              if (removal !== undefined && target !== undefined) {
+                const confirm = removalConfirm(target);
+                if (removal.state.confirming === checkout.path && confirm !== null) {
+                  return (
+                    <RowRemoveConfirm
+                      key={checkout.path}
+                      name={checkout.label}
+                      confirm={confirm}
+                      detail={confirmDetail(target, removal.defaultBranch)}
+                      busy={removal.state.busy === checkout.path}
+                      onConfirm={removal.state.confirm}
+                      onCancel={removal.state.cancel}
+                    />
+                  );
+                }
+              }
+              const message = removal?.state.messages[checkout.path];
+              const block =
+                removal !== undefined && target !== undefined
+                  ? (removalBlockReason(target, removal.activePath) ??
+                    (removal.state.frozen.has(checkout.path)
+                      ? "Check this worktree before removing it"
+                      : null))
+                  : null;
+              return (
+                <Fragment key={checkout.path}>
+                  <Button
+                    variant="ghost"
+                    role="menuitem"
+                    className="command-bar-menu__row"
+                    aria-current={checkout.path === props.checkoutPath ? "true" : undefined}
+                    data-checkout={target === undefined ? undefined : checkout.path}
+                    data-removable={target === undefined ? undefined : block === null ? "" : "no"}
+                    title={block ?? undefined}
+                    onClick={() => props.onPickCheckout?.(checkout.path)}
+                  >
+                    <DeckIcon icon={GitBranchIcon} size={GLYPH_ROW} />
+                    <span class="command-bar-menu__name">{checkout.label}</span>
+                    {target === undefined || removal === undefined ? null : (
+                      <WorktreeStatusMarks status={target} defaultBranch={removal.defaultBranch} />
+                    )}
+                    {checkout.isMain ? null : (
+                      <span class="command-bar-menu__end command-bar__meta">worktree</span>
+                    )}
+                  </Button>
+                  {message === undefined ? null : (
+                    <p class="command-bar__row-note command-bar__meta" role="status">
+                      {message}
+                    </p>
+                  )}
+                </Fragment>
+              );
+            })}
           </div>
         </>
       )}

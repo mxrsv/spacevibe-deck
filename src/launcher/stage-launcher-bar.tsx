@@ -36,6 +36,9 @@ export interface StageLauncherBarProps {
   readonly active: boolean;
   /** A new value puts the bar in new-worktree mode (the rail's Worktree verb). */
   readonly newWorktreeRequest?: number;
+  /** The bar mounts already in new-worktree mode (opened by the rail's Worktree verb). */
+  readonly openInNewWorktree?: boolean;
+  onOpenedInNewWorktree?(): void;
   onRun(agentIds: readonly string[]): void;
   onPickProject(path: string): void;
   onOpenFolder(): void;
@@ -76,6 +79,8 @@ export function StageLauncherBar(props: StageLauncherBarProps) {
         active={props.active}
         repoPath={launcherRepoRoot(currentPath, props.scans)}
         newWorktreeRequest={props.newWorktreeRequest}
+        openInNewWorktree={props.openInNewWorktree}
+        onOpenedInNewWorktree={props.onOpenedInNewWorktree}
         openFolderKeys={openFolderKeys(getDesktopEnvironment().platform)}
         onRun={props.onRun}
         onPickProject={props.onPickProject}

@@ -17,6 +17,8 @@ export type RunMode = "run" | "create-only";
 export type RowAction =
   | { readonly type: "pick-agent"; readonly id: string }
   | { readonly type: "pick-project"; readonly path: string }
+  /** The bulk clean-up row sets no destination; the bar opens its list instead. */
+  | { readonly type: "noop" }
   | { readonly type: "set-destination"; readonly destination: Destination };
 
 /** L8: Enter on a result only sets state. repoPath is the current project's repo. */
@@ -26,6 +28,8 @@ export function destinationFromRow(row: BarRow, repoPath: string): RowAction {
       return { type: "pick-agent", id: row.id };
     case "project":
       return { type: "pick-project", path: row.path };
+    case "cleanup":
+      return { type: "noop" };
     case "worktree":
       return { type: "set-destination", destination: { kind: "existing", path: row.path } };
     case "branch":

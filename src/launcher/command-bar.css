@@ -194,7 +194,7 @@
 }
 .command-bar .command-bar__scope[data-on]:focus-visible,
 .command-bar .command-bar__scope[data-on]:hover {
-  background: color-mix(in srgb, var(--chrome-2), var(--text-primary) 3%);
+  background: var(--state-hover-bg);
 }
 .command-bar .command-bar__scope:disabled {
   opacity: var(--state-disabled-opacity);
@@ -248,7 +248,7 @@
 }
 .command-bar .command-bar__chip[data-on] {
   gap: 8px;
-  background: color-mix(in srgb, var(--chrome-2), var(--text-primary) 3%);
+  background: var(--state-hover-bg);
 }
 .command-bar__glyph {
   width: var(--icon-16);
