@@ -30,6 +30,16 @@ export interface LauncherProjects {
   readonly currentPath: string | null;
 }
 
+/** The repository's main checkout for a project, else null: the bar's worktree rows need a repo. */
+export function launcherRepoRoot(
+  path: string | null,
+  scans: ReadonlyMap<string, RepositoryScan>,
+): string | null {
+  const scan = path === null ? undefined : scans.get(path);
+  if (scan?.kind !== "repository") return null;
+  return scan.worktrees.find((entry) => !entry.bare)?.path ?? path;
+}
+
 function branchOf(path: string, scans: ReadonlyMap<string, RepositoryScan>): string | null {
   const scan = scans.get(path);
   if (scan?.kind !== "repository") return null;

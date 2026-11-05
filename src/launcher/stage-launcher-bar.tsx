@@ -8,6 +8,7 @@ import { CommandBar } from "./command-bar";
 import {
   launcherBeside,
   launcherDefaultPick,
+  launcherRepoRoot,
   launcherProjects,
   openFolderKeys,
   type StageBarMode,
@@ -33,10 +34,12 @@ export interface StageLauncherBarProps {
   readonly pending: boolean;
   readonly failure: string | null;
   readonly active: boolean;
+  /** A new value puts the bar in new-worktree mode (the rail's Worktree verb). */
+  readonly newWorktreeRequest?: number;
   onRun(agentIds: readonly string[]): void;
   onPickProject(path: string): void;
   onOpenFolder(): void;
-  onNewWorktree(): void;
+  onNewWorktree?(): void;
   onClone(): void;
   onRetry(): void;
   onClose(): void;
@@ -71,6 +74,8 @@ export function StageLauncherBar(props: StageLauncherBarProps) {
         pending={props.pending}
         failure={props.failure}
         active={props.active}
+        repoPath={launcherRepoRoot(currentPath, props.scans)}
+        newWorktreeRequest={props.newWorktreeRequest}
         openFolderKeys={openFolderKeys(getDesktopEnvironment().platform)}
         onRun={props.onRun}
         onPickProject={props.onPickProject}

@@ -38,6 +38,7 @@ function harness(over: Partial<StageLauncherActionDeps> = {}) {
     railVisible: () => true,
     requestRailWorktreeForm: vi.fn(),
     openStageWorktreeForm: vi.fn(),
+    focusBarForWorktree: vi.fn(),
     ...over,
   };
   return { deps, calls, actions: createStageLauncherActions(deps) };
@@ -192,8 +193,17 @@ describe("leaving a stage form", () => {
 });
 
 describe("newWorktree", () => {
+  it("goes to the command bar while it shows, leaving both old forms closed", () => {
+    const { actions, deps } = harness({ barMode: () => "resident" });
+    actions.newWorktree();
+    expect(deps.focusBarForWorktree).toHaveBeenCalledOnce();
+    expect(deps.requestRailWorktreeForm).not.toHaveBeenCalled();
+    expect(deps.openStageWorktreeForm).not.toHaveBeenCalled();
+  });
+
   it("uses the rail's popover on the open request's repository while the rail is up", () => {
     const { actions, deps } = harness({
+      barMode: () => "none",
       requestPath: () => "/req",
       repoRootOf: (path) => `${path}-root`,
     });
@@ -203,7 +213,7 @@ describe("newWorktree", () => {
   });
 
   it("falls back to the resident project, in the stage form when the rail is hidden", () => {
-    const { actions, deps } = harness({ railVisible: () => false });
+    const { actions, deps } = harness({ barMode: () => "none", railVisible: () => false });
     actions.newWorktree();
     expect(deps.openStageWorktreeForm).toHaveBeenCalledWith("/repo");
     expect(deps.requestRailWorktreeForm).not.toHaveBeenCalled();

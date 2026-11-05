@@ -1,4 +1,11 @@
-import { FolderOpenIcon, GitForkIcon, Search01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
+import {
+  Add01Icon,
+  FolderOpenIcon,
+  GitBranchIcon,
+  GitForkIcon,
+  Search01Icon,
+  Tick02Icon,
+} from "@hugeicons/core-free-icons";
 import type { RefObject } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Chord } from "../ui/blocks/chord";
@@ -14,6 +21,14 @@ import {
 import { CommandBarProjectLogo } from "./command-bar-project-logo";
 import "./command-bar.css";
 
+/** One checkout of the current project's repository, as the menu lists it (LW-5). */
+export interface CommandBarCheckout {
+  readonly path: string;
+  readonly label: string;
+  /** The repository's main checkout: listed untagged, every other one is a `worktree`. */
+  readonly isMain: boolean;
+}
+
 export interface CommandBarProjectMenuProps {
   /** Every project, most recent first. */
   readonly projects: readonly CommandBarProject[];
@@ -22,6 +37,13 @@ export interface CommandBarProjectMenuProps {
   readonly onOpenFolder: () => void;
   readonly onNewWorktree: () => void;
   readonly openFolderKeys: readonly string[];
+  /** The current project's checkouts; none lists no section. */
+  readonly checkouts?: readonly CommandBarCheckout[];
+  /** The checkout the run lands in now. */
+  readonly checkoutPath?: string | null;
+  readonly onPickCheckout?: (path: string) => void;
+  /** Present while the destination is a new worktree: create it without launching. */
+  readonly onCreateOnly?: () => void;
   /** Escape, or a press outside the menu and its anchor. */
   readonly onClose: () => void;
   /** The chip that opened the menu: a press on it is the chip's to answer, not an outside press. */
@@ -141,6 +163,29 @@ export function CommandBarProjectMenu(props: CommandBarProjectMenuProps) {
           })
         )}
       </div>
+      {props.checkouts === undefined || props.checkouts.length === 0 ? null : (
+        <>
+          <div class="command-bar-menu__rule" role="separator" />
+          <div role="group" aria-label="Checkouts">
+            {props.checkouts.map((checkout) => (
+              <Button
+                key={checkout.path}
+                variant="ghost"
+                role="menuitem"
+                className="command-bar-menu__row"
+                aria-current={checkout.path === props.checkoutPath ? "true" : undefined}
+                onClick={() => props.onPickCheckout?.(checkout.path)}
+              >
+                <DeckIcon icon={GitBranchIcon} size={GLYPH_ROW} />
+                <span class="command-bar-menu__name">{checkout.label}</span>
+                {checkout.isMain ? null : (
+                  <span class="command-bar-menu__end command-bar__meta">worktree</span>
+                )}
+              </Button>
+            ))}
+          </div>
+        </>
+      )}
       <div class="command-bar-menu__rule" role="separator" />
       <Button variant="ghost" className="command-bar-menu__action" onClick={props.onOpenFolder}>
         <DeckIcon icon={FolderOpenIcon} size={GLYPH_ROW} />
@@ -153,6 +198,12 @@ export function CommandBarProjectMenu(props: CommandBarProjectMenuProps) {
         <DeckIcon icon={GitForkIcon} size={GLYPH_ROW} />
         New worktree…
       </Button>
+      {props.onCreateOnly === undefined ? null : (
+        <Button variant="ghost" className="command-bar-menu__action" onClick={props.onCreateOnly}>
+          <DeckIcon icon={Add01Icon} size={GLYPH_ROW} />
+          Create only
+        </Button>
+      )}
     </div>
   );
 }

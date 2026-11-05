@@ -1,0 +1,227 @@
+// @vitest-environment jsdom
+import { act } from "preact/test-utils";
+import { describe, expect, it, vi } from "vitest";
+import type { AgentOption } from "../lib/agent-catalog";
+import type { LaunchCommandChoices } from "../lib/launch-command";
+import { click, mount, press, settle } from "../ui/controls/preset-test-kit";
+import { CommandBar, type CommandBarProps } from "./command-bar";
+import type { BarWorktreeHost } from "./use-bar-worktrees";
+
+const AGENTS: AgentOption[] = [
+  { id: "claude", label: "Claude Code", detail: "claude", missing: false },
+  { id: "codex", label: "Codex", detail: "codex", missing: false },
+];
+const COMMANDS: Record<string, LaunchCommandChoices> = {
+  claude: { default: "claude", commands: ["claude"] },
+  codex: { default: "codex", commands: ["codex"] },
+};
+
+function host(over: Partial<BarWorktreeHost> = {}) {
+  return {
+    available: true,
+    inspect: vi.fn(async () => ({
+      ok: true as const,
+      defaultBranch: "main",
+      worktrees: [
+        {
+          path: "/w/deck",
+          branch: "main",
+          isMain: true,
+          dirtyCount: 0,
+          merged: true,
+          ahead: 0,
+          behind: 0,
+        },
+        {
+          path: "/w/deck-wt/feat-a",
+          branch: "feat-a",
+          isMain: false,
+          dirtyCount: 0,
+          merged: false,
+          ahead: 1,
+          behind: 0,
+        },
+      ],
+    })),
+    branches: vi.fn(async () => ({
+      ok: true as const,
+      defaultBranch: "main",
+      branches: [
+        { name: "main", hasWorktree: true },
+        { name: "feat-a", hasWorktree: true },
+        { name: "old-idea", hasWorktree: false },
+      ],
+    })),
+    create: vi.fn(async () => ({ ok: true as const, path: "/w/deck-worktrees/feat-new" })),
+    ...over,
+  } satisfies BarWorktreeHost;
+}
+
+function props(over: Partial<CommandBarProps> = {}) {
+  return {
+    projects: [{ path: "/w/deck", name: "deck", branch: "main", age: null }],
+    currentPath: "/w/deck",
+    repoPath: "/w/deck",
+    agents: AGENTS,
+    commands: COMMANDS,
+    defaultPick: ["codex"],
+    worktreeHost: host(),
+    onRun: vi.fn(),
+    onPickProject: vi.fn(),
+    onOpenFolder: vi.fn(),
+    onClone: vi.fn(),
+    onRetry: vi.fn(),
+    ...over,
+  } satisfies CommandBarProps;
+}
+
+const filter = (): HTMLInputElement =>
+  document.querySelector('input[aria-label="Filter agents or projects"]') as HTMLInputElement;
+const scope = (name: string): HTMLElement =>
+  document.querySelector(`.command-bar__scope[aria-label="${name}"]`) as HTMLElement;
+const kinds = (): string[] =>
+  [...document.querySelectorAll<HTMLElement>(".command-bar__hit")].map(
+    (el) => el.dataset.kind ?? "",
+  );
+const chipText = (): string => document.querySelector(".command-bar__project")?.textContent ?? "";
+const destination = (): string =>
+  document.querySelector(".command-bar__destination")?.textContent ?? "";
+const runButton = (): HTMLElement =>
+  document.querySelector("button.command-bar__run") as HTMLElement;
+
+async function type(value: string): Promise<void> {
+  await act(async () => {
+    filter().value = value;
+    filter().dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await settle();
+}
+
+describe("CommandBar worktree surface", () => {
+  it("turning Worktrees on lists only worktrees; turning it off lists nothing", async () => {
+    const view = await mount(<CommandBar {...props()} />);
+    expect(kinds()).toEqual([]);
+    await click(scope("Worktrees"));
+    expect(scope("Worktrees").getAttribute("aria-pressed")).toBe("true");
+    expect(kinds()).toEqual(["worktree", "worktree"]);
+    await click(scope("Worktrees"));
+    expect(kinds()).toEqual([]);
+    await view.unmount();
+  });
+
+  it("merges every group while a typed filter has no icon on", async () => {
+    const view = await mount(<CommandBar {...props()} />);
+    await type("feat");
+    expect(kinds()).toEqual(
+      ["worktree", "create-worktree"]
+        .filter((k) => k !== "create-worktree")
+        .concat("create-worktree"),
+    );
+    expect(kinds()).toContain("worktree");
+    await view.unmount();
+  });
+
+  it("Enter on a worktree row changes the chip and never runs", async () => {
+    const p = props();
+    const view = await mount(<CommandBar {...p} />);
+    await click(scope("Worktrees"));
+    await press(filter(), { key: "ArrowDown" });
+    await press(filter(), { key: "ArrowDown" });
+    await press(filter(), { key: "Enter" });
+    expect(p.onRun).not.toHaveBeenCalled();
+    expect(p.onPickProject).toHaveBeenCalledWith("/w/deck-wt/feat-a");
+    expect(chipText()).toContain("feat-a");
+    expect(kinds()).toEqual([]);
+    await view.unmount();
+  });
+
+  it("a typed new name offers a create row; Run then creates, retargets and launches", async () => {
+    const onPickProject = vi.fn();
+    const onRun = vi.fn();
+    const p = props({ onPickProject, onRun });
+    const view = await mount(<CommandBar {...p} />);
+    await click(scope("Worktrees"));
+    await type("feat-new");
+    expect(kinds()).toEqual(["create-worktree"]);
+    await press(filter(), { key: "Enter" });
+    expect(p.onRun).not.toHaveBeenCalled();
+    expect(chipText()).toContain("feat-new");
+    expect(chipText()).toContain("new");
+    expect(destination()).toBe("New worktree feat-new from main");
+
+    await click(runButton());
+    await settle();
+    expect(p.worktreeHost.create).toHaveBeenCalledWith({
+      repoPath: "/w/deck",
+      branch: "feat-new",
+      destPath: "/w/deck-worktrees/feat-new",
+    });
+    expect(p.onPickProject).toHaveBeenCalledWith("/w/deck-worktrees/feat-new");
+    expect(p.onRun).toHaveBeenCalledWith(["codex"]);
+    expect(onPickProject.mock.invocationCallOrder[0]).toBeLessThan(
+      onRun.mock.invocationCallOrder[0],
+    );
+    await view.unmount();
+  });
+
+  it("Create only creates and never launches", async () => {
+    const p = props();
+    const view = await mount(<CommandBar {...p} />);
+    await click(scope("Worktrees"));
+    await type("feat-new");
+    await press(filter(), { key: "Enter" });
+    await click(document.querySelector(".command-bar__create-only") as HTMLElement);
+    await settle();
+    expect(p.worktreeHost.create).toHaveBeenCalledOnce();
+    expect(p.onPickProject).toHaveBeenCalledWith("/w/deck-worktrees/feat-new");
+    expect(p.onRun).not.toHaveBeenCalled();
+    await view.unmount();
+  });
+
+  it("a failed creation shows its message, does not launch, and Retry tries again", async () => {
+    const create = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, error: "branch-exists" })
+      .mockResolvedValueOnce({ ok: true, path: "/w/deck-worktrees/feat-new" });
+    const p = props({ worktreeHost: host({ create }) });
+    const view = await mount(<CommandBar {...p} />);
+    await click(scope("Worktrees"));
+    await type("feat-new");
+    await press(filter(), { key: "Enter" });
+    await click(runButton());
+    await settle();
+    const alert = document.querySelector('[role="alert"]') as HTMLElement;
+    expect(alert.textContent).toContain("A branch with that name already exists");
+    expect(p.onRun).not.toHaveBeenCalled();
+    expect(p.onPickProject).not.toHaveBeenCalled();
+
+    await click(alert.querySelector("button") as HTMLElement);
+    await settle();
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(p.onRun).toHaveBeenCalledWith(["codex"]);
+    expect(p.onRetry).not.toHaveBeenCalled();
+    await view.unmount();
+  });
+
+  it("the chip menu lists checkouts tagged worktree and New worktree… focuses the filter", async () => {
+    const view = await mount(<CommandBar {...props()} />);
+    await click(document.querySelector(".command-bar__project") as HTMLElement);
+    await settle();
+    const items = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    expect(items.map((el) => el.textContent)).toEqual(["main", "feat-aworktree"]);
+    const actions = [...document.querySelectorAll<HTMLElement>(".command-bar-menu__action")];
+    await click(actions.find((el) => el.textContent?.includes("New worktree")) as HTMLElement);
+    expect(document.querySelector(".command-bar-menu")).toBeNull();
+    expect(document.activeElement).toBe(filter());
+    await view.unmount();
+  });
+
+  it("stays quiet when the host is unavailable", async () => {
+    const view = await mount(
+      <CommandBar {...props({ worktreeHost: host({ available: false }) })} />,
+    );
+    await click(scope("Worktrees"));
+    expect(kinds()).toEqual([]);
+    await view.unmount();
+  });
+});

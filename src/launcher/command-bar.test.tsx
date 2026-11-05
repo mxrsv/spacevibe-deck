@@ -225,16 +225,24 @@ describe("CommandBar filter", () => {
   it("lists matching projects under the bar, not the current one", async () => {
     const view = await mount(<CommandBar {...props()} />);
     await type(filter(), "de");
-    const hits = [...document.querySelectorAll(".command-bar__hit")].map((el) => el.textContent);
+    // The list also holds agents whose name matches ("Codex"); the projects are the ones asked for.
+    const hits = [...document.querySelectorAll('.command-bar__hit[data-kind="project"]')].map(
+      (el) => el.textContent,
+    );
     expect(hits.length).toBe(1);
     expect(hits[0]).toContain("academy");
     await view.unmount();
   });
 
-  it("Enter runs the first matching agent before any project", async () => {
+  // LW-4 (changed from "Enter runs the matching agent"): Enter on a result only picks it.
+  it("Enter picks the first matching agent without running, a second Enter on the empty field runs", async () => {
     const p = props();
     const view = await mount(<CommandBar {...p} />);
     await type(filter(), "amp");
+    await press(filter(), { key: "Enter" });
+    expect(p.onRun).not.toHaveBeenCalled();
+    expect(pressed()).toEqual(["Amp"]);
+    expect(filter().value).toBe("");
     await press(filter(), { key: "Enter" });
     expect(p.onRun).toHaveBeenCalledWith(["amp"]);
     expect(p.onPickProject).not.toHaveBeenCalled();

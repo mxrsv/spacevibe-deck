@@ -355,6 +355,8 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
   const stageLauncherChoice = useSignal<string | null>(null);
   /** A folder the launcher could not add, printed in the bar's failure line. */
   const stageLauncherNotice = useSignal<string | null>(null);
+  /** Counts the rail's Worktree presses the command bar answers by entering new-worktree mode. */
+  const stageBarWorktreeRequest = useSignal(0);
   const taskOperationFlight = useRef<Promise<LaunchTaskOutcome> | null>(null);
   const launchAttempt = useSignal<TaskLaunchAttempt | null>(null);
   const tabsRef = useRef<TabManager | null>(null);
@@ -1829,6 +1831,9 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
     railVisible: () => Boolean(sidebar && railAvailable && !effectiveSidebarCollapsed()),
     requestRailWorktreeForm: requestWorktreeForm,
     openStageWorktreeForm: (repo) => openStageForm("worktree", repo),
+    focusBarForWorktree: () => {
+      stageBarWorktreeRequest.value += 1;
+    },
   });
 
   /** A space a launch created for a folder is named for it and the agent (DL-35.3). */
@@ -3010,6 +3015,7 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
               onPickProject={pickStageLauncherProject}
               onOpenFolder={() => void openFolderFromStageLauncher()}
               onNewWorktree={newWorktreeFromStageLauncher}
+              newWorktreeRequest={stageBarWorktreeRequest.value}
               onClone={openCloneForm}
               onRetry={() => {
                 if (agentLaunchPage.failure.value === null) stageLauncherNotice.value = null;

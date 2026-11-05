@@ -1,25 +1,28 @@
 import {
   Alert02Icon,
   ArrowDown01Icon,
+  Add01Icon,
   CornerDownLeftIcon,
   Download04Icon,
   FolderOpenIcon,
   GitBranchIcon,
 } from "@hugeicons/core-free-icons";
-import { useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { AgentOption } from "../lib/agent-catalog";
 import type { LaunchCommandChoices } from "../lib/launch-command";
-import { AgentGlyph } from "../ui/controls/agent-glyph";
 import { Button } from "../ui/controls/button";
 import { DeckIcon, GLYPH_ROW } from "../ui/controls/deck-icon";
 import { Input } from "../ui/controls/input";
 import { Chord } from "../ui/blocks/chord";
 import { Kbd } from "../ui/controls/kbd";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/controls/tooltip";
+import { destinationFromRow } from "./bar-destination";
+import { buildBarResults, type BarRow } from "./bar-results";
+import { effectiveScopes, isListOpen, toggleScope, type BarScope } from "./bar-scopes";
+import { AgentChip } from "./command-bar-agent-chip";
 import {
-  barProjectHits,
-  enterAction,
   filterAgents,
+  reduceMenuKey,
   resolveDefaultPick,
   runnableIds,
   togglePick,
@@ -27,6 +30,14 @@ import {
 } from "./command-bar-model";
 import { CommandBarProjectLogo } from "./command-bar-project-logo";
 import { CommandBarProjectMenu } from "./command-bar-project-menu";
+import { BAR_RESULTS_ID, barRowId, CommandBarResults } from "./command-bar-results";
+import { CommandBarScopes } from "./command-bar-scopes";
+import { useBarDestination } from "./use-bar-destination";
+import {
+  DEFAULT_BAR_WORKTREE_HOST,
+  useBarWorktrees,
+  type BarWorktreeHost,
+} from "./use-bar-worktrees";
 import "./command-bar.css";
 
 const DEFAULT_OPEN_FOLDER_KEYS: readonly string[] = ["⌘", "O"];
@@ -59,12 +70,21 @@ export interface CommandBarProps {
   readonly onRun: (agentIds: readonly string[]) => void;
   readonly onPickProject: (path: string) => void;
   readonly onOpenFolder: () => void;
-  readonly onNewWorktree: () => void;
+  /** Told when the menu's New worktree… is pressed; the bar enters the mode by itself too. */
+  readonly onNewWorktree?: () => void;
   readonly onClone: () => void;
   readonly onRetry: () => void;
   /** Escape with nothing left to dismiss in the bar. */
   readonly onClose?: () => void;
+  /** The target project's repository root; null hides every worktree and branch row. */
+  readonly repoPath?: string | null;
+  /** A new value (not the first) puts the bar in new-worktree mode: scope on, filter focused. */
+  readonly newWorktreeRequest?: number;
+  /** The host calls behind worktrees; tests inject their own. */
+  readonly worktreeHost?: BarWorktreeHost;
 }
+
+const WORKTREE_ROWS: readonly BarRow["kind"][] = ["worktree", "branch", "create-worktree"];
 
 interface PickState {
   readonly key: string;
@@ -74,7 +94,8 @@ interface PickState {
 /** LCH-5: the start surface's one bar. */
 export function CommandBar(props: CommandBarProps) {
   const { agents, commands, projects, currentPath, firstRun = false } = props;
-  const pending = props.pending === true;
+  const repoPath = props.repoPath ?? null;
+  const host = props.worktreeHost ?? DEFAULT_BAR_WORKTREE_HOST;
   const active = props.active !== false;
   const current = projects.find((project) => project.path === currentPath) ?? null;
 
@@ -83,6 +104,8 @@ export function CommandBar(props: CommandBarProps) {
   const chip = useRef<HTMLElement>(null);
   const [query, setQuery] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
+  const [activeScopes, setActiveScopes] = useState<readonly BarScope[]>([]);
+  const [highlight, setHighlight] = useState<number | null>(null);
 
   // The pick restarts from the default whenever the target project or its default changes.
   const pickKey = `${currentPath ?? ""}|${props.defaultPick.join(",")}`;
@@ -92,26 +115,120 @@ export function CommandBar(props: CommandBarProps) {
   const stored = pickState?.key === pickKey ? pickState.ids.filter((id) => runnable.has(id)) : [];
   const picked = stored.length > 0 ? stored : defaults;
 
+  const scopes = effectiveScopes(activeScopes);
+  const listOpen = !firstRun && isListOpen(query, activeScopes);
+  const needsRepo =
+    menuOpen || (listOpen && (scopes.includes("worktrees") || scopes.includes("branches")));
+  const repo = useBarWorktrees(host, repoPath, needsRepo);
+  const dest = useBarDestination({
+    host,
+    currentPath,
+    currentBranch: current?.branch ?? null,
+    worktrees: repo.worktrees,
+    onPickProject: props.onPickProject,
+    onRun: props.onRun,
+    reload: repo.reload,
+  });
+  const pending = props.pending === true || dest.creating;
+
   // Only agents that can run: installing a missing one lives in Settings and on the launch page.
   const shownAgents = filterAgents(agents, commands, query).filter((agent) => !agent.missing);
-  const hits = barProjectHits(projects, query, currentPath);
+  const rows: readonly BarRow[] = listOpen
+    ? buildBarResults({
+        query,
+        scopes,
+        agents,
+        commands,
+        projects,
+        currentPath,
+        worktrees: repo.worktrees,
+        branches: repo.branches,
+        defaultBranch: repo.defaultBranch,
+        explicitScope: activeScopes.length > 0,
+      }).filter((row) => repoPath !== null || !WORKTREE_ROWS.includes(row.kind))
+    : [];
+  // Typing highlights the first row; an empty field highlights nothing until an arrow moves it.
+  const shown =
+    rows.length === 0
+      ? null
+      : highlight !== null
+        ? Math.min(highlight, rows.length - 1)
+        : query.trim() === ""
+          ? null
+          : 0;
   const canRun = !firstRun && !pending && picked.length > 0;
+  const newWorktree = dest.destination.kind === "new-worktree" ? dest.destination : null;
 
   useLayoutEffect(() => {
     if (active) (firstRun ? openField : filterField).current?.focus();
   }, [active, firstRun]);
 
+  function startNewWorktree(): void {
+    setMenuOpen(false);
+    // The create row lives in the Worktrees and Branches groups: make sure one is searched.
+    setActiveScopes((now) =>
+      now.length === 0 || now.includes("worktrees") || now.includes("branches")
+        ? now
+        : [...now, "worktrees"],
+    );
+    setHighlight(null);
+    filterField.current?.focus();
+  }
+
+  const requested = useRef(props.newWorktreeRequest ?? 0);
+  useEffect(() => {
+    const next = props.newWorktreeRequest ?? 0;
+    if (next === requested.current) return;
+    requested.current = next;
+    startNewWorktree();
+  }, [props.newWorktreeRequest]);
+
   const run = (ids: readonly string[]): void => {
     if (firstRun || pending || ids.length === 0) return;
-    props.onRun(ids);
+    void dest.execute("run", ids);
+  };
+
+  const createOnly = (): void => {
+    setMenuOpen(false);
+    if (!firstRun && !pending) void dest.execute("create-only", picked);
   };
 
   const pickProject = (path: string): void => {
     setMenuOpen(false);
     setQuery("");
+    setActiveScopes([]);
+    setHighlight(null);
     props.onPickProject(path);
     filterField.current?.focus();
   };
+
+  const chooseCheckout = (path: string): void => {
+    setMenuOpen(false);
+    dest.setDestination({ kind: "existing", path });
+    if (path !== currentPath) props.onPickProject(path);
+    filterField.current?.focus();
+  };
+
+  /** LW-4: a result only sets state; it never runs. */
+  function applyRow(row: BarRow): void {
+    const action = destinationFromRow(row, repoPath ?? "");
+    if (action.type === "pick-project") {
+      pickProject(action.path);
+      return;
+    }
+    if (action.type === "pick-agent") {
+      if (agents.find((agent) => agent.id === action.id)?.missing === true) return;
+      setPickState({ key: pickKey, ids: togglePick(picked, action.id, false) });
+    } else if (action.destination.kind === "existing") {
+      chooseCheckout(action.destination.path);
+    } else {
+      dest.setDestination(action.destination);
+    }
+    setQuery("");
+    setActiveScopes([]);
+    setHighlight(null);
+    filterField.current?.focus();
+  }
 
   function onKeyDown(event: KeyboardEvent): void {
     if (event.isComposing || event.defaultPrevented) return;
@@ -119,8 +236,20 @@ export function CommandBar(props: CommandBarProps) {
       // The project menu answers its own Escape first (it stops the event), so this one is the bar's.
       event.preventDefault();
       event.stopPropagation();
+      setHighlight(null);
       if (query !== "") setQuery("");
       else props.onClose?.();
+      return;
+    }
+    if (
+      (event.key === "ArrowDown" || event.key === "ArrowUp") &&
+      event.target === filterField.current &&
+      rows.length > 0
+    ) {
+      event.preventDefault();
+      setHighlight(
+        reduceMenuKey(shown ?? (event.key === "ArrowDown" ? -1 : 0), event.key, rows.length).index,
+      );
       return;
     }
     if (event.key !== "Enter") return;
@@ -129,11 +258,13 @@ export function CommandBar(props: CommandBarProps) {
       return;
     }
     event.preventDefault();
-    const action = enterAction(query, agents, commands, hits);
-    if (action.kind === "run-agent") run([action.agentId]);
-    else if (action.kind === "pick-project") pickProject(action.path);
+    const row = shown === null ? undefined : rows[shown];
+    if (row !== undefined) applyRow(row);
     else run(picked);
   }
+
+  const branchText = dest.chip.branchLabel;
+  const failure = dest.createError ?? props.failure;
 
   return (
     <section
@@ -174,10 +305,11 @@ export function CommandBar(props: CommandBarProps) {
             >
               {current === null ? null : <CommandBarProjectLogo path={current.path} />}
               <span class="command-bar__project-name">{current?.name ?? "Project"}</span>
-              {current?.branch ? (
+              {branchText !== null ? (
                 <span class="command-bar__branch command-bar__meta">
                   <DeckIcon icon={GitBranchIcon} size={GLYPH_ROW} />
-                  <span class="command-bar__branch-name">{current.branch}</span>
+                  <span class="command-bar__branch-name">{branchText}</span>
+                  {dest.chip.isNew ? <span class="command-bar__branch-new">· new</span> : null}
                 </span>
               ) : null}
               <DeckIcon icon={ArrowDown01Icon} size={GLYPH_ROW} class="command-bar__caret-mark" />
@@ -186,13 +318,45 @@ export function CommandBar(props: CommandBarProps) {
               ref={filterField}
               framed
               className="command-bar__filter"
+              role="combobox"
               aria-label="Filter agents or projects"
+              aria-expanded={rows.length > 0}
+              aria-controls={rows.length > 0 ? BAR_RESULTS_ID : undefined}
+              aria-activedescendant={shown === null ? undefined : barRowId(rows[shown])}
               placeholder="Filter agents or projects"
               value={query}
               autocomplete="off"
               spellcheck={false}
-              onInput={(event: Event) => setQuery((event.target as HTMLInputElement).value)}
+              onInput={(event: Event) => {
+                setQuery((event.target as HTMLInputElement).value);
+                setHighlight(null);
+              }}
             />
+            <CommandBarScopes
+              active={activeScopes}
+              onToggle={(scope) => {
+                setActiveScopes(toggleScope(activeScopes, scope));
+                setHighlight(null);
+              }}
+            />
+            {newWorktree === null ? null : (
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      variant="secondary"
+                      className="command-bar__create-only"
+                      aria-label="Create only"
+                      disabled={pending}
+                      onClick={createOnly}
+                    />
+                  }
+                >
+                  <DeckIcon icon={Add01Icon} size={GLYPH_ROW} />
+                </TooltipTrigger>
+                <TooltipContent>Create only</TooltipContent>
+              </Tooltip>
+            )}
             <Tooltip>
               <TooltipTrigger
                 render={
@@ -216,14 +380,22 @@ export function CommandBar(props: CommandBarProps) {
                 currentPath={currentPath}
                 anchorRef={chip}
                 openFolderKeys={props.openFolderKeys ?? DEFAULT_OPEN_FOLDER_KEYS}
+                checkouts={repo.worktrees.map((entry) => ({
+                  path: entry.path,
+                  label: entry.branch ?? entry.path.split("/").filter(Boolean).pop() ?? entry.path,
+                  isMain: entry.isMain,
+                }))}
+                checkoutPath={dest.destination.kind === "existing" ? dest.destination.path : null}
+                onPickCheckout={chooseCheckout}
+                onCreateOnly={newWorktree === null ? undefined : createOnly}
                 onPick={pickProject}
                 onOpenFolder={() => {
                   setMenuOpen(false);
                   props.onOpenFolder();
                 }}
                 onNewWorktree={() => {
-                  setMenuOpen(false);
-                  props.onNewWorktree();
+                  startNewWorktree();
+                  props.onNewWorktree?.();
                 }}
                 onClose={() => {
                   setMenuOpen(false);
@@ -234,25 +406,12 @@ export function CommandBar(props: CommandBarProps) {
           </>
         )}
       </div>
-      {hits.length === 0 ? null : (
-        <div class="command-bar__hits">
-          {hits.map((project, at) => (
-            <Button
-              key={project.path}
-              variant="ghost"
-              className="command-bar__hit"
-              data-first={at === 0 ? "" : undefined}
-              onClick={() => pickProject(project.path)}
-            >
-              <CommandBarProjectLogo path={project.path} />
-              {project.name}
-              {project.age === null ? null : (
-                <span class="command-bar__hit-age command-bar__meta">{project.age}</span>
-              )}
-            </Button>
-          ))}
-        </div>
-      )}
+      <CommandBarResults
+        rows={rows}
+        highlighted={shown}
+        onHighlight={setHighlight}
+        onApply={applyRow}
+      />
       <div class="command-bar__chips" data-off={firstRun ? "" : undefined}>
         {shownAgents.map((agent) => (
           <AgentChip
@@ -271,18 +430,35 @@ export function CommandBar(props: CommandBarProps) {
           <Kbd>⇧</Kbd> adds
         </span>
       </div>
-      {props.failure ? (
+      {failure ? (
         <div class="command-bar__failure" role="alert">
           <DeckIcon icon={Alert02Icon} size={GLYPH_ROW} />
-          <span class="command-bar__failure-text">{props.failure}</span>
-          <Button size="sm" variant="secondary" disabled={pending} onClick={props.onRetry}>
+          <span class="command-bar__failure-text">{failure}</span>
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={pending}
+            onClick={() => {
+              if (dest.createError === null || !dest.retry()) props.onRetry();
+            }}
+          >
             Retry
           </Button>
         </div>
       ) : null}
       {firstRun || current === null ? null : (
         <p class="command-bar__destination">
-          {props.beside ? (
+          {newWorktree !== null ? (
+            <>
+              New worktree <b>{newWorktree.branch}</b>
+              {newWorktree.base === null ? null : (
+                <>
+                  {" "}
+                  from <b>{newWorktree.base}</b>
+                </>
+              )}
+            </>
+          ) : props.beside ? (
             <>
               Beside <b>{props.beside}</b>
             </>
@@ -294,61 +470,5 @@ export function CommandBar(props: CommandBarProps) {
         </p>
       )}
     </section>
-  );
-}
-
-interface AgentChipProps {
-  readonly agent: AgentOption;
-  readonly on: boolean;
-  readonly disabled: boolean;
-  /** The exact command a press of this agent types now. */
-  readonly command: string | null;
-  readonly onPress: (additive: boolean) => void;
-  /** Double-click: run this agent alone, as `Run` would with it picked. */
-  readonly onOpen: () => void;
-}
-
-/** Icon-only and muted until picked; a picked chip carries its name. */
-function AgentChip({ agent, on, disabled, command, onPress, onOpen }: AgentChipProps) {
-  const glyph = (
-    <>
-      <AgentGlyph
-        agent={agent.id.startsWith("custom:") ? agent.label : agent.id}
-        className="command-bar__glyph"
-      />
-      <span class="command-bar__chip-name" aria-hidden={on ? undefined : "true"}>
-        {agent.label}
-      </span>
-    </>
-  );
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            size="lg"
-            variant="secondary"
-            className="command-bar__chip"
-            data-on={on ? "" : undefined}
-            aria-pressed={on}
-            aria-label={agent.label}
-            disabled={disabled}
-            onClick={(event: MouseEvent) => onPress(event.shiftKey)}
-            // Shift keeps one meaning, add or remove: two shift-clicks toggle twice, so they never run.
-            onDblClick={(event: MouseEvent) => {
-              if (!event.shiftKey) onOpen();
-            }}
-          />
-        }
-      >
-        {glyph}
-      </TooltipTrigger>
-      <TooltipContent>
-        <span class="command-bar__tip">
-          <code class="command-bar__command">{command ?? agent.label}</code>
-          <span class="command-bar__tip-hint">Double-click to run</span>
-        </span>
-      </TooltipContent>
-    </Tooltip>
   );
 }

@@ -49,6 +49,8 @@ export interface StageLauncherActionDeps {
   railVisible(): boolean;
   requestRailWorktreeForm(repo: string | null): void;
   openStageWorktreeForm(repo: string | null): void;
+  /** With the command bar showing, the bar is the one home for a new worktree (LW-1). */
+  focusBarForWorktree(): void;
 }
 
 export interface StageLauncherActions {
@@ -110,8 +112,13 @@ export function createStageLauncherActions(deps: StageLauncherActionDeps): Stage
       else deps.focusBar();
     },
 
-    // The rail's popover while the rail is on screen, else the stage's own form.
+    // The command bar while it shows; else the rail's popover while the rail is on screen,
+    // else the stage's own form.
     newWorktree() {
+      if (deps.barMode() !== "none") {
+        deps.focusBarForWorktree();
+        return;
+      }
       const repo = deps.repoRootOf(deps.requestPath() ?? deps.residentPath());
       if (deps.railVisible()) deps.requestRailWorktreeForm(repo);
       else deps.openStageWorktreeForm(repo);

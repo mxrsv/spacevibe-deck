@@ -1,0 +1,117 @@
+import { useRef, useState } from "preact/hooks";
+import { suggestWorktreeDest } from "../lib/worktree-path";
+import { worktreeErrorCopy } from "../open-board/open-board-worktree-form";
+import {
+  planRun,
+  describeDestinationChip,
+  type Destination,
+  type RunMode,
+} from "./bar-destination";
+import type { CleanupWorktree } from "./bar-cleanup";
+import type { BarWorktreeHost } from "./use-bar-worktrees";
+
+export interface BarDestinationArgs {
+  readonly host: BarWorktreeHost;
+  readonly currentPath: string | null;
+  readonly currentBranch: string | null;
+  readonly worktrees: readonly CleanupWorktree[];
+  /** Aims the bar at a project and puts it on the rail when the rail lacks it. */
+  readonly onPickProject: (path: string) => void;
+  readonly onRun: (agentIds: readonly string[]) => void;
+  readonly reload: () => void;
+}
+
+export interface BarDestination {
+  readonly destination: Destination;
+  setDestination(next: Destination): void;
+  readonly creating: boolean;
+  /** Short human message for the last failed creation, else null. */
+  readonly createError: string | null;
+  /** The chip's branch text, or null when the checkout has no branch to show. */
+  readonly chip: { readonly branchLabel: string | null; readonly isNew: boolean };
+  /** Run (create, retarget, launch) or Create only, as planRun orders. */
+  execute(mode: RunMode, agentIds: readonly string[]): Promise<void>;
+  /** Repeats the last failed creation. False when there is none. */
+  retry(): boolean;
+}
+
+interface Chosen {
+  /** The project the choice was made for: a different project drops it. */
+  readonly key: string | null;
+  readonly destination: Destination;
+}
+
+/** LW-5: the bar's destination (an existing checkout, or a worktree the run creates first). */
+export function useBarDestination(args: BarDestinationArgs): BarDestination {
+  const { host, currentPath, worktrees } = args;
+  const [chosen, setChosen] = useState<Chosen | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const last = useRef<{ mode: RunMode; ids: readonly string[] } | null>(null);
+
+  const destination: Destination =
+    chosen !== null && chosen.key === currentPath
+      ? chosen.destination
+      : { kind: "existing", path: currentPath ?? "" };
+
+  // An existing checkout other than the aimed project reads its own branch.
+  const branch =
+    destination.kind === "existing" && destination.path !== currentPath
+      ? (worktrees.find((entry) => entry.path === destination.path)?.branch ?? null)
+      : args.currentBranch;
+  const described = describeDestinationChip(destination, { branch });
+  const chip = {
+    isNew: described.isNew,
+    branchLabel: !described.isNew && branch === null ? null : described.branchLabel,
+  };
+
+  async function execute(mode: RunMode, agentIds: readonly string[]): Promise<void> {
+    const plan = planRun(destination, mode, agentIds);
+    if (destination.kind !== "new-worktree") {
+      if (plan.steps.includes("launch")) args.onRun(agentIds);
+      return;
+    }
+    if (!plan.steps.includes("create-worktree") || creating) return;
+    last.current = { mode, ids: agentIds };
+    setCreating(true);
+    setCreateError(null);
+    let result;
+    try {
+      result = await host.create({
+        repoPath: destination.repoPath,
+        branch: destination.branch,
+        destPath: suggestWorktreeDest(destination.repoPath, destination.branch),
+      });
+    } catch {
+      result = { ok: false, error: "unknown" } as const;
+    }
+    setCreating(false);
+    if (!result.ok) {
+      setCreateError(worktreeErrorCopy(result.error));
+      return;
+    }
+    last.current = null;
+    args.reload();
+    // The new checkout joins the rail and becomes the target before the agents start in it.
+    args.onPickProject(result.path);
+    setChosen({ key: currentPath, destination: { kind: "existing", path: result.path } });
+    if (plan.steps.includes("launch")) args.onRun(agentIds);
+  }
+
+  return {
+    destination,
+    setDestination: (next) => {
+      setCreateError(null);
+      setChosen({ key: currentPath, destination: next });
+    },
+    creating,
+    createError,
+    chip,
+    execute,
+    retry: () => {
+      if (last.current === null) return false;
+      void execute(last.current.mode, last.current.ids);
+      return true;
+    },
+  };
+}

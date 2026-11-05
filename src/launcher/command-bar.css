@@ -153,11 +153,62 @@
   height: 36px;
   padding: 0 10px;
 }
-.command-bar__hit[data-first] {
+.command-bar__hit[data-highlighted] {
   background: color-mix(in oklch, var(--foreground) 6%, transparent);
+  color: var(--text-primary);
+}
+.command-bar__hit-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.command-bar__hit-glyph {
+  width: var(--icon-16);
+  height: var(--icon-16);
+  flex: none;
 }
 .command-bar__hit-age {
   margin-left: auto;
+}
+
+/* The four scope toggles at the filter's right edge: secondary look, lit when on (LW-2). */
+.command-bar__scopes {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+.command-bar .command-bar__scope {
+  background: transparent;
+  color: var(--command-bar-ink-3);
+}
+.command-bar .command-bar__scope:hover,
+.command-bar .command-bar__scope:focus-visible {
+  background: var(--state-hover-bg);
+  color: var(--text-primary);
+}
+.command-bar .command-bar__scope[data-on] {
+  background: var(--command-bar-chip);
+  color: var(--text-primary);
+}
+.command-bar .command-bar__scope[data-on]:focus-visible,
+.command-bar .command-bar__scope[data-on]:hover {
+  background: color-mix(in srgb, var(--chrome-2), var(--text-primary) 3%);
+}
+.command-bar .command-bar__scope:disabled {
+  opacity: var(--state-disabled-opacity);
+}
+
+/* Create only: a square 32 beside Run, the same size and inset (LW-5). */
+.command-bar__create-only {
+  flex: none;
+  width: var(--control-h-32);
+  padding: 0;
+}
+.command-bar__branch-new {
+  flex: none;
+  white-space: nowrap;
 }
 
 /* Agent chips. */
