@@ -13,8 +13,8 @@ import { TOOLBAR_GROUP_ORDER, type ToolbarGroup, type ToolbarItem } from "./tool
 
 /** `.iconbtn` — one icon control, the 28 icon box (RCP-4), geometry owned by `styles.css`. */
 export const TOOLBAR_CONTROL_WIDTH = 28;
-/** `.ftoolbar` gap between any two adjacent units. */
-export const TOOLBAR_GAP = 3;
+/** `.ftoolbar` gap between any two adjacent units: `--space-4` (RCP-6). */
+export const TOOLBAR_GAP = 4;
 /** `.tabbar__sep` — the 4 of space that, with the toolbar's gaps, parts two groups by 8 (RCP-12). */
 export const TOOLBAR_SEPARATOR_WIDTH = 4;
 

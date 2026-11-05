@@ -445,11 +445,13 @@ describe("needs-you chip wiring", () => {
       source.indexOf("/>\n  );", source.indexOf("<DeckToolbar")),
     );
     expect(toolbar).toContain("<AttentionStripChip onFocusPane={focusRailPane} />");
-    // The flush stage's bar replaces it with the "N need you" pill, in sidebar mode only.
-    expect(toolbar).toContain("sidebar && stageAttentionPillEnabled() ? null");
-    expect(source).toContain(
+    // The flush stage's bar replaces it with the "N need you" pill, in sidebar mode only, and in
+    // the same slot so the toolbar reads bell, servers, open-in-app, more (MPR-4).
+    expect(toolbar).toContain("sidebar && stageAttentionPillEnabled() ? (");
+    expect(toolbar).toContain(
       "<StageAttentionPill onFocusPane={focusRailPane} onSelectTab={selectTab} />",
     );
+    expect(source.split("<StageAttentionPill").length - 1).toBe(1);
     // `focusRailPane` is the preflighted `activateForAttention` — never the
     // global `focusNextAttention`, which would pick the loudest pane instead.
     const focus = source.slice(
@@ -458,6 +460,35 @@ describe("needs-you chip wiring", () => {
     );
     expect(focus).toContain("activateForAttention(index, paneId)");
     expect(focus).not.toContain("focusNextAttention");
+  });
+});
+
+describe("dock toggle wiring (MPR-4)", () => {
+  const source = readFileSync("src/ui/app.tsx", "utf8");
+  const open = source.indexOf('<div class="stage__strip-actions">');
+  const actions = source.slice(open, source.indexOf("</div>", open));
+
+  it("ends the flush stage's toolbar in both dock states, pressed while the dock is painted open", () => {
+    expect(actions.indexOf("{chromeActions}")).toBeGreaterThan(-1);
+    expect(actions.indexOf("{chromeActions}")).toBeLessThan(actions.indexOf("<DockToggle"));
+    expect(actions).toContain("flushDockToggle && !dockState.boardOpen");
+    expect(actions).toContain("open={dockPainted}");
+  });
+
+  it("hangs the Prompt Board popover from More once a collapsed project rail hides its foot", () => {
+    const onScreen = source.slice(
+      source.indexOf("const railToolsOnScreen"),
+      source.indexOf("const railToolProps"),
+    );
+    expect(onScreen).toContain("railToolsMounted");
+    expect(onScreen).toContain("effectiveSidebarCollapsed() && projectRailEnabled()");
+    // One renderer at a time: the rail's foot loses the popover exactly when More gains it.
+    expect(source).toContain("promptPopover: railToolsOnScreen ? promptPopover : undefined");
+    expect(source).toContain("railToolsMounted={railToolsOnScreen}");
+  });
+
+  it("leaves the shipped strip's closed-only toggle where it was", () => {
+    expect(source).toContain("{!flushDockToggle && stripDockToggle ? (");
   });
 });
 

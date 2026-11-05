@@ -1,15 +1,15 @@
 /* ── DL-27.26: the strip's needs-you chip and its popover ─────────────────
-   `AttentionChip` and `AttentionPopover` (`src/ui/attention/`). The chip prints
-   how many panes are `asked` or `failed` — a red dot when any failed, the
-   `--status-unread` yellow otherwise (DL-3.2, DL-27.3) — and is absent at zero.
+   `AttentionChip` and `AttentionPopover` (`src/ui/attention/`). The chip is a bell and
+   the number of panes that are `asked` or `failed` — the needs-you ink, red ink when
+   any failed (DL-3.2, DL-27.3) — and is absent at zero.
    It opens a DL-13.1 popover of exactly those panes as DL-13.8 two-line rows.
 
    Weights are 400 and 600 only, the two static Windows faces, so nothing here
    needs a `.window--windows` line (21-windows-weights.css). Transitions are
    declared under `no-preference` and so do not exist under reduced motion
-   (DL-1.5, DL-35.4). Nothing animates: no ripple on the dot, because this is a
-   count to be read and not a mark to be noticed — the rail's `asked` mark
-   already radiates (DL-27.3), and DL-1.2's exception does not cross to it. ── */
+   (DL-1.5, DL-35.4). Nothing animates: this is a count to be read and not a mark
+   to be noticed — the rail's `asked` mark already radiates (DL-27.3), and
+   DL-1.2's exception does not cross to it. ── */
 
 .attn-chip-slot {
   display: inline-flex;
@@ -19,44 +19,12 @@
 /* DL-21.8: a control whose whole job is to toggle a surface paints no active
    state — the popover is the readout — so there is hover (focus paints the same,
    CMP-11) and deliberately no `[aria-expanded="true"]` rule. `aria-expanded` still carries
-   the state for a screen reader. */
+   the state for a screen reader. The look is the shared `Chip` (MPR-4); this rule only keeps
+   the chip out of the strip's window-drag region, which exempts buttons and says so here for
+   the one place the exemption must not depend on a selector list. */
 .attn-chip {
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 24px;
-  min-width: 24px;
-  padding: 0 8px;
-  border: none;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--text-muted);
-  font: 600 var(--type-meta) / 1 var(--ui-font);
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
-  /* The strip is a window-drag region; buttons are exempt there, and this says
-     it for the one place the exemption must not depend on a selector list. */
   -webkit-app-region: no-drag;
-}
-
-.attn-chip:hover,
-.attn-chip:focus-visible {
-  outline: none;
-  background: var(--state-hover-bg);
-  color: var(--text-primary);
-}
-
-.attn-chip__dot {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--status-unread);
-}
-
-.attn-chip[data-tone="failed"] .attn-chip__dot {
-  background: var(--red);
+  font-variant-numeric: tabular-nums;
 }
 
 /* ── the popover ── */
@@ -216,7 +184,6 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .attn-chip,
   .attn-row {
     transition:
       background var(--duration) var(--ease),

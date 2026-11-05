@@ -73,6 +73,30 @@ describe("DockToggle", () => {
     expect(control().getAttribute("aria-describedby")).toBe(tip?.id);
   });
 
+  // The dock's header and the flush stage's toolbar mount one control each while the dock is open.
+  it("gives each mount its own tooltip id, so each button describes itself", () => {
+    act(() =>
+      render(
+        <>
+          <DockToggle open onToggle={vi.fn()} />
+          <DockToggle open onToggle={vi.fn()} />
+        </>,
+        host,
+      ),
+    );
+    const [first, second] = [...host.querySelectorAll<HTMLButtonElement>("button.iconbtn")];
+    act(() => {
+      first.dispatchEvent(new Event("pointerenter", { bubbles: true }));
+      second.dispatchEvent(new Event("pointerenter", { bubbles: true }));
+    });
+
+    const tips = [...document.querySelectorAll<HTMLElement>('[role="tooltip"]')];
+    expect(tips).toHaveLength(2);
+    expect(tips[0].id).not.toBe(tips[1].id);
+    expect(first.getAttribute("aria-describedby")).toBe(tips[0].id);
+    expect(second.getAttribute("aria-describedby")).toBe(tips[1].id);
+  });
+
   // RCP-4: the glyph follows its box, 16 in the 28 icon box by default. The size is a PROP,
   // not a read of `open`.
   it("draws the 28 box's 16 glyph by default and a smaller step when a mount asks", () => {

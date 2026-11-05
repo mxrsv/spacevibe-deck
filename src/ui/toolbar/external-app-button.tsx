@@ -1,10 +1,19 @@
 import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { Fragment } from "preact";
+import { useRef, useState } from "preact/hooks";
 import { ActionTooltip, useTooltipVisibility } from "../controls/action-tooltip";
 import { DeckIcon, GLYPH_INLINE } from "../controls/deck-icon";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGap,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "../controls/dropdown-menu";
 import { groupExternalApps, type ExternalAppChoice } from "../../links/external-app-choices";
+import { StageMenuGuard } from "./toolbar-overflow-menu";
 import type { ExternalAppId } from "../../lib/external-app-catalog";
-import type { MenuAnchor } from "./toolbar-overflow-menu";
 
 /**
  * The external-app control: an icon that opens the active workspace, and a
@@ -23,10 +32,11 @@ import type { MenuAnchor } from "./toolbar-overflow-menu";
  * brand marks arriving as image assets. What is new is the SOURCE — an icon supplied
  * by the user's machine at runtime rather than by the repo — which is why the
  * fallback matters: an icon that could not be read leaves the label to carry
- * the control, and no authored logo stands in for it.
+ * the control, and no authored logo stands in for it. The mock draws a generic arrow here as a
+ * stand-in (P18): the target app's own icon is the decision.
+ *
+ * The picker is the shared dropdown menu (RCP-21), the chosen app marked by its trailing check.
  */
-
-const MENU_OFFSET = 6;
 
 interface ExternalAppButtonProps {
   readonly choices: readonly ExternalAppChoice[];
@@ -53,40 +63,10 @@ export function ExternalAppButton({
   onSelect,
 }: ExternalAppButtonProps) {
   const openRef = useRef<HTMLButtonElement>(null);
-  const caretRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const [menu, setMenu] = useState<MenuAnchor | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
   const tooltip = useTooltipVisibility();
 
   const current = choices.find((choice) => choice.id === selected) ?? choices[0] ?? null;
-
-  useEffect(() => {
-    if (menu === null) {
-      return;
-    }
-    const onPointerDown = (event: PointerEvent): void => {
-      const target = event.target as Node;
-      if (
-        menuRef.current?.contains(target) !== true &&
-        caretRef.current?.contains(target) !== true
-      ) {
-        setMenu(null);
-      }
-    };
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        setMenu(null);
-        caretRef.current?.focus();
-      }
-    };
-    document.addEventListener("pointerdown", onPointerDown, true);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown, true);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [menu]);
 
   if (current === null) {
     // Nothing installed, or a host that cannot answer — the control is absent
@@ -97,22 +77,7 @@ export function ExternalAppButton({
   const reason = workspacePath === null ? "No workspace is open on this tab" : null;
   const label = `Open in ${current.label}`;
   const tooltipId = "action-tip-external-app";
-  const showTooltip = tooltip.anchor !== null && menu === null;
-
-  const toggleMenu = (): void => {
-    if (menu !== null) {
-      setMenu(null);
-      return;
-    }
-    const rect = caretRef.current?.getBoundingClientRect();
-    if (rect === undefined) {
-      return;
-    }
-    setMenu({
-      right: Math.max(0, window.innerWidth - rect.right),
-      top: rect.bottom + MENU_OFFSET,
-    });
-  };
+  const showTooltip = tooltip.anchor !== null && !menuOpen;
 
   return (
     <span class="ftoolbar__slot extapp">
@@ -140,17 +105,39 @@ export function ExternalAppButton({
       >
         <AppMark choice={current} />
       </button>
-      <button
-        ref={caretRef}
-        type="button"
-        class="iconbtn extapp__caret"
-        aria-label="Choose which app opens a path"
-        aria-haspopup="menu"
-        aria-expanded={menu !== null}
-        onClick={toggleMenu}
-      >
-        <DeckIcon icon={ArrowDown01Icon} size={GLYPH_INLINE} />
-      </button>
+      <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+        <DropdownMenuTrigger
+          render={
+            <button
+              type="button"
+              class="iconbtn extapp__caret"
+              aria-label="Choose which app opens a path"
+            />
+          }
+        >
+          <DeckIcon icon={ArrowDown01Icon} size={GLYPH_INLINE} />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="stage-menu">
+          <StageMenuGuard />
+          <DropdownMenuRadioGroup
+            value={current.id}
+            onValueChange={(id: unknown) => onSelect(id as ExternalAppId)}
+          >
+            {groupExternalApps(choices).map((view, index) => (
+              <Fragment key={view.group}>
+                {index > 0 && <DropdownMenuGap />}
+                {view.items.map((choice) => (
+                  // A radio row keeps the menu open by default; a choice here is done, so it closes.
+                  <DropdownMenuRadioItem key={choice.id} value={choice.id} closeOnClick>
+                    <AppMark choice={choice} />
+                    <span className="stage-menu__label">{choice.label}</span>
+                  </DropdownMenuRadioItem>
+                ))}
+              </Fragment>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
       {showTooltip && tooltip.anchor !== null && (
         <ActionTooltip
           id={tooltipId}
@@ -159,38 +146,6 @@ export function ExternalAppButton({
           reason={reason}
           anchor={tooltip.anchor}
         />
-      )}
-      {menu !== null && (
-        <div
-          ref={menuRef}
-          class="toolbar-menu"
-          role="menu"
-          aria-label="Open with"
-          style={{ right: `${menu.right}px`, top: `${menu.top}px` }}
-        >
-          {groupExternalApps(choices).map((view, index) => (
-            <div key={view.group} class="toolbar-menu__group">
-              {index > 0 && <span class="toolbar-menu__sep" aria-hidden="true" />}
-              {view.items.map((choice) => (
-                <button
-                  key={choice.id}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={choice.id === current.id}
-                  class={`toolbar-menu__row ${choice.id === current.id ? "is-active" : ""}`}
-                  onClick={() => {
-                    onSelect(choice.id);
-                    setMenu(null);
-                    caretRef.current?.focus();
-                  }}
-                >
-                  <AppMark choice={choice} />
-                  <span class="toolbar-menu__label">{choice.label}</span>
-                </button>
-              ))}
-            </div>
-          ))}
-        </div>
       )}
     </span>
   );

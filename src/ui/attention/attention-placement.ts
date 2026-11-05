@@ -5,8 +5,8 @@
  * Computed from the chip's rect alone, before the surface has painted, because
  * the popover moves focus into its first row the moment it mounts and a surface
  * that is still `visibility: hidden` while it waits to be measured cannot take
- * focus. That works because the width is fixed: `ToolbarOverflowMenu` anchors
- * the same way, by its `right` and `top` (DL-13.1).
+ * focus. That works because the width is fixed: the surface is placed by its `right` and
+ * `top` (DL-13.1).
  */
 
 /**

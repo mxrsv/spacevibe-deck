@@ -1,137 +1,137 @@
-import { useEffect, useRef } from "preact/hooks";
-import { ListIcon, RAIL_ICON } from "../controls/deck-icon";
+import { MoreHorizontalIcon } from "@hugeicons/core-free-icons";
+import { Fragment, type ComponentChildren } from "preact";
+import { useRef, useState } from "preact/hooks";
+import {
+  ActionTooltip,
+  tooltipTriggerProps,
+  useTooltipVisibility,
+} from "../controls/action-tooltip";
+import { Button } from "../controls/button";
+import { DeckIcon, GLYPH_FEATURE, ListIcon, RAIL_ICON } from "../controls/deck-icon";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGap,
+  DropdownMenuItem,
+  DropdownMenuShortcut,
+  DropdownMenuTrigger,
+} from "../controls/dropdown-menu";
+import { Kbd } from "../controls/kbd";
+import { useStageOverlayFlag } from "../worktree-card-menus";
 import { groupToolbarItems } from "./toolbar-overflow";
 import { isUnavailable, unavailableReason, type ToolbarItem } from "./toolbar-item";
 
 /**
- * Where the actions the bar could not fit go.
+ * The `More` control and the menu it opens: the pane actions, a gap, then Browser, Prompts and
+ * Settings (MPR-4, `stage.html:138-158`).
  *
- * It is a popover made of rows (DL-13.1, DL-13.3), not a second toolbar: an
- * action that overflows keeps its icon, its label, its chord and its state,
- * and gains the words the bar had no room for. Group order survives the move —
- * the hairline between groups is the same boundary the bar draws vertically.
+ * It is the shared dropdown menu (RCP-21): 240 wide, 32 rows 2 apart, 4 inset, on `--popover-bg` at
+ * `--elev-1`, with each chord as one badge (RCP-13). A row keeps its icon, its name, its chord and
+ * its command path; an action that cannot run shows its reason in the chord's place and does not
+ * activate. Groups part by an 8 gap, not a line (RCP-12). The menu paints no state on a toggle's
+ * row: the surface it opens is the readout (DL-21.8).
  */
 
-/** Viewport coordinates: the menu hangs from the trigger's bottom-right. */
-export interface MenuAnchor {
-  readonly right: number;
-  readonly top: number;
-}
-
-interface OverflowMenuProps {
+interface ToolbarMoreMenuProps {
+  /** Pinned actions first, then whatever the width pushed out of the bar. */
   readonly items: readonly ToolbarItem[];
-  readonly anchor: MenuAnchor;
-  /** The `More` button — its own click toggles, so it must not close us too. */
-  readonly triggerEl: HTMLElement | null;
-  readonly onClose: () => void;
+  /**
+   * A surface anchored to the trigger while open — the Prompt Board popover, when its row lives in
+   * the menu. The row that opened it is gone by then, so the trigger is what is left to hang it from.
+   */
+  readonly anchored?: ComponentChildren;
 }
 
-export function ToolbarOverflowMenu({ items, anchor, triggerEl, onClose }: OverflowMenuProps) {
-  const rootRef = useRef<HTMLDivElement>(null);
+const TOOLTIP_ID = "action-tip-toolbar-more";
 
-  // `role="menu"` promises arrow-key movement, so the promise is kept here:
-  // focus lands on the first row when the menu opens, arrows move it with
-  // wraparound, Home/End jump. Unavailable rows stay in the cycle — they are
-  // focusable on purpose, so their reason is reachable without a pointer.
-  const rows = (): HTMLButtonElement[] =>
-    Array.from(rootRef.current?.querySelectorAll("button") ?? []);
+/**
+ * Mount inside the content of a menu that hangs over the stage. The browser tab's native view
+ * paints over any DOM, so it hides while the menu is up, and the terminal does not take the focus
+ * back from it (`railCardMenuOpen`, as the other stage menus raise it).
+ */
+export function StageMenuGuard() {
+  useStageOverlayFlag();
+  return null;
+}
 
-  useEffect(() => {
-    rows()[0]?.focus();
-  }, []);
-
-  useEffect(() => {
-    const onPointerDown = (event: PointerEvent): void => {
-      const target = event.target as Node;
-      if (rootRef.current?.contains(target) !== true && triggerEl?.contains(target) !== true) {
-        onClose();
-      }
-    };
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onClose();
-        return;
-      }
-      if (
-        event.key !== "ArrowDown" &&
-        event.key !== "ArrowUp" &&
-        event.key !== "Home" &&
-        event.key !== "End"
-      ) {
-        return;
-      }
-      const all = rows();
-      if (all.length === 0) {
-        return;
-      }
-      event.preventDefault();
-      const current = all.indexOf(document.activeElement as HTMLButtonElement);
-      const next =
-        event.key === "Home"
-          ? 0
-          : event.key === "End"
-            ? all.length - 1
-            : event.key === "ArrowDown"
-              ? (current + 1) % all.length
-              : current <= 0
-                ? all.length - 1
-                : current - 1;
-      all[next]?.focus();
-    };
-    document.addEventListener("pointerdown", onPointerDown, true);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown, true);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [triggerEl, onClose]);
+export function ToolbarMoreMenu({ items, anchored }: ToolbarMoreMenuProps) {
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const tooltip = useTooltipVisibility();
+  const [open, setOpen] = useState(false);
+  // Set when a row that opens a surface is chosen: Prompts and Settings keep the focus their own
+  // surface takes, so the menu does not hand it back to its trigger as it closes. Escape and an
+  // outside press still do (DL-13.2), and so does a pane action, whose pane is not the trigger.
+  const opened = useRef(false);
+  // The menu has already answered what the tooltip would say.
+  const showTooltip = tooltip.anchor !== null && !open;
 
   return (
-    <div
-      ref={rootRef}
-      class="toolbar-menu"
-      role="menu"
-      aria-label="More actions"
-      style={{ right: `${anchor.right}px`, top: `${anchor.top}px` }}
-    >
-      {groupToolbarItems(items).map((view, index) => (
-        <div key={view.group} class="toolbar-menu__group">
-          {index > 0 && <span class="toolbar-menu__sep" aria-hidden="true" />}
-          {view.items.map((item) => {
-            const reason = unavailableReason(item);
-            return (
-              <button
-                key={item.id}
-                type="button"
-                role="menuitem"
-                class={`toolbar-menu__row ${
-                  item.state.kind === "active" ? "is-active" : ""
-                } ${reason !== null ? "is-unavailable" : ""}`}
-                aria-disabled={isUnavailable(item)}
-                onClick={() => {
-                  if (isUnavailable(item)) {
-                    return;
-                  }
-                  item.onActivate();
-                  onClose();
-                }}
-              >
-                {/* DL-23.9: `RAIL_ICON`, not the popover's usual `ROW_ICON` —
-                    the row's label went one rung up the ladder and a 14px
-                    glyph beside 14px text stops reading as the leading mark. */}
-                <ListIcon icon={item.icon} size={RAIL_ICON} />
-                <span class="toolbar-menu__label">{item.label}</span>
-                {reason === null ? (
-                  item.shortcut !== null && <kbd class="toolbar-menu__kbd">{item.shortcut}</kbd>
-                ) : (
-                  <span class="toolbar-menu__reason">{reason}</span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      ))}
-    </div>
+    <span class="ftoolbar__slot">
+      <DropdownMenu
+        open={open}
+        onOpenChange={(next: boolean) => {
+          setOpen(next);
+          if (next) {
+            opened.current = false;
+            tooltip.close();
+          }
+        }}
+      >
+        <DropdownMenuTrigger
+          render={
+            <Button
+              ref={triggerRef}
+              variant="ghost"
+              size="icon"
+              aria-label="More actions"
+              aria-describedby={showTooltip ? TOOLTIP_ID : undefined}
+              {...tooltipTriggerProps(tooltip, triggerRef)}
+            />
+          }
+        >
+          <DeckIcon icon={MoreHorizontalIcon} size={GLYPH_FEATURE} />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="stage-menu" finalFocus={() => !opened.current}>
+          <StageMenuGuard />
+          {groupToolbarItems(items).map((view, index) => (
+            <Fragment key={view.group}>
+              {index > 0 && <DropdownMenuGap />}
+              {view.items.map((item) => {
+                const reason = unavailableReason(item);
+                return (
+                  <DropdownMenuItem
+                    key={item.id}
+                    className={item.state.kind === "active" ? "is-active" : undefined}
+                    disabled={isUnavailable(item)}
+                    onClick={() => {
+                      opened.current = item.group === "global";
+                      item.onActivate();
+                    }}
+                  >
+                    <ListIcon icon={item.icon} size={RAIL_ICON} />
+                    <span className="stage-menu__label">{item.label}</span>
+                    {reason !== null ? (
+                      <DropdownMenuShortcut>{reason}</DropdownMenuShortcut>
+                    ) : item.shortcut === null ? null : (
+                      <Kbd className="stage-menu__chord">{item.shortcut}</Kbd>
+                    )}
+                  </DropdownMenuItem>
+                );
+              })}
+            </Fragment>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {showTooltip && tooltip.anchor !== null && (
+        <ActionTooltip
+          id={TOOLTIP_ID}
+          label="More actions"
+          shortcut={null}
+          reason={null}
+          anchor={tooltip.anchor}
+        />
+      )}
+      {anchored}
+    </span>
   );
 }

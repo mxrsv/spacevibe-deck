@@ -417,9 +417,10 @@ only the pre-JS fallbacks.
   Everything else has no wash at rest. Why: an object floating alone on `--bg` with no wash
   reads as nothing there.
 - **DL-21.8** An `.iconbtn` that toggles a surface (sidebar, dock, `More`, the browser's
-  Inspect) paints no active state: hover, focus and unavailable only. The surface it opens
-  is the readout. `aria-pressed` / `aria-expanded` stay on the button. Rows in the `More`
-  menu still report their state (DL-23.5).
+  Inspect) paints no active state: hover, focus, pressed and unavailable only. The surface it
+  opens is the readout. `aria-pressed` / `aria-expanded` stay on the button. Rows in the `More`
+  menu keep their state: a toggle that is on wears `--tab-active-bg`, and `--tab-active-focus-bg`
+  under the pointer or the keyboard (DL-23.5).
 - **DL-21.9** Pressed is `--state-pressed-bg`, black at 8% laid over the surface as a background
   layer (`background-image: linear-gradient(...)`), the same in both themes, so a selected item
   keeps its wash beneath it. A filled primary steps its own fill instead (`--primary-hover`,
@@ -685,11 +686,12 @@ Phosphor stays in surfaces not yet cut over and goes when the last one is.
   field), `GLYPH_ROW` 14 (a standalone action or mark in a row) and `GLYPH_FEATURE` 16. Phosphor
   keeps its four sizes, used by name and only by surfaces not yet cut over: `CHROME_ICON` 13
   (tab bar, titlebar), `ROW_ICON` 14 (config-row and popover actions), `BOARD_ICON` 15 (Open
-  Board rows) and `RAIL_ICON` 16 (the `More` menu's rows, DL-23.9). `FEATURE_ICON` is the same 15
-  for entry-point controls: the dock header's tab chips and panel toggle, and the toolbar's `More`
-  trigger (DL-23.8). The glyph follows its box (RCP-4): `.iconbtn` is the 28 icon box with a 16
-  glyph, a 24 box holds 14 and a 20 box 12, so the external-app split's caret half carries 12.
-  The control sets padding and geometry, never the icon.
+  Board rows) and `RAIL_ICON` 16 (the old rail tools menu's rows). `FEATURE_ICON` is the same 15
+  for entry-point controls: the dock header's tab chips and panel toggle. The toolbar's `More`
+  trigger is the shared ghost icon button (28) holding a 16 glyph (DL-23.8). The glyph follows
+  its box (RCP-4): `.iconbtn` is the 28 icon box with a 16 glyph, a 24 box holds 14 and a 20 box
+  12, so the external-app split's caret half carries 12. The control sets padding and geometry,
+  never the icon.
 - **DL-14.3** CSS does not set `width`, `height`, `fill`, `stroke` or `stroke-width` on an icon:
   those declarations beat SVG attributes and silently disable DL-14.1, and a stray `fill` erases
   the icon. Colour is `color`, reaching the icon through `currentColor`. Inside the preset
@@ -888,6 +890,12 @@ actions. §11 covers a full-window screen and §13 an anchored popover; neither 
   `.tabbar` closes with a 1px `--seam-divider` bottom edge; `.stage__strip` is transparent on
   `--bg` with no line under it, parted from the work area by the pane cards' edges alone. Its right edge stops at the docked panel when one is open (DL-19.1, `--explorer-w`).
   The rail lists no documents; documents stay in the Explorer and the strip names stage surfaces.
+  While the flush stage is on (`shellStage`), sidebar mode's stage side is two rows. The frame row
+  holds the breadcrumb (project, caret, branch) at the left and the toolbar at the right. Under it
+  a 36 bar (`--control-h-36`, `.stage-tabbar`) holds the tabs and a 28 `+` at its end that runs
+  `new-tab`. The bar sits on `--stage-ground`, stops at the docked panel like the frame row, and
+  costs the panes and the document surface its height (`--stage-bar-h`). It is absent with no tab,
+  under Settings and under the Board.
 - **DL-18.7** The navigation column is the one surface with a colour of its own (owner,
   2026-10-15). The navigation frame and rail paint the theme's `--sidebar-bg`, which never
   equals `--bg` (tested for every built-in in
@@ -932,9 +940,9 @@ actions. §11 covers a full-window screen and §13 an anchored popover; neither 
   its parts plus a 40 title (`--tab-title-min`), so the title truncates first and never
   disappears, and close shows on keyboard focus as on hover. A fixed 14px glyph slot holds one
   mark that says what the chip opened: the tree's file-type icon for a document
-  ([`fileIcon`](../src/files/ui/file-icons.ts)), a globe for the browser. A chip says what
-  is open and nothing else: no colour dot, no agent attention mark, no rename popover, and
-  clicking the chip that holds the stage does nothing. The only dot is a document's unsaved
+  ([`fileIcon`](../src/files/ui/file-icons.ts)), a globe for the browser. A chip says what is open and nothing else: for a document or the
+  browser there is no colour dot, no agent attention mark and no rename popover, and clicking the
+  chip that holds the stage does nothing. The only dot is a document's unsaved
   marker. The close control's hover is DL-21.2's neutral wash, not red: closing is undoable (⌘⇧T).
   Order is when the chip was opened, on one window-wide clock. Dragging reorders within the
   pinned or the ordinary group, with a neutral insertion line and a label ghost; the strip
@@ -946,8 +954,12 @@ actions. §11 covers a full-window screen and §13 an anchored popover; neither 
   ([`TabStripMenu`](../src/ui/tab-strip-menu.tsx)). Order and pins last for the window
   session. ⌘⇧[ / ⌘⇧] and ⌘1–9 follow the visible order, sidebar mode scoping terminal tabs to
   the active repository; bulk closes skip pinned and hidden chips, keeping Busy/dirty guards.
-  Terminals are not chips: DL-35.3's space marks come before every surface chip, with no
-  label, glyph, close control, drag or pin, and a mark carries needs-you in yellow.
+  Under the flush stage a terminal tab is a strip
+  tab of the same shape: the agent's logo, a title that is the tab's name or its newest sentence,
+  a state mark (RCP-15) for needs-you, working, failed and unread, and close. A needs-you tab wears
+  `--state-needs-you-bg`. It sits in the rail's order and is never dragged or pinned. Its menu is
+  the one above with Pin disabled, and Close is badged with the registry chord of `close-tab`
+  (⌘⇧W) only on the tab on the stage.
 - **DL-18.11** No effect runs on a pane's top edge: no working line, no rail-click locator
   ([pane styles](../src/styles/06-stage-panes.css)). Rail selection still activates the
   exact pane, and agent phase and attention feed the rail indicators. The focused pane of a
@@ -984,9 +996,11 @@ covering it; the file explorer is the resident instance.
   the tab bar's 13px chrome icon size (DL-14.2). It is `--frame-h` tall with
   `box-sizing: border-box`, closing on the same pixel row as the stage strip beside it. A
   shown column carries its hide control at its outer edge, ending the tab row at the
-  window's right edge short of the Windows caption buttons' footprint (DL-18.4); the stage
-  strip carries the control only while the column is gone, and `App` gates that mount on the
-  panel being absent ([`DockPanel`](../src/ui/dock/dock-panel.tsx)).
+  window's right edge short of the Windows caption buttons' footprint (DL-18.4). The shipped
+  stage strip carries the control only while the column is gone, and `App` gates that mount on
+  the panel being absent ([`DockPanel`](../src/ui/dock/dock-panel.tsx)). The flush stage's
+  toolbar always ends in the dock toggle, pressed while the dock is open and unpressed while it
+  is closed (MPR-4); only the Open board, which has no dock, goes without it.
   Why: a 28px header once landed its hairline 5px above the strip's.
 - **DL-19.4** Width is set by dragging the seam, persists as an ordinary setting and is
   clamped to a min and max; the floor is 360px. The drag target is 9px wide and paints
@@ -1071,7 +1085,7 @@ covering it; the file explorer is the resident instance.
 ## 23. Action tooltips and the `More` menu
 
 An action tooltip appears when the pointer pauses on a control. `More` is the toolbar's
-overflow menu and the permanent home of the pane group.
+overflow menu and lists the pane group, Browser, Prompts and Settings in every layout.
 
 - **DL-23.1** A tooltip shows the action's name, its chord when the active platform has one,
   and the reason when the action cannot run, and nothing else: no empty brackets, no idle
@@ -1081,34 +1095,45 @@ overflow menu and the permanent home of the pane group.
 - **DL-23.3** A tooltip is a `--chrome-2` step with a 1px `--seam-raised` hairline (DL-2.3),
   `--radius-control`, DL-20.2 motion and `pointer-events: none`, so it never sits between the
   pointer and its control. No timers drive it (DL-1.3): it follows hover and focus.
-- **DL-23.4** The tooltip and the overflow menu position `fixed` from a rect measured at
-  open. A tooltip opens below its trigger by default; the rail's tools row, in the window's
-  bottom edge, passes `placement: "above"`, and the tooltip is centred above it, clamped
-  124px from the window's sides (below-opening tooltips use 90px)
-  ([`action-tooltip.tsx`](../src/ui/controls/action-tooltip.tsx)).
-- **DL-23.5** The overflow menu is a §13 popover made of rows. Group order, icon, label,
-  chord and state survive the move off the bar, and the group separator moves with them.
-  Arrows move focus with wraparound, Home/End jump, and unavailable rows stay in the cycle
-  so their reason is reachable without a pointer.
+- **DL-23.4** The tooltip positions `fixed` from a rect measured at open. A tooltip opens
+  below its trigger by default; the rail's tools row, in the window's bottom edge, passes
+  `placement: "above"`, and the tooltip is centred above it, clamped 124px from the window's
+  sides (below-opening tooltips use 90px)
+  ([`action-tooltip.tsx`](../src/ui/controls/action-tooltip.tsx)). The overflow menu is the
+  shared dropdown menu (RCP-21), placed by its primitive.
+- **DL-23.5** The overflow menu is the shared dropdown menu: 240 wide, 32 rows 2 apart, 4 inset,
+  on `--popover-bg` at `--elev-1`, one chord badge per row (RCP-13). Group order, icon, label,
+  chord and state survive the move off the bar; groups part by an 8 gap, not a line (RCP-12).
+  Arrows move focus with wraparound and Home/End jump. An action that cannot run keeps its row,
+  prints its reason in the chord's place and does not activate; the arrow keys skip it (DL-23.6).
+  Choosing Browser, Prompts or Settings leaves the focus to the surface it opens; Escape, an
+  outside press and any other row hand it back to `More`.
 - **DL-23.6** Unavailable is not disabled. A control that cannot run keeps its place in the
   tab order, reads `--text-faint` on an unchanged surface (DL-21.4), drops the hover wash,
   blocks activation and says why in its tooltip.
   Why: a `disabled` attribute makes the reason unreachable by keyboard.
+  Exception: a row of the `More` menu is the dropdown menu's disabled item, which the arrow
+  keys skip; its reason prints on the row, so it is read without focus.
 - **DL-23.7** The update pill re-measures its reserved width when the toolbar resizes; a
   phase change that widens it without a resize can overlap for one frame.
-- **DL-23.8** The pane group lives in `More`, not on the bar: Split vertically, Split
-  horizontally, Focus expand and Close pane are rows at every window width, so the toolbar
-  at the stage strip's trailing end can render zero controls and still draws the `Ellipsis`
-  `More` control ([`feature-toolbar.tsx`](../src/ui/toolbar/feature-toolbar.tsx)). On
-  Electron's sidebar layout `More` carries the pane group only, the global group being the
-  rail's icon row (DL-28); top-tab mode, Tauri and an Electron window with no live rail print
-  the pane group, a hairline, then the global group
-  ([`deck-toolbar.tsx`](../src/ui/toolbar/deck-toolbar.tsx)).
-  Why: the pane header draws no actions (DL-32.8), so `More` keeps the pane group.
-- **DL-23.9** `.toolbar-menu__row` takes `--type-title` (14px) for its label, `--type-body`
-  for its chord and `--type-meta` for its unavailable reason, with a `RAIL_ICON` (16px)
-  leading mark and 6px of vertical padding, a 28px row. This is a role widening of DL-4.4
-  for this menu alone; §13's other popovers and §5 config rows keep `--type-body`/`ROW_ICON`.
+- **DL-23.8** `More` holds the pane group and the global group at every window width: Split
+  right, Split down, Expand pane and Close pane, an 8 gap, then Browser, Prompts and Settings
+  (MPR-4, `stage.html:138-158`). The toolbar at the stage strip's trailing end can render zero
+  controls and still draws the `More` control, the shared ghost icon button holding the
+  `MoreHorizontal` glyph ([`feature-toolbar.tsx`](../src/ui/toolbar/feature-toolbar.tsx),
+  [`toolbar-overflow-menu.tsx`](../src/ui/toolbar/toolbar-overflow-menu.tsx)). The rail's icon
+  row repeats the global three (DL-28), so the Prompt Board popover hangs from the rail while
+  its tools are on screen and from `More` otherwise (top-tab mode, Tauri, a window with no live
+  rail, a collapsed project rail), and exactly one of the two renders it. The chords are the
+  keymap's, never the mock's: Expand pane is the app's Focus expand binding and Browser the app's
+  toggle-browser binding.
+  Why: the shipped pane header draws no actions (DL-32.8), so `More` is the pane group's home.
+- **DL-23.9** A `More` row is the dropdown menu's 32 row: a 16 glyph, a 14px label that
+  ellipsizes before it wraps, and the chord as one `Kbd` badge at the end. An unavailable row
+  prints its reason in `--type-meta` in the chord's place. `.toolbar-menu__row` takes
+  `--type-title` (14px) for its label and a `RAIL_ICON` (16px) leading mark with 6px of vertical
+  padding, a 28px row, and now serves only the tab menu and the retired rail tools menu; the
+  role widening of DL-4.4 it recorded applies to them alone.
 - **DL-23.10** Any icon-only chrome control with an action may draw this tooltip; the dock
   header's three tab chips and its panel toggle do. A control that takes it drops its native
   `title` and resolves its chord from the action id through `shortcutLabel`, never a
@@ -1116,10 +1141,12 @@ overflow menu and the permanent home of the pane group.
   Why: two tooltips for one control is one too many; the native one skips keyboard focus.
 - **DL-23.11** The toolbar carries one split-button, the external-app control: an icon that
   performs the frequent action (open this workspace in that app) joined to a caret that
-  changes which app. The pair reads as one object, with a shared hairline frame, the caret
-  narrower than the action and no gap. The caret opens the same `.toolbar-menu` popover that
-  `More` opens. The control is absent, not disabled, when the host reports no installed app
-  (DL-19.7); the action half takes DL-23.1's tooltip and DL-23.6's unavailable treatment.
+  changes which app. It is the icon split (RCP-3): a 28 icon box holding the target app's own
+  icon (P18; the mock's generic arrow is a stand-in) and a 20-wide caret half carrying a 12
+  glyph, 2 apart. The caret opens the shared dropdown menu, the apps in groups parted by an 8
+  gap, the chosen app marked by its radio check; choosing a row writes the setting and closes the
+  menu. The control is absent, not disabled, when the host reports no installed app (DL-19.7);
+  the action half takes DL-23.1's tooltip and DL-23.6's unavailable treatment.
 
 ## 24. The theme gallery
 
@@ -1324,7 +1351,8 @@ shadow.
   On a named tab the row's accessible name and tooltip carry both name and sentence
   (`auth · Fixing login`), and a generated ordinal, when two panes still read alike, lands on the
   sentence, never on a name. A double-click on a row renames its tab in place through the strip's
-  field (DL-35.3). Built by `buildCardEntries` in
+  field (DL-35.3; the shipped strip's field, the flush stage renames on the rail). Built by
+  `buildCardEntries` in
   [`agent-rail-card-model.ts`](../src/ui/agent-rail-card-model.ts).
 - **DL-27.16** The rail shows live work: rows come from live tabs, and archived sessions never
   produce rows (resume belongs to the Sessions surface, reopening a recent folder to Open Board);
@@ -1395,13 +1423,18 @@ shadow.
 - **DL-27.24** Retired. Replaced by DL-27.28.
 - **DL-27.25** Retired. Replaced by DL-27.28.
 - **DL-27.26** The sidebar carries no aggregate attention line; the aggregate lives on the strip.
-  [`AttentionChip`](../src/ui/attention/attention-chip.tsx) at the strip's trailing end prints
-  the number of panes that are `asked` or `failed` (red dot when any failed, yellow otherwise)
-  and is absent at zero. It opens a DL-13.1 popover listing only those panes, loudest first, each
-  a DL-13.8 two-line row: the reason, then space and branch; an inferred state says so. Choosing
-  a row calls `activateForAttention` on that pane, which acknowledges that pane and no other.
-  Working, done, idle and ended are counted in the footer, never listed. The popover answers
-  nothing on the agent's behalf.
+  [`AttentionChip`](../src/ui/attention/attention-chip.tsx) at the strip's trailing end is the
+  shared `Chip` (quiet, 24): a bell and the number of panes that are `asked` or `failed`, in the
+  need tone of the mock's `.chip-need`, `--state-needs-you-bg` as a wash under `--ink-need`, while
+  any pane asks (MPR-4); only when every listed pane failed does it read `--ink-fail` with no wash
+  (`.chip-fail`). It is absent at zero. On the flush stage the same slot holds
+  `StageAttentionPill`: the bell and the count in the same tones, no popover, and a press goes to
+  the next pane that needs the user. The chip
+  opens a DL-13.1 popover listing only those panes, loudest first, each a DL-13.8 two-line row:
+  the reason, then space and branch; an inferred state says so. Choosing a row calls
+  `activateForAttention` on that pane, which acknowledges that pane and no other. Working, done,
+  idle and ended are counted in the footer, never listed. The popover answers nothing on the
+  agent's behalf.
 
   Tree rows carry no create control; the create verbs live in DL-27.14's row. A checkout with
   nothing open is entered by pressing its label, which opens the compact full-page launch page on
@@ -1468,12 +1501,14 @@ mode do not mount the row ([`SidebarActions`](../src/ui/sidebar-actions.tsx)).
   (DL-21.3); an action that cannot run follows DL-23.6.
 - **DL-28.3** The row carries everything that is not an operation on the focused pane: the
   surfaces Deck can open (Explorer is the dock's explorer tab, ⌘⇧B) and the window's own
-  actions. Pane operations live in `More` (DL-23.8) and on their chords. A surface the running host cannot serve is omitted, not disabled (DL-19.7).
+  actions. Pane operations live in `More` (DL-23.8), which also repeats Browser, Prompts and
+  Settings, and on their chords. A surface the running host cannot serve is omitted, not
+  disabled (DL-19.7).
 - **DL-28.4** Top-tab mode has no rail, so the same members ride in the toolbar's `More`
   menu there, built from the same projection
-  ([`pinnedMenu`](../src/ui/toolbar/feature-toolbar.tsx)). Top-tab mode, the Tauri host and
-  an Electron window with no live rail put the global group in `More`; the Electron sidebar
-  mounts the icon row instead, and `More` then carries the pane group only.
+  ([`pinnedMenu`](../src/ui/toolbar/feature-toolbar.tsx)). `More` carries the pane group and the
+  global group in every layout, the Electron sidebar included; the layouts differ only in where
+  the Prompt Board popover hangs (DL-23.8).
 - **DL-28.5** The icons open their surface and report nothing: no DL-21.1 wash, no
   `aria-pressed`, no `aria-expanded` (DL-21.8), and pressing the icon of a surface already
   on screen does nothing. Prompts keeps `aria-haspopup` without `aria-expanded`. Closing
@@ -1803,7 +1838,8 @@ belongs to the tab, so every surface reads the same one. Built by
   Esc or a press on the empty spread returns unchanged. The shelf lists every space in the window,
   grouped by workspace under the folder's name; each is a miniature tinted by state, with its
   label (name, or index while unnamed) and needs-you count. A double-click on the label renames in
-  place (DL-35.3's field) and Esc there cancels the edit, not Mission Control; a single press on
+  place (DL-35.3's field; the shipped strip's field, the flush stage renames on the rail) and
+  Esc there cancels the edit, not Mission Control; a single press on
   it never enters the space. A thumbnail is a `div` with the button role (the field is a text
   input); Enter and Space enter the space. Hover or focus previews its windows, a press enters
   that space, and a press on a window returns to exactly that pane (`activateForAttention`; Focus
@@ -1826,14 +1862,13 @@ belongs to the tab, so every surface reads the same one. Built by
   `transform` only, with the stage clipped by `overflow: clip` for the slide. A just-created tab,
   a switch a document or the browser was covering, and a switch into another repository's scope
   do not slide. ⌃← / ⌃→ are not bound: they are macOS's Spaces chords and word motion in shells.
-- **DL-35.3** With the tab list on top, the strip draws terminal tabs as space marks; with it on
-  the left the rail lists the spaces, so the strip draws no marks
-  ([`hideMarks`](../src/ui/tab-strip.tsx)). Its identity line is a breadcrumb
-  project › branch › space › session for the focused pane, truncating from the project end first;
-  an unnamed space whose folder is its project drops the name crumb, and the rename field takes
-  its place while editing. Then come one mark per space of the current project (others are
-  reached through the rail) and the browser chip; every mark precedes every surface
-  chip, and ⌘1–9 and cycling count them in that order.
+- **DL-35.3** A space is a terminal tab. Under the flush stage it is a tab in the bar under the frame row
+  (DL-18.6, DL-18.10): the current project's spaces in the rail's order, then the browser and the
+  board, and ⌘1-9 and cycling count them in that order. The frame row's breadcrumb reads project,
+  caret, branch for the space on the stage, or for the launcher's target while no tab is open; the
+  space's name is no crumb, and a space is renamed on the rail. With the tab list on top, or with
+  the switch off, the strip keeps its marks and the paragraphs below (capsules, hover cards, the
+  name rules and the edge dots), and its breadcrumb is project / branch / space.
   A name is what the user typed, else the folder, plus an index when several spaces share the
   workspace (`spacevibe-deck 2`); `New space` on a launch card names the space
   `spacevibe-deck · Claude Code` ([`autoSpaceName`](../src/ui/spaces/space-model.ts), the folder
@@ -1880,18 +1915,23 @@ the surface and a row that carries an action; these rules add only what they do 
 [`DevServerRow`](../src/ui/dev-servers/dev-server-row.tsx) and
 [`24-dev-servers.css`](../src/styles/24-dev-servers.css).
 
-- **DL-36.1** The chip counts the active checkout and says whether to trust the count. It sits at
-  the strip's trailing end after the needs-you chip, wears the `HardDrives` glyph and the number
-  of `Running` servers in the checkout the rail's active tab belongs to, and stays at zero (unlike
-  the needs-you chip). Its dot is `--green` and radiates only while the number is above zero (the
-  loop DL-1.2 records), `--red` and still when the last scan failed so the count may be stale,
-  and absent otherwise. The chip is absent, not empty, until the host says it can discover
-  servers and wherever it cannot. The popover is a 360px DL-13.1 surface raised by a press and
-  dismissed as DL-13.2 says (Escape returns focus to the chip; completing `Open in Deck` closes
-  it and leaves focus where the stage put it); it hides the browser tab's native view while open.
-  A scope `<select>` (DL-1.4) offers `This worktree`, `This project` and `All projects` and opens
-  on the active checkout every time (DL-13.6). A project row shows its project and branch as
-  detail; a worktree row does not, since the scope row says it once (DL-13.8).
+- **DL-36.1** The chip counts the active checkout and says whether to trust the count. It is
+  the shared `Chip` (quiet, 24) at the strip's trailing end after the needs-you chip, wearing
+  the `ServerStack01` glyph and the number of `Running` servers in the checkout the rail's active
+  tab belongs to. Like the needs-you chip it is absent at zero; it stays only when the last scan
+  failed, so the failure and its Retry stay reachable. Its dot is 8, `--status-ok`, and radiates
+  only while a server runs (the loop DL-1.2 records); `--status-failed` and still when the last
+  scan failed so the count may be stale. The chip is absent, not empty, until the host says it
+  can discover servers and wherever it cannot. The popover is a 360px DL-13.1 surface raised by
+  a press and dismissed as DL-13.2 says (Escape returns focus to the chip; completing
+  `Open in Deck` closes it and leaves focus where the stage put it); it hides the browser tab's
+  native view while open, and closes with the chip when the last server stops. Because the chip
+  is absent at zero, the popover's empty-scope state ("No dev servers found for this worktree"
+  and its wider-scope link), its first-scan state and a list of only stopped or unknown servers
+  can no longer be opened from the chip. A scope `<select>` (DL-1.4) offers `This worktree`,
+  `This project` and `All projects` and opens on the active checkout every time (DL-13.6). A
+  project row shows its project and branch as detail; a worktree row does not, since the scope
+  row says it once (DL-13.8).
 - **DL-36.2** A server row is a DL-25.1 row with one named action and two icon buttons, the
   documented extension of DL-25.1's "content plus one named action". The `Open` pill (DL-25.5,
   `Open in Deck`) is the only control with a word; beside it sit
@@ -1946,6 +1986,7 @@ section therefore means naming DL, or the gate does not see the citation.
 | Every needs-you surface of a space wears the rail's two inks | `building` | the strip's marks do; the rest stay single red, owner decision owed | 2026-10-06 on `feat/rail-row-badge`: the marks and the current space's under-dot paint `--status-unread` for a question and `--red` for a failure (DL-35.3). DL-35.3 also says the shelf counts wear the same two colours, but `.mc-space__needs` paints `--red` for both (its `data-tone` is emitted and the stylesheet never reads it); the miniature's cells and the hidden-needs edge dot are single red too. Unwalked in `electron:dev` |
 | The collapsed rail is a shipping surface | `building` | built and unit-verified, native walk and owner eye review owed | 2026-10-07 on `feat/rail-collapsed` (DL-27.29, DL-18.9 amended): the avatar column, its needs-you badge and current mark, the flyout and `toggle-sidebar` (⌘B, Ctrl+Shift+L). No `electron:dev` walk. The walk must cover the traffic lights over a 52px column on macOS, a drag past the floor and back out, an avatar flyout over the browser tab, Esc returning focus to the avatar, and ⌘B from a terminal, a document and the tree |
 | The rail's tools row is a shipping surface | `building` | built and unit-verified, native walk and owner eye review owed | 2026-10-07 on `main` (DL-28, DL-23.4, DL-23.8 and DL-32.8 amended): the icon row above the usage summary, the collapsed `Tools` button and its popover, the above-opening tooltip, and `More` shrinking to the pane group (the four pane-header actions shipped here were removed 2026-10-10, DL-32.8). Gallery-screenshotted; no `electron:dev` walk, no `electron:smoke`. The walk must cover the six tools by pointer and by chord, Prompts anchoring from the row and from the collapsed button, the tooltip above at a short window, the collapsed popover over the browser tab, and a shell pane's `More` |
+| The flush stage's tab bar is a shipping surface | `building` | built and unit-verified, native walk and owner eye review owed | 2026-11-05 (DL-18.6, DL-18.10, DL-35.3): bar, tab menu, breadcrumb behind `shellStage`; no `electron:dev` walk. The walk must cover select and close, `+`, the menu, zero tabs, 900 wide with rail and dock open, and the browser with no terminal tab |
 
 The violations table above is the DL-specific ledger; this one is for claims
 that do not match the tree. Do not remove this section (D7).

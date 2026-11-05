@@ -47,8 +47,8 @@ describe("the flush stage stylesheet", () => {
     expect(value(".stage--flush .split__divider", "background")).toBe("var(--border)");
   });
 
-  it("parts the bar above the stage from the panes by a background step, not a line", () => {
-    expect(value(".stage--flush .stage__strip", "background")).toBe("var(--stage-ground)");
+  it("paints the frame row on the panes' own ground, with no line under it", () => {
+    expect(value(".stage--flush .stage__strip", "background")).toBe("var(--bg)");
     expect(value(".stage--flush .stage__strip", "border-bottom")).toBeUndefined();
     expect(value(".stage--flush .pane--agent-header > .pane__bar", "border-bottom-color")).toBe(
       "transparent",
@@ -59,10 +59,6 @@ describe("the flush stage stylesheet", () => {
     expect(value(".stage--flush .space-bar__name", "font-size")).toBe("var(--text-xs)");
     expect(value(".stage--flush .space-bar", "margin-left")).toBe("4px");
     expect(value(".stage--flush .stage__strip-actions", "margin-right")).toBe("4px");
-  });
-
-  it("draws the browser and board chips as icons", () => {
-    expect(value(".stage--flush .tabbar__tabs .tab__label", "display")).toBe("none");
   });
 
   it("draws no ring on a focused pane: in a split its header takes the wash (RCP-20)", () => {

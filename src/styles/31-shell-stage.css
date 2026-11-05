@@ -41,10 +41,12 @@
   border-left-color: var(--stage-seam);
 }
 
-/* The bar above the panes parts from them by a background step, not a line (CMP-14): it sits on
-   the stage ground, one step off the pane header's `--card` below it. */
+/* The frame row sits on the ground the stage and its panes paint (`--bg`), so the top of the stage
+   and the panes below read as one surface in every theme (MPR-4). `--stage-ground` is a darker grey
+   in a light theme, which drew a band here; the pane header's `--card` below parts from it by its own
+   step, with no line (CMP-14). */
 .stage--flush .stage__strip {
-  background: var(--stage-ground);
+  background: var(--bg);
 }
 
 /* The mock's `px-3`: 12px of air at each end, text on the preset's `text-xs` step. The strip's own padding is 8px and
@@ -114,27 +116,27 @@
   border-radius: 0;
 }
 
-/* The browser's and the board's chips are icons. The chip keeps its name for a screen reader
-   (`aria-label`) and for a hover (`title`), so the label only costs width; the close button and
-   the selection frame are unchanged. At most two such chips exist, so icons stay distinct. */
-.stage--flush .tabbar__tabs .tab__label,
+/* The top-tab bar sits outside the stage and keeps the shipped strip, whose browser and board
+   chips are icons: the chip keeps its name for a screen reader (`aria-label`) and for a hover
+   (`title`), so the label only costs width. The stage's own tab bar (33-stage-tab-bar.css) draws
+   every tab with its title. */
 :root.shell-frame .tabbar .tabbar__tabs .tab__label {
   display: none;
 }
 
-.stage--flush .tabbar__tabs .tab,
 :root.shell-frame .tabbar .tabbar__tabs .tab {
   gap: 2px;
   min-width: 0;
   padding: 0 4px;
 }
 
-/* ── The pane identity header (LAY-5) ─────────────────────────────────────────
-   Logo, name, state mark, latest sentence. The header keeps its surface in every state: the
-   focused pane no longer drops its lid, because the bar above says focus. 32px; it parts from
-   the terminal by its `--card` step, with no line under it (CMP-14). */
+/* ── The pane identity header (LAY-5, MPR-4) ───────────────────────────────────
+   Logo, name, title, state mark and word, "more". The header keeps its surface in every state:
+   the focused pane no longer drops its lid, because the bar above says focus. 32px; it parts from
+   the terminal by its `--card` step, with no line under it (CMP-14). Icon to label is 6. */
 .stage--flush .pane--agent-header > .pane__bar {
   box-sizing: border-box;
+  gap: var(--space-icon-label);
   height: var(--row-32);
   padding: 0 var(--space-4) 0 var(--space-pad-row);
   background: var(--chrome-1);
@@ -154,8 +156,21 @@
 .stage--flush .pane-agent-header__name {
   flex-shrink: 0;
   color: var(--text-primary);
-  font-size: var(--text-sm);
+  font-size: var(--type-meta);
   font-weight: 600;
+}
+
+/* The title takes the free width and is the first thing to give it up (P16): it ellipsizes, the
+   name and the state never wrap. With no title it is empty and still pushes the state and the
+   button to the end. */
+.stage--flush .pane-agent-header__title {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--type-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* In a split only the focused pane's name is full ink. A lone pane has no `.has-multiple-panes`
@@ -164,8 +179,14 @@
   color: var(--muted-foreground);
 }
 
-/* The sentence and the state word are text for a screen reader only: the tooltip on the name
-   shows them to the eye (pane-agent-header.tsx). Clipped to a point, not `display: none`. */
+/* The one 24 "more" button closes the header (pane-more-menu.tsx). */
+.stage--flush .pane-agent-header__more {
+  display: flex;
+  flex: none;
+}
+
+/* The sentence and the state word are text for a screen reader only: the title and the tooltip on
+   the name show them to the eye (pane-agent-header.tsx). Clipped to a point, not `display: none`. */
 .stage--flush .pane-agent-header__message--hidden {
   position: absolute;
   width: 1px;

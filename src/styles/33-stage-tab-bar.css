@@ -1,0 +1,289 @@
+/* ── The flush stage's tab bar, breadcrumb and tab menu (MPR-4, P12) ──────────────────────────
+   Behind the `shellStage` switch, like `31-shell-stage.css`: the components that wear these
+   classes (`StageTabBar`, `StageCrumbs`, and `TabStripMenu` while the switch is on) mount only
+   while it is on, so a packaged build draws what it drew before. The recipes are the mock's
+   `.tabstrip`, `.tab`, `.crumbs` and `.menu` (layout-mocks/ui-recipes/chrome.css), in the app's
+   tokens. A strip tab is a pressable on RCP-9's cascade with the 3% resting wash (DL-21.7). */
+
+/* The bar costs the stage its height, and only while it exists: with no tab, or with Settings or
+   the Board over the stage, the offsets of 06-stage-panes.css stand. One number, every consumer.
+   `0px`, not `0`: it is added to a length inside `calc()`. */
+.stage--flush {
+  --stage-bar-h: 0px;
+}
+
+.stage--flush:has(> .stage-tabbar) {
+  --stage-bar-h: var(--control-h-36);
+}
+
+.stage--flush.stage--strip .stage__tabs,
+.stage--flush.stage--strip .stage__surface {
+  top: calc(var(--frame-h) + var(--stage-bar-h));
+}
+
+.stage--flush.stage--strip.stage--notice .stage__tabs,
+.stage--flush.stage--strip.stage--notice .stage__surface {
+  top: calc(var(--frame-h) + var(--stage-bar-h) + var(--notice-h));
+}
+
+/* ── The bar: 36 under the frame row, on the stage ground ───────────────────────────────────── */
+.stage-tabbar {
+  position: absolute;
+  top: var(--frame-h);
+  left: 0;
+  right: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  height: var(--control-h-36);
+  padding: 0 var(--space-in-lg);
+  min-width: 0;
+  /* The ground the stage and its panes paint, as the frame row above does (31-shell-stage.css):
+     `--stage-ground` is a darker grey in a light theme and would draw a band. */
+  background: var(--bg);
+}
+
+/* The docked panels own their columns top to bottom, so the bar stops at their edge (DL-19.1). */
+.stage--dock .stage-tabbar {
+  right: var(--stage-inset);
+}
+
+/* The row scrolls sideways and never wraps; the "+" stays reachable at its end. */
+.stage-tabbar__tabs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-app-region: no-drag;
+}
+
+.stage-tabbar__tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.stage-tabbar__tabs.is-tab-dragging,
+.stage-tabbar__tabs.is-tab-dragging .stage-tab {
+  cursor: grabbing;
+}
+
+/* ── A tab: 28, glyph, title, state mark, close ─────────────────────────────────────────────── */
+.stage-tab {
+  --tab-mark: 0px;
+  --tab-close: 0px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-icon-label);
+  flex: 0 1 auto;
+  box-sizing: border-box;
+  /* ui-scale: 240 is a width, the widest a tab grows before its title truncates */
+  max-width: calc(var(--control-h-40) * 6);
+  /* The minimum is the tab's parts plus a 40 title, so the title truncates first and never
+     disappears (RCP-20). */
+  min-width: calc(
+    2 * var(--space-in-lg) + var(--icon-14) + var(--space-icon-label) + var(--tab-title-min) +
+      var(--tab-mark) + var(--tab-close)
+  );
+  height: var(--control-h-28);
+  padding: 0 var(--space-in-lg);
+  border-radius: var(--radius-tab);
+  background-color: var(--tab-rest-bg);
+  color: var(--text-muted);
+  font-size: var(--type-body);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  /* The strip's pointer drag owns a press on a tab, as it does on the shipped chips. */
+  touch-action: none;
+  outline: none;
+  transition:
+    background-color var(--duration) var(--ease),
+    color var(--duration) var(--ease);
+}
+
+.stage-tab:has(> .state-mark) {
+  --tab-mark: calc(var(--mark-slot) + var(--space-icon-label));
+}
+
+.stage-tab:has(> .stage-tab__close) {
+  --tab-close: calc(var(--icon-box-20) + var(--space-icon-label));
+}
+
+.stage-tab > :not(.stage-tab__title) {
+  flex: none;
+}
+
+/* RCP-9: hover equals keyboard focus, then selected, then selected with focus, then pressed. */
+.stage-tab:is(:hover, :focus-visible) {
+  background-color: var(--state-hover-bg);
+}
+
+.stage-tab[aria-selected="true"] {
+  background-color: var(--tab-active-bg);
+  color: var(--text-primary);
+}
+
+.stage-tab[aria-selected="true"]:focus-visible {
+  background-color: var(--tab-active-focus-bg);
+}
+
+/* Needs you: the tint lies under the other states, so hover and press still read on top of it. */
+.stage-tab.is-needs {
+  background-image: linear-gradient(var(--state-needs-you-bg), var(--state-needs-you-bg));
+}
+
+.stage-tab:active {
+  background-image: linear-gradient(var(--state-pressed-bg), var(--state-pressed-bg));
+}
+
+.stage-tab.is-needs:active {
+  background-image:
+    linear-gradient(var(--state-pressed-bg), var(--state-pressed-bg)),
+    linear-gradient(var(--state-needs-you-bg), var(--state-needs-you-bg));
+}
+
+.stage-tab__logo {
+  width: var(--icon-14);
+  height: var(--icon-14);
+  border-radius: var(--radius-tight);
+  object-fit: contain;
+}
+
+/* A declared agent ships no brand mark and wears its letter, as on the rail. */
+.stage-tab__logo--letter {
+  display: grid;
+  place-items: center;
+  background-color: var(--state-hover-bg);
+  color: var(--text-muted);
+  font-size: var(--type-meta);
+  line-height: 1;
+}
+
+.stage-tab__title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Close takes its room always and shows on hover and on keyboard focus (RCP-20), and stays on the
+   selected tab; a pinned surface shows its pin in the same place. */
+.stage-tab__close {
+  margin-left: auto;
+  visibility: hidden;
+}
+
+.stage-tab:is(:hover, :focus-visible, [aria-selected="true"]) .stage-tab__close,
+.stage-tab:has(.stage-tab__close:focus-visible) .stage-tab__close {
+  visibility: visible;
+}
+
+.stage-tab__pin {
+  display: flex;
+  margin-left: auto;
+  color: var(--text-faint);
+}
+
+/* ── The breadcrumb: project › branch, in the frame row ─────────────────────────────────────── */
+.stage-crumbs {
+  /* A crumb gives way to the toolbar but keeps this much of itself: the name stays readable. */
+  --crumb-min: var(--control-h-32);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 0 1 auto;
+  min-width: 0;
+  /* Below both crumbs' minimums the row clips rather than run under the toolbar beside it. */
+  overflow: hidden;
+  height: var(--row-24);
+  font-size: var(--type-meta);
+  color: var(--text-faint);
+}
+
+.stage-crumb {
+  flex: 0 1 auto;
+  min-width: var(--crumb-min);
+  height: var(--row-24);
+  padding: 0 var(--space-4);
+  line-height: var(--row-24);
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stage-crumb:last-child {
+  color: var(--text-primary);
+}
+
+.stage-crumbs__sep {
+  flex: none;
+}
+
+/* ── The tab menu: the mock's menu, 240 wide, 32 items, groups by spacing (RCP-21) ──────────── */
+.tab-strip-menu--flush {
+  position: fixed;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  /* The mock's --menu-w: one line per item. */
+  width: 240px;
+  padding: var(--space-4);
+  border-radius: var(--radius-surface);
+  background: var(--popover-bg);
+  box-shadow: var(--elev-1);
+}
+
+.tab-strip-menu__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-in-lg);
+  flex: none;
+  width: 100%;
+  height: var(--row-32);
+  padding: 0 var(--space-pad-row);
+  border-radius: var(--radius-control);
+  background-color: transparent;
+  color: var(--text-primary);
+  font-size: var(--type-body);
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+  transition: background-color var(--duration) var(--ease);
+}
+
+.tab-strip-menu__row > .deck-icon {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.tab-strip-menu__row:is(:hover, :focus-visible) {
+  background-color: var(--state-hover-bg);
+}
+
+.tab-strip-menu__row:active {
+  background-image: linear-gradient(var(--state-pressed-bg), var(--state-pressed-bg));
+}
+
+.tab-strip-menu__row:disabled {
+  opacity: var(--state-disabled-opacity);
+  pointer-events: none;
+}
+
+.tab-strip-menu__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tab-strip-menu__kbd {
+  flex: none;
+  margin-left: auto;
+}

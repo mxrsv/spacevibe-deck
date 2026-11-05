@@ -24,3 +24,19 @@ export function toolbarLabel(id: ActionId): string {
     .map((word, index) => (index === 0 ? word : word.toLowerCase()))
     .join(" ");
 }
+
+/**
+ * The four pane actions as the mock's overflow menu names them (MPR-4, `stage.html:141-144`). The
+ * registry keeps the menu's spelling ("Split Vertically", "Focus Expand"), so the stage names them
+ * here once, for the More menu and the pane header's menu alike.
+ */
+const PANE_MENU_LABELS = {
+  "split-row": "Split right",
+  "split-column": "Split down",
+  "toggle-expand": "Expand pane",
+  "close-pane": "Close pane",
+} as const satisfies Readonly<Partial<Record<ActionId, string>>>;
+
+export function paneMenuLabel(id: keyof typeof PANE_MENU_LABELS): string {
+  return PANE_MENU_LABELS[id];
+}

@@ -266,7 +266,7 @@ import {
   stageAttentionPillEnabled,
 } from "./shell-stage";
 import { StageAttentionPill } from "./project-rail/project-rail-attention-pill";
-import { TabStrip } from "./tab-strip";
+import { TabStrip, type TabStripProps } from "./tab-strip";
 import { sidebarCollapseArmed, sidebarWidthLive } from "./sidebar-grip";
 import { applySidebarShell } from "./sidebar-shell";
 import { SidebarFrameActions, SidebarToggle } from "./sidebar-toggle";
@@ -2482,6 +2482,11 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
    * a value too, so the project-first rail draws its own foot from the same
    * callbacks (`AgentRail`'s `tools`).
    */
+  // MPR-4: `More` lists Prompts too. The project rail has no avatar column, so collapsing it
+  // hides the whole rail and its foot with it; the Prompt Board popover then hangs from `More`
+  // instead, and exactly one of the two renders it.
+  const railToolsOnScreen =
+    railToolsMounted && !(effectiveSidebarCollapsed() && projectRailEnabled());
   const railToolProps: SidebarActionsProps = {
     // `railToolsMounted` already implies the Electron column, so collapsed
     // here is exactly the avatar column's `Tools` button (DL-28.6).
@@ -2500,7 +2505,7 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
     onOpenSessions: () => openDockTab("sessions"),
     promptsOpen: promptsOpen.value,
     promptsUnavailable: promptsUnavailable(),
-    promptPopover,
+    promptPopover: railToolsOnScreen ? promptPopover : undefined,
     onOpenPrompts: () => {
       if (!promptsOpen.value) {
         togglePrompts();
@@ -2594,16 +2599,19 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
       // element either mounts. It takes the rail's own pane-exact callback, so
       // a choice walks the same overlay preflight a rail row does and then
       // `activateForAttention`, which acknowledges that pane and no other.
-      // The flush stage's bar carries the "N need you" pill instead (`StageAttentionPill`).
+      // The flush stage's bar carries the "N need you" pill in the same slot instead
+      // (`StageAttentionPill`), so the toolbar reads bell, servers, open-in-app, more (MPR-4).
       attention={
-        sidebar && stageAttentionPillEnabled() ? null : (
+        sidebar && stageAttentionPillEnabled() ? (
+          <StageAttentionPill onFocusPane={focusRailPane} onSelectTab={selectTab} />
+        ) : (
           <AttentionStripChip onFocusPane={focusRailPane} />
         )
       }
       // DL-36.1: the dev servers chip rides the same trailing end, after it.
       devServers={<DevServersStripChip openInDeck={openDevServerInDeck} />}
       compact={!sidebar}
-      railToolsMounted={railToolsMounted}
+      railToolsMounted={railToolsOnScreen}
       browserActive={browserSurfaceActive.value}
       settingsOpen={settingsOpen.value}
       expandActive={settings.value.focusExpand}
@@ -2666,6 +2674,35 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
   // on the MOUNT, not the setting: during the slide-out the panel still holds
   // its own control, and the two must never be on screen together.
   const stripDockToggle = dockToggleOnStage(dockState) && !dockPresence.mounted;
+  // MPR-4: the flush stage's toolbar carries the toggle in both states, so it does not wait for
+  // the column to be gone.
+  const flushDockToggle = shellStageEnabled();
+  // The tab strip's props, shared by its two stage mounts: the breadcrumb in the frame row and,
+  // while the flush stage is on, the tab bar under it (MPR-4).
+  const stageStripProps: TabStripProps = {
+    transientPageOpen: agentLaunchPage.request.value !== null,
+    onBeforeSelect: () => agentLaunchPage.close(),
+    onSelectTab: selectTab,
+    onRenameTab: renameTab,
+    onCloseTab: closeTab,
+    onCloseTabs: async (indexes) => (await tabsRef.current?.closeTabs(indexes)) ?? false,
+    fileController,
+    onSelectBrowser: selectBrowserTab,
+    onCloseBrowser: closeBrowserTab,
+    onSelectAgentBoard: selectAgentBoardTab,
+    onCloseAgentBoard: closeAgentBoardTab,
+    onNewTab: () => tabsRef.current?.runAction("new-tab"),
+    // The breadcrumb names the launcher's target while no tab is open (LAU-09), and only while a
+    // command bar is aimed at one.
+    crumbPath:
+      stageBarModeNow() === "none"
+        ? null
+        : (agentLaunchPage.request.value?.target.workspacePath ?? residentLauncherPath()),
+    // DL-35.3 (amended 2026-10-07, owner): the strip shows the current project's spaces only,
+    // reversing 2026-09-28's every-workspace marks; other projects are reached through the rail.
+    scopeToActiveRepository: true,
+    hideMarks: true,
+  };
   const quickAgents = quickAgentOptions(launcherAgents(), settings.value.quickAgentIds);
   /**
    * The worktree card's actions menu (spec
@@ -2942,25 +2979,10 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
                 settingsOpen: settingsOpen.value,
               }) ? (
                 <TabStrip
-                  transientPageOpen={agentLaunchPage.request.value !== null}
-                  onBeforeSelect={() => agentLaunchPage.close()}
-                  onSelectTab={selectTab}
-                  onRenameTab={renameTab}
-                  onCloseTab={closeTab}
-                  onCloseTabs={async (indexes) =>
-                    (await tabsRef.current?.closeTabs(indexes)) ?? false
-                  }
-                  fileController={fileController}
-                  onSelectBrowser={selectBrowserTab}
-                  onCloseBrowser={closeBrowserTab}
-                  onSelectAgentBoard={selectAgentBoardTab}
-                  onCloseAgentBoard={closeAgentBoardTab}
-                  // DL-35.3 (amended 2026-10-07, owner): marks show the
-                  // current project's spaces only, reversing 2026-09-28's
-                  // every-workspace marks; other projects are reached
-                  // through the rail.
-                  scopeToActiveRepository
-                  hideMarks
+                  {...stageStripProps}
+                  // The flush stage draws the frame row's half only: the breadcrumb. Its tabs sit
+                  // in the bar below the row (MPR-4).
+                  part={shellStageEnabled() ? "crumbs" : undefined}
                 />
               ) : null}
               {/* The feature toolbar's sidebar-mode mount (2026-08-16). It
@@ -2968,10 +2990,17 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
                   the sidebar's width stops deciding how many of its controls
                   are visible. One element, both layouts, still — `TabBar`
                   mounts this same `chromeActions` in top-tab mode. */}
-              {stageAttentionPillEnabled() && (
-                <StageAttentionPill onFocusPane={focusRailPane} onSelectTab={selectTab} />
-              )}
-              <div class="stage__strip-actions">{chromeActions}</div>
+              {/* MPR-4: the flush stage's toolbar always ends in the dock toggle, whether the
+                  dock is open or closed, and shows it pressed while the dock is open. */}
+              <div class="stage__strip-actions">
+                {chromeActions}
+                {flushDockToggle && !dockState.boardOpen ? (
+                  <DockToggle
+                    open={dockPainted}
+                    onToggle={() => tabsRef.current?.runAction("toggle-dock")}
+                  />
+                ) : null}
+              </div>
               {/* DL-18.9's arrangement, applied to the other edge: while the
                   dock is SHOWN its hide control rides the dock's own header
                   (`DockPanel`), and only a CLOSED column hands its way back
@@ -2979,14 +3008,23 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
                   control. So this mount is the closed half, and `showDock`
                   is what tells the two apart. First in the strip brings the
                   sidebar back, last in it brings the dock back; each control
-                  still sits on the side of the thing it acts on. */}
-              {stripDockToggle ? (
+                  still sits on the side of the thing it acts on. The flush
+                  stage's toolbar carries the toggle itself, above. */}
+              {!flushDockToggle && stripDockToggle ? (
                 <DockToggle
                   open={false}
                   onToggle={() => tabsRef.current?.runAction("toggle-dock")}
                 />
               ) : null}
             </div>
+          ) : null}
+          {/* MPR-4, P12: the flush stage's tab bar, a row of its own under the frame row. It is
+              absent with no tab at all, so the launcher stands alone, and under Settings and the
+              Board, as the chips are (`stripShowsTabs`). */}
+          {sidebar &&
+          shellStageEnabled() &&
+          stripShowsTabs({ boardOpen: boardOpen.value, settingsOpen: settingsOpen.value }) ? (
+            <TabStrip {...stageStripProps} part="bar" />
           ) : null}
           <div class="stage__tabs" ref={stagesRef} />
           {stageFormOpen && stageForm.value !== null && (

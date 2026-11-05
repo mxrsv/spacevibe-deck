@@ -78,6 +78,8 @@
   margin-left: auto;
   display: flex;
   align-items: center;
+  /* The toolbar and the flush stage's dock toggle part by the same 4 the toolbar's own controls do. */
+  gap: var(--space-4);
   flex: 0 0 auto;
 }
 
@@ -219,53 +221,49 @@
   padding: 0 var(--space-in-lg);
 }
 
+/* The address field is the shared `Input` at 28 (RCP-3), led by a globe in the field's own
+   padding (MPR-4): the icon sits where `--field-icon-pad` leaves room for it. */
 .browser-panel__form {
+  position: relative;
   flex: 1;
   min-width: 0;
   display: flex;
 }
 
-.browser-panel__url {
-  flex: 1;
-  min-width: 0;
-  height: var(--control-h-28);
-  padding: 0 var(--control-pad-28);
-  border: 1px solid var(--control-frame);
-  border-radius: var(--radius-control);
-  background: var(--input-bg);
-  color: var(--text-primary);
-  font-family: var(--ui-font);
-  font-size: var(--type-body);
-  outline: none;
-  /* DL-21.5: state changes ride the shared motion pair. */
-  transition:
-    border-color var(--duration) var(--ease),
-    box-shadow var(--duration) var(--ease);
-}
-
-.browser-panel__url:hover {
-  border-color: var(--control-frame-hover);
-}
-
-.browser-panel__url:focus {
-  border-color: var(--focus-border);
-  box-shadow: 0 0 0 var(--ring-w) var(--focus-ring);
-}
-
-.browser-panel__url::placeholder {
+.browser-panel__globe {
+  position: absolute;
+  top: var(--space-6);
+  left: var(--control-pad-28);
   color: var(--text-faint);
+  pointer-events: none;
 }
 
+.browser-panel__url {
+  padding-left: var(--field-icon-pad);
+}
+
+/* The fail line under the bar: a 12 alert glyph and one line of text in the fail ink (RCP-10),
+   or a faint hint for a grab summary (DL-3.4). */
 .browser-panel__note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-icon-label);
   margin: 0;
-  padding: 4px 8px;
+  padding: var(--space-8);
   font-size: var(--type-meta);
-  /* DL-3.4: a hint is faint, not muted. */
+  line-height: var(--leading-meta);
   color: var(--text-faint);
 }
 
 .browser-panel__note--error {
-  color: var(--red);
+  color: var(--ink-fail);
+}
+
+.browser-panel__note-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Deliberately empty: the host's native view covers exactly this rectangle. */

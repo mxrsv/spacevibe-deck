@@ -9,7 +9,7 @@ import { placePopover } from "./attention-placement";
 /**
  * The needs-you panel, hung from its chip (DL-13.1, DL-13.2).
  *
- * Dismissal is `ToolbarOverflowMenu`'s: Escape, a press outside, or completing
+ * Dismissal is DL-13.2's, as the stage's menus have it: Escape, a press outside, or completing
  * the action (`usePressedPopoverDismiss`, which says why it does not close on
  * scroll).
  *

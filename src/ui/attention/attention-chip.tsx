@@ -1,3 +1,4 @@
+import { Notification01Icon } from "@hugeicons/core-free-icons";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import {
   ActionTooltip,
@@ -5,13 +6,16 @@ import {
   useTooltipVisibility,
 } from "../controls/action-tooltip";
 import type { AttentionEntry, AttentionList } from "../attention-list-model";
+import { Chip } from "../blocks/chip";
+import { DeckIcon, GLYPH_INLINE } from "../controls/deck-icon";
 import { AttentionPopover } from "./attention-popover";
 
 /**
- * The strip's needs-you chip (DL-27.26, amended 2026-10-06): the number of
- * panes that are `asked` or `failed`, a red dot when any failed and a yellow
- * one otherwise, and absent at zero. A press opens the list of exactly those
- * panes; choosing one focuses that pane and acknowledges no other.
+ * The strip's needs-you chip (DL-27.26, amended 2026-10-06): a bell and the
+ * number of panes that are `asked` or `failed`, in the needs-you ink on its
+ * tint (red ink when every one failed), and absent at zero. It is the shared `Chip`
+ * (MPR-4). A press opens the list of exactly those panes; choosing one focuses
+ * that pane and acknowledges no other.
  *
  * It owns nothing but its open state. The list is projected in, and the focus
  * is a callback the app passes — the same preflighted `activateForAttention`
@@ -50,6 +54,10 @@ export function AttentionChip({ list, onFocusPane }: AttentionChipProps) {
   }
 
   const open = anchor !== null;
+  // The mock's chip is the need tone (`chrome.css` `.chip-need`: the needs-you wash and
+  // `--ink-need`) whenever anything asks; its `.chip-fail` (`--ink-fail`, no wash) is what is left
+  // when every listed pane failed.
+  const onlyFailures = list.failedCount === count;
   // The word is for a screen reader, which cannot see the dot's colour.
   const name = `${count} need you`;
   const tooltipId = "action-tip-attention";
@@ -62,13 +70,12 @@ export function AttentionChip({ list, onFocusPane }: AttentionChipProps) {
 
   return (
     <span class="attn-chip-slot">
-      <button
+      <Chip
         ref={chipRef}
-        type="button"
-        class="attn-chip"
-        // DL-27.26: red once anything failed, yellow for a question. Never a
-        // second colour for the same chip.
-        data-tone={list.failedCount > 0 ? "failed" : "asked"}
+        quiet
+        tone={onlyFailures ? "fail" : "need"}
+        className="attn-chip"
+        data-tone={onlyFailures ? "failed" : "asked"}
         aria-label={name}
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -85,11 +92,9 @@ export function AttentionChip({ list, onFocusPane }: AttentionChipProps) {
           setAnchor({ right: rect.right, bottom: rect.bottom });
         }}
       >
-        <span class="attn-chip__dot" aria-hidden="true" />
-        <span class="attn-chip__count" aria-hidden="true">
-          {count}
-        </span>
-      </button>
+        <DeckIcon icon={Notification01Icon} size={GLYPH_INLINE} />
+        <span aria-hidden="true">{count}</span>
+      </Chip>
       {tooltip.anchor !== null && !open && (
         <ActionTooltip
           id={tooltipId}

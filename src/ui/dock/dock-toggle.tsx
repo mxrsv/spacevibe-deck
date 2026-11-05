@@ -1,5 +1,5 @@
 import { SidebarRightIcon } from "@hugeicons/core-free-icons";
-import { useRef } from "preact/hooks";
+import { useId, useRef } from "preact/hooks";
 import { shortcutLabel } from "../../lib/shortcut-label";
 import {
   ActionTooltip,
@@ -48,7 +48,9 @@ export function DockToggle({ open, size = GLYPH_FEATURE, onToggle }: DockToggleP
   const ref = useRef<HTMLButtonElement>(null);
   const tooltip = useTooltipVisibility();
   const label = open ? "Hide the side panel" : "Show the side panel";
-  const tooltipId = "dock-toggle-tip";
+  // One per instance: the dock's header and the flush stage's toolbar both mount this control, and
+  // an id shared by two tooltips would point either button at the other's description.
+  const tooltipId = `dock-toggle-tip-${useId()}`;
 
   return (
     <>

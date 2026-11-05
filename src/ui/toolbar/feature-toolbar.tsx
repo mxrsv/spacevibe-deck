@@ -1,15 +1,14 @@
-import { MoreHorizontalIcon } from "@hugeicons/core-free-icons";
-import { Fragment, type ComponentChildren, type RefObject } from "preact";
+import { Fragment, type ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import {
   ActionTooltip,
   useTooltipVisibility,
   tooltipTriggerProps,
 } from "../controls/action-tooltip";
-import { CHROME_ICON, FEATURE_ICON, ListIcon, type DeckIconSize } from "../controls/deck-icon";
+import { CHROME_ICON, ListIcon } from "../controls/deck-icon";
 import { isUnavailable, unavailableReason, type ToolbarItem } from "./toolbar-item";
 import { TOOLBAR_GAP, fitToolbarItems } from "./toolbar-overflow";
-import { ToolbarOverflowMenu, type MenuAnchor } from "./toolbar-overflow-menu";
+import { ToolbarMoreMenu } from "./toolbar-overflow-menu";
 
 /**
  * The feature toolbar: groups of icon controls, hairlines between them, and a
@@ -28,20 +27,8 @@ import { ToolbarOverflowMenu, type MenuAnchor } from "./toolbar-overflow-menu";
  * `docs/DESIGN-LANGUAGE.md` §23.
  */
 
-const MENU_OFFSET = 6;
-
 interface ToolbarControlProps {
   readonly item: ToolbarItem;
-  /** Lifted only when the parent has to anchor a surface to this control. */
-  readonly controlRef?: RefObject<HTMLButtonElement>;
-  /**
-   * Presentation overrides for the one control this file itself constructs —
-   * `More`, which draws at `FEATURE_ICON` and solid (DL-14.1's surface-scoped
-   * `filled`, DL-14.2's role widening). They live here rather than on
-   * `ToolbarItem` because no caller-supplied action gets to choose them.
-   */
-  readonly iconSize?: DeckIconSize;
-  readonly iconFilled?: boolean;
 }
 
 /**
@@ -52,14 +39,8 @@ interface ToolbarControlProps {
  * becomes unreachable for anyone not using a pointer. Activation is blocked
  * here instead, where the reason is also what the tooltip says.
  */
-function ToolbarControl({
-  item,
-  controlRef,
-  iconSize = CHROME_ICON,
-  iconFilled = false,
-}: ToolbarControlProps) {
-  const fallbackRef = useRef<HTMLButtonElement>(null);
-  const ref = controlRef ?? fallbackRef;
+function ToolbarControl({ item }: ToolbarControlProps) {
+  const ref = useRef<HTMLButtonElement>(null);
   const tooltip = useTooltipVisibility();
   const reason = unavailableReason(item);
   const active = item.state.kind === "active";
@@ -98,7 +79,7 @@ function ToolbarControl({
           item.onActivate();
         }}
       >
-        <ListIcon icon={item.icon} size={iconSize} filled={iconFilled} />
+        <ListIcon icon={item.icon} size={CHROME_ICON} />
       </button>
       {showTooltip && tooltip.anchor !== null && (
         <ActionTooltip
@@ -171,10 +152,8 @@ export function FeatureToolbar({
 }: FeatureToolbarProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const updateRef = useRef<HTMLSpanElement>(null);
-  const moreRef = useRef<HTMLButtonElement>(null);
   const [available, setAvailable] = useState(0);
   const [reserved, setReserved] = useState(0);
-  const [menu, setMenu] = useState<MenuAnchor | null>(null);
 
   useLayoutEffect(() => {
     const root = rootRef.current;
@@ -206,50 +185,18 @@ export function FeatureToolbar({
     reserved,
   );
 
-  const toggleMenu = (): void => {
-    if (menu !== null) {
-      setMenu(null);
-      return;
-    }
-    const rect = moreRef.current?.getBoundingClientRect();
-    if (rect === undefined) {
-      return;
-    }
-    setMenu({
-      right: Math.max(0, window.innerWidth - rect.right),
-      top: rect.bottom + MENU_OFFSET,
-    });
-  };
-
   // Pinned first, then whatever the width pushed out: the menu reads as
   // "the things that live here" followed by "the things that had to move".
   const menuItems: readonly ToolbarItem[] = [...(pinnedMenu ?? []), ...fit.overflow];
 
-  // `DotsThreeOutline` solid, never `DotsThree` at `fill` — the latter is the
-  // bare-glyph case DL-14.1 records: its fill variant becomes a knocked-out
-  // tile, while the outline icon's fill is exactly three readable dots.
-  const moreItem: ToolbarItem = {
-    id: "toolbar-more",
-    label: "More actions",
-    icon: MoreHorizontalIcon,
-    group: "global",
-    shortcut: null,
-    state: menu !== null ? { kind: "active" } : { kind: "idle" },
-    overflowOrder: null,
-    toggles: "menu",
-    anchored: pinnedMenuAnchored,
-    onActivate: toggleMenu,
-  };
-
   const lastGroup = fit.groups.length - 1;
 
-  // The update pill and `More`, as one unit so they can be placed in two
-  // spots without drifting: inside the trailing group when the bar drew any
-  // controls, and on their own when it drew none. Since 2026-08-16 the second
-  // case is the shipping one — every pane action lives in `More` (DL-23.8),
-  // so `items` arrives empty and the group loop below has nothing to run
-  // over. Rendering `More` only from inside that loop would have left the
-  // toolbar blank.
+  // The chips, the update pill and `More`, as one unit so they can be placed in
+  // two spots without drifting: inside the trailing group when the bar drew any controls, and on
+  // their own when it drew none. Since 2026-08-16 the second case is the shipping one — every pane
+  // action lives in `More` (DL-23.8), so `items` arrives empty and the group loop below has
+  // nothing to run over. Rendering `More` only from inside that loop would have left the toolbar
+  // blank.
   const trailingExtras = (
     <>
       {attention}
@@ -260,13 +207,7 @@ export function FeatureToolbar({
           {updateAction}
         </span>
       )}
-      {/* DL-14.2's role widening (owner, 2026-08-20): `More` is the entry
-          point to every pane action since DL-23.8, standing icon-only at the
-          strip's trailing end, so it draws at 15 like the dock header — the
-          glyph grew, the 24px `.iconbtn` box did not. */}
-      {menuItems.length > 0 && (
-        <ToolbarControl item={moreItem} controlRef={moreRef} iconSize={FEATURE_ICON} iconFilled />
-      )}
+      {menuItems.length > 0 && <ToolbarMoreMenu items={menuItems} anchored={pinnedMenuAnchored} />}
     </>
   );
 
@@ -296,24 +237,6 @@ export function FeatureToolbar({
         );
       })}
       {fit.groups.length === 0 && trailingExtras}
-      {menu !== null && menuItems.length > 0 && (
-        <ToolbarOverflowMenu
-          items={menuItems}
-          anchor={menu}
-          triggerEl={moreRef.current}
-          onClose={() => {
-            setMenu(null);
-            // Every dismissal path inside ToolbarOverflowMenu (Escape,
-            // outside click, activating a row) calls this one callback, so
-            // restoring focus here covers all three at once (DL-13.2). This
-            // runs after the state that unmounts the menu, not inside the
-            // outside-pointerdown listener's own dispatch, so it cannot
-            // re-trigger that listener — `focus()` never fires a pointer
-            // event.
-            moreRef.current?.focus();
-          }}
-        />
-      )}
     </div>
   );
 }

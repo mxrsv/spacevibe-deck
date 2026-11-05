@@ -244,18 +244,35 @@ describe("the N need you pill", () => {
 describe("where the pill lives", () => {
   const railPill = () =>
     [...host.querySelectorAll<HTMLElement>("button")].find((button) =>
-      /^\d+ need you$/.test(text(button)),
+      /^\d+ agents? needs? you$/.test(button.getAttribute("aria-label") ?? ""),
     ) ?? null;
 
-  it("shows the count and the louder state on the bar, with no words", async () => {
+  it("shows a bell and the count in the need tone on the bar, with no words", async () => {
     tabViews.value = projects("requested", "error", "none");
     mountShell();
     await settle();
 
     expect(text(pill())).toBe("2");
-    expect(pill()?.querySelector('[data-state="failed"]')).not.toBeNull();
-    expect(pill()?.querySelector("[data-state]")?.getAttribute("data-surface")).toBe("pill");
+    // MPR-4: the stage bar's chip is the mock's bell; the rail's chip keeps the state mark.
+    expect(pill()?.querySelector("[data-deck-icon-size]")).not.toBeNull();
+    expect(pill()?.querySelector("[data-state]")).toBeNull();
+    // `chrome.css` `.chip-need`: a question beside a failure keeps the wash and `--ink-need`.
+    expect(pill()?.getAttribute("data-tone")).toBe("asked");
+    expect(pill()?.className).toContain("text-(--ink-need)");
+    expect(pill()?.className).toContain(
+      "bg-[linear-gradient(var(--state-needs-you-bg),var(--state-needs-you-bg))]",
+    );
     expect(railPill()).toBeNull();
+  });
+
+  it("takes the mock's fail ink, with no wash, only when every pane listed failed", async () => {
+    tabViews.value = projects("error", "error", "none");
+    mountShell();
+    await settle();
+
+    expect(pill()?.getAttribute("data-tone")).toBe("failed");
+    expect(pill()?.className).toContain("text-(--ink-fail)");
+    expect(pill()?.className).not.toContain("--state-needs-you-bg");
   });
 
   it("leaves the rail's search row to the stage bar while the flush stage is on", async () => {
@@ -273,9 +290,25 @@ describe("where the pill lives", () => {
     mount();
     await settle();
 
-    expect(text(railPill())).toBe("1 need you");
-    const drawn = railPill()?.querySelector("[data-state]");
-    expect(drawn?.getAttribute("data-state")).toBe("needs-input");
-    expect(drawn?.getAttribute("data-surface")).toBe("pill");
+    // The mock's chip (rail.js:149-150): the mark and the count, with the words in its name.
+    expect(text(railPill())).toBe("1");
+    expect(railPill()?.getAttribute("aria-label")).toBe("1 agent needs you");
+    expect(railPill()?.querySelector('[data-state="needs-input"]')).not.toBeNull();
+  });
+
+  it("stops the count at 99+ in the rail's chip", async () => {
+    stage.pillOnStage = false;
+    tabViews.value = Array.from({ length: 100 }, (_, at) =>
+      tab({
+        key: at + 1,
+        workspacePath: `/w/p${at}`,
+        panes: [pane({ paneId: 1000 + at, attention: "requested" })],
+      }),
+    );
+    mount();
+    await settle();
+
+    expect(text(railPill())).toBe("99+");
+    expect(railPill()?.getAttribute("aria-label")).toBe("100 agents need you");
   });
 });

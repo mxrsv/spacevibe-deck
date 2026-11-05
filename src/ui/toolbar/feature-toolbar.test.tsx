@@ -8,6 +8,8 @@ import {
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { railCardMenuOpen } from "../../chrome/events";
+import { byRole, press, settle, waitUntil } from "../controls/preset-test-kit";
 import { FeatureToolbar } from "./feature-toolbar";
 import type { ToolbarItem } from "./toolbar-item";
 
@@ -210,7 +212,22 @@ describe("FeatureToolbar", () => {
     expect(activations.explorer).toHaveBeenCalledTimes(1);
   });
 
-  it("moves what does not fit into More, keeping name, chord and handler", () => {
+  /** Base UI mounts the popup after the press and unmounts it after a timer, so both are awaited. */
+  async function openMore(): Promise<void> {
+    await act(async () => {
+      button("More actions").click();
+    });
+    await waitUntil(() => byRole("menu") !== null);
+  }
+  const menuRows = (): HTMLElement[] => [
+    ...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+  ];
+  const labelOf = (row: HTMLElement): string | undefined =>
+    row.querySelector(":scope > .stage-menu__label")?.textContent ?? undefined;
+  const chordOf = (row: HTMLElement): string | undefined =>
+    row.querySelector('[data-slot="kbd"]')?.textContent ?? undefined;
+
+  it("moves what does not fit into More, keeping name, chord and handler", async () => {
     mount();
     resizeTo(80);
 
@@ -222,26 +239,31 @@ describe("FeatureToolbar", () => {
       ),
     ).toEqual(["Explorer", "More actions", "Settings"]);
 
-    act(() => button("More actions").click());
+    await openMore();
 
-    const rows = Array.from(host.querySelectorAll(".toolbar-menu__row"));
-    expect(rows.map((row) => row.querySelector(".toolbar-menu__label")?.textContent)).toEqual([
-      "Split Vertically",
-      "Close Pane",
-    ]);
-    expect(rows[0].querySelector(".toolbar-menu__kbd")?.textContent).toBe("⌘D");
-    expect(rows[1].getAttribute("aria-disabled")).toBe("true");
+    const rows = menuRows();
+    expect(rows.map(labelOf)).toEqual(["Split Vertically", "Close Pane"]);
+    // A toggle that is on keeps its wash in the menu (DL-21.8); the idle rows carry none.
+    expect(rows.map((row) => row.classList.contains("is-active"))).toEqual([false, false]);
+    // RCP-13: the chord is one badge, not bare text.
+    expect(chordOf(rows[0])).toBe("⌘D");
+    // An action that cannot run keeps its row, says why in the chord's place and does not run.
+    expect(rows[1].hasAttribute("data-disabled")).toBe(true);
+    expect(chordOf(rows[1])).toBeUndefined();
+    expect(rows[1].textContent).toContain("only one pane is open");
+    await act(async () => rows[1].click());
+    expect(activations.close).not.toHaveBeenCalled();
 
-    act(() => (rows[0] as HTMLButtonElement).click());
+    await act(async () => rows[0].click());
     expect(activations.split).toHaveBeenCalledTimes(1);
-    expect(host.querySelector(".toolbar-menu")).toBeNull();
+    await waitUntil(() => byRole("menu") === null);
   });
 
   // The shipping projection hands every action to `pinnedMenu` (DL-23.8), so
   // the bar itself draws no groups at all. `More` used to be rendered from
   // inside the group loop, which meant an empty bar rendered nothing — the
   // toolbar would have disappeared rather than collapsed.
-  it("still draws More when the bar itself has no controls", () => {
+  it("still draws More when the bar itself has no controls", async () => {
     act(() => render(<FeatureToolbar items={[]} pinnedMenu={items()} />, host));
 
     expect(
@@ -251,46 +273,81 @@ describe("FeatureToolbar", () => {
     ).toEqual(["More actions"]);
     expect(host.querySelectorAll(".tabbar__sep")).toHaveLength(0);
 
-    act(() => button("More actions").click());
-    expect(
-      Array.from(host.querySelectorAll(".toolbar-menu__row")).map(
-        (row) => row.querySelector(".toolbar-menu__label")?.textContent,
-      ),
-    ).toEqual(["Explorer", "Split Vertically", "Close Pane", "Settings"]);
+    await openMore();
+    expect(menuRows().map(labelOf)).toEqual([
+      "Explorer",
+      "Split Vertically",
+      "Close Pane",
+      "Settings",
+    ]);
+    // Explorer is on, so its row keeps the selection wash (DL-21.8); the others carry none.
+    expect(menuRows().map((row) => row.classList.contains("is-active"))).toEqual([
+      true,
+      false,
+      false,
+      false,
+    ]);
   });
 
-  it("closes More on Escape", () => {
-    mount();
-    resizeTo(80);
-    act(() => button("More actions").click());
-    expect(host.querySelector(".toolbar-menu")).not.toBeNull();
-
+  it("parts the groups by a gap, not a line, and names More in a tooltip until it opens", async () => {
+    act(() => render(<FeatureToolbar items={[]} pinnedMenu={items()} />, host));
     act(() => {
-      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+      button("More actions").dispatchEvent(new Event("pointerenter"));
     });
-    expect(host.querySelector(".toolbar-menu")).toBeNull();
+    expect(tip()?.textContent).toContain("More actions");
+
+    await openMore();
+    expect(tip()).toBeNull();
+    // tools | pane | global: two boundaries, two gaps (RCP-12), no separator line.
+    expect(document.body.querySelectorAll('[data-slot="dropdown-menu-gap"]')).toHaveLength(2);
+    expect(document.body.querySelector('[data-slot="dropdown-menu-separator"]')).toBeNull();
   });
 
-  it("returns focus to the More trigger when Escape closes the menu", () => {
+  it("closes More on Escape and returns focus to the trigger", async () => {
     mount();
     resizeTo(80);
-    act(() => button("More actions").click());
-    const rows = Array.from(host.querySelectorAll(".toolbar-menu__row"));
-    act(() => (rows[0] as HTMLButtonElement).focus());
+    await openMore();
+    expect(byRole("menu")).not.toBeNull();
 
-    act(() => {
-      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
-    });
-    expect(document.activeElement).toBe(button("More actions"));
+    await press(byRole("menu")!, { key: "Escape" });
+    await waitUntil(() => byRole("menu") === null);
+    await waitUntil(() => document.activeElement === button("More actions"));
   });
 
-  it("returns focus to the More trigger when activating a row", () => {
+  it("hides the browser's native view while it is open, and only then", async () => {
+    // An earlier test's release is still pending on a real timer.
+    railCardMenuOpen.value = false;
     mount();
     resizeTo(80);
-    act(() => button("More actions").click());
-    const rows = Array.from(host.querySelectorAll(".toolbar-menu__row"));
 
-    act(() => (rows[0] as HTMLButtonElement).click());
-    expect(document.activeElement).toBe(button("More actions"));
+    await openMore();
+    expect(railCardMenuOpen.value).toBe(true);
+
+    await press(byRole("menu")!, { key: "Escape" });
+    // Released after a short delay, so one menu closing as another opens hides the view once.
+    await waitUntil(() => !railCardMenuOpen.value);
+  });
+
+  it("leaves the focus to the surface a global row opens, as Prompts and Settings take it", async () => {
+    const settings = items().find((item) => item.id === "settings")!;
+    act(() => render(<FeatureToolbar items={[]} pinnedMenu={[settings]} />, host));
+
+    await openMore();
+    await act(async () => menuRows()[0].click());
+    await waitUntil(() => byRole("menu") === null);
+    await settle(50);
+
+    expect(activations.settings).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).not.toBe(button("More actions"));
+  });
+
+  it("returns focus to the More trigger when activating a row", async () => {
+    mount();
+    resizeTo(80);
+    await openMore();
+
+    await act(async () => menuRows()[0].click());
+    await waitUntil(() => byRole("menu") === null);
+    await waitUntil(() => document.activeElement === button("More actions"));
   });
 });

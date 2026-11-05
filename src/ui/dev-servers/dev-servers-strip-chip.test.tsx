@@ -93,7 +93,8 @@ describe("DevServersStripChip", () => {
 
     expect(fake.setRoots).toHaveBeenCalledTimes(1);
     expect(fake.setRoots).toHaveBeenCalledWith(["/w/api", "/w/deck", "/w/old"]);
-    expect(chip()?.getAttribute("aria-label")).toBe("Dev servers — 0 running");
+    // Nothing runs, so there is no chip (MPR-4).
+    expect(chip()).toBeNull();
   });
 
   it("also watches the worktrees of a scanned repository, opened or not", async () => {
