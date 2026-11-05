@@ -65,7 +65,8 @@ describe("AttentionStripChip", () => {
     });
 
     expect(chip()?.getAttribute("aria-label")).toBe("2 need you");
-    expect(chip()?.dataset.tone).toBe("failed");
+    // A question beside a failure keeps the need tone (`chrome.css` `.chip-need`).
+    expect(chip()?.dataset.tone).toBe("asked");
   });
 
   it("follows a pane being acknowledged, without a render from its parent", () => {

@@ -464,6 +464,15 @@ export function tabTail(
 }
 
 /**
+ * The agent pane a tab's rail row speaks for, or null when no agent runs in the tab. Exported for
+ * the stage's tab strip, whose state mark reads the same pane as the rail (DL-27.3) instead of
+ * choosing a loudest pane of its own.
+ */
+export function tabVoice(tab: TabView | undefined): RailPaneRow | null {
+  return loudestPane(paneRows(tab, undefined, 0, false));
+}
+
+/**
  * The pane a folded row speaks for: highest rank, then the newest change, then
  * pane order. The tab's own state is this pane's state, which is DL-27.3's
  * precedence expressed once rather than twice.

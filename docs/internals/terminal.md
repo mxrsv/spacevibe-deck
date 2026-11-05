@@ -12,9 +12,13 @@ window-transfer protocols. The vocabulary is in [glossary.md](glossary.md).
 
 The Electron [agent pane header](../../src/terminal/pane-agent-header.tsx) reads
 the same pane tail as the sidebar and disposes its subscriptions with the pane.
-The header draws no buttons (DL-32.8): the Claude Effort picker and the pane's
+The shipped header draws no buttons (DL-32.8): the Claude Effort picker and the pane's
 split, Focus expand and Close actions were removed on 2026-10-10; those acts live in
-`More` and on their chords. Claude's own model/effort picker is still reachable with
+`More` and on their chords. The flush stage (`shellStage`) ends the header in one "more"
+button ([`pane-more-menu.tsx`](../../src/terminal/pane-more-menu.tsx)) that lists the same acts
+and runs them on the pane whose header it sits in, through the
+[`pane-header-actions`](../../src/terminal/pane-header-actions.ts) registry, never on the
+focused pane. Claude's own model/effort picker is still reachable with
 its default Meta+P inside the terminal. The experimental Codex App Server bridge
 was removed when the owner narrowed the scope to Claude Code.
 

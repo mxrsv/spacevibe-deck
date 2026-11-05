@@ -247,14 +247,32 @@ describe("where the pill lives", () => {
       /^\d+ agents? needs? you$/.test(button.getAttribute("aria-label") ?? ""),
     ) ?? null;
 
-  it("shows the count and the louder state on the bar, with no words", async () => {
+  it("shows a bell and the count in the need tone on the bar, with no words", async () => {
     tabViews.value = projects("requested", "error", "none");
     mountShell();
     await settle();
 
     expect(text(pill())).toBe("2");
-    expect(pill()?.querySelector('[data-state="failed"]')).not.toBeNull();
+    // MPR-4: the stage bar's chip is the mock's bell; the rail's chip keeps the state mark.
+    expect(pill()?.querySelector("[data-deck-icon-size]")).not.toBeNull();
+    expect(pill()?.querySelector("[data-state]")).toBeNull();
+    // `chrome.css` `.chip-need`: a question beside a failure keeps the wash and `--ink-need`.
+    expect(pill()?.getAttribute("data-tone")).toBe("asked");
+    expect(pill()?.className).toContain("text-(--ink-need)");
+    expect(pill()?.className).toContain(
+      "bg-[linear-gradient(var(--state-needs-you-bg),var(--state-needs-you-bg))]",
+    );
     expect(railPill()).toBeNull();
+  });
+
+  it("takes the mock's fail ink, with no wash, only when every pane listed failed", async () => {
+    tabViews.value = projects("error", "error", "none");
+    mountShell();
+    await settle();
+
+    expect(pill()?.getAttribute("data-tone")).toBe("failed");
+    expect(pill()?.className).toContain("text-(--ink-fail)");
+    expect(pill()?.className).not.toContain("--state-needs-you-bg");
   });
 
   it("leaves the rail's search row to the stage bar while the flush stage is on", async () => {

@@ -1,3 +1,4 @@
+import { Notification01Icon } from "@hugeicons/core-free-icons";
 import { withPaneFlash } from "../shell-stage";
 import { useMemo } from "preact/hooks";
 import { shownWorkspaces } from "../../open-board/workspaces-store";
@@ -8,6 +9,7 @@ import { activeTabIndex, tabViews } from "../../terminal/tabs-store";
 import { buildAgentRail, type AgentRailView } from "../agent-rail-model";
 import { AgentStateMark } from "../blocks/agent-state-mark";
 import { Chip } from "../blocks/chip";
+import { DeckIcon, GLYPH_INLINE } from "../controls/deck-icon";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../controls/tooltip";
 import { needsYouItems, nextNeedsYou } from "./project-rail-attention";
 import { selectRailItem, type RailSelection } from "./project-rail-model";
@@ -16,7 +18,7 @@ import { unfoldProject } from "./project-rail-state";
 export interface ProjectRailAttentionPillProps extends RailSelection {
   /** The view `AgentRail` builds: the pill counts its unpartitioned rows. */
   readonly view: AgentRailView;
-  /** The stage bar's form: the state mark and the count, no words. */
+  /** The stage bar's form: the bell and the count, no words (MPR-4). */
   readonly compact?: boolean;
 }
 
@@ -49,21 +51,25 @@ export function ProjectRailAttentionPill({
     selectRailItem(next, withPaneFlash({ onFocusPane, onSelectTab }));
   };
   if (compact) {
-    // A question and a failure count together; the mark takes the louder of the two.
-    const status = items.some((item) => item.status === "failed") ? "failed" : "needs-input";
+    // The stage bar's chip is the mock's bell and the count (MPR-4). A question and a failure
+    // count together in the need tone (wash and ink); only when every one failed does the chip
+    // take the mock's `.chip-fail` ink.
+    const failed = items.every((item) => item.status === "failed");
     return (
       <Tooltip>
         <TooltipTrigger
           render={
             <Chip
-              tone="need"
+              quiet
+              tone={failed ? "fail" : "need"}
+              data-tone={failed ? "failed" : "asked"}
               aria-label={`${count} ${count === 1 ? "agent needs" : "agents need"} you`}
               className="tabular-nums"
               onClick={jump}
             />
           }
         >
-          <AgentStateMark status={status} />
+          <DeckIcon icon={Notification01Icon} size={GLYPH_INLINE} />
           <span aria-hidden="true">{count}</span>
         </TooltipTrigger>
         <TooltipContent>Next agent that needs you</TooltipContent>

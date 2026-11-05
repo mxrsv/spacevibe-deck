@@ -2,6 +2,9 @@
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { shortcutLabel } from "../../lib/shortcut-label";
+import type { ActionId } from "../../terminal/action-registry";
+import { byRole, waitUntil } from "../controls/preset-test-kit";
 import { DeckToolbar, toolbarLabel } from "./deck-toolbar";
 
 /**
@@ -117,68 +120,114 @@ describe("DeckToolbar", () => {
     expect(host.querySelector(".agent-view-switch")).toBeNull();
   });
 
-  const menuLabels = (): (string | null | undefined)[] =>
-    Array.from(document.querySelectorAll<HTMLElement>('[role="menu"] [role="menuitem"]')).map(
-      (row) => row.querySelector(".toolbar-menu__label")?.textContent,
-    );
+  /** Base UI mounts the popup after the press and unmounts it after a timer, so both are awaited. */
+  async function openMore(): Promise<void> {
+    await act(async () => {
+      button("More actions").click();
+    });
+    await waitUntil(() => byRole("menu") !== null);
+  }
+  const menuRows = (): HTMLElement[] => [
+    ...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+  ];
+  const labelOf = (row: HTMLElement): string | undefined =>
+    row.querySelector(":scope > .stage-menu__label")?.textContent ?? undefined;
+  const menuLabels = (): (string | undefined)[] => menuRows().map(labelOf);
 
-  // DL-23.8 (amended 2026-10-07): with the rail's tools row on screen `More`
-  // keeps the pane group only; the global group and the Prompt Board's anchor
-  // moved to the rail.
-  it("carries the pane group only while the rail's tools row is mounted", () => {
+  // MPR-4: the pane actions, a gap, then Browser, Prompts and Settings, named as the mock names
+  // them. The registry keeps "Split Vertically" and "Focus Expand" for the native menu.
+  const SEVEN = [
+    "Split right",
+    "Split down",
+    "Expand pane",
+    "Close pane",
+    "Browser",
+    "Prompts",
+    "Settings",
+  ];
+
+  // DL-23.8 (amended): with the rail's tools row on screen `More` still lists all seven, but the
+  // Prompt Board popover anchors to the rail, so exactly one of the two renders it.
+  it("lists all seven rows while the rail's tools row is mounted, and leaves the popover to the rail", async () => {
     mount({ railToolsMounted: true, promptsOpen: true, promptPopover: <div class="pp" /> });
-    act(() => button("More actions").click());
+    await openMore();
 
-    expect(menuLabels()).toEqual([
-      "Split vertically",
-      "Split horizontally",
-      "Focus expand",
-      "Close pane",
-    ]);
-    // One anchor at a time: the popover is the rail's, so `More` renders none.
+    expect(menuLabels()).toEqual(SEVEN);
     expect(document.querySelector(".pp")).toBeNull();
   });
 
-  it.each([{ compact: true }, { railToolsMounted: false }])(
-    "keeps all seven rows in More when nothing holds the global group (%o)",
-    (overrides) => {
-      mount(overrides);
-      act(() => button("More actions").click());
+  it("hangs the popover from More when nothing else holds it", () => {
+    mount({ compact: true, promptsOpen: true, promptPopover: <div class="pp" /> });
+    expect(host.querySelector(".ftoolbar__slot .pp")).not.toBeNull();
 
-      expect(menuLabels()).toHaveLength(7);
+    mount({ railToolsMounted: false, promptsOpen: true, promptPopover: <div class="pp" /> });
+    expect(host.querySelectorAll(".pp")).toHaveLength(1);
+  });
+
+  it.each([{ compact: true }, { railToolsMounted: false }, { railToolsMounted: true }])(
+    "keeps all seven rows in More (%o)",
+    async (overrides) => {
+      mount(overrides);
+      await openMore();
+
+      expect(menuLabels()).toEqual(SEVEN);
     },
   );
 
-  it("never trusts the rail in compact mode, even when it is flagged mounted", () => {
-    mount({ compact: true, railToolsMounted: true });
-    act(() => button("More actions").click());
+  it("never trusts the rail in compact mode, even when it is flagged mounted", async () => {
+    mount({
+      compact: true,
+      railToolsMounted: true,
+      promptsOpen: true,
+      promptPopover: <i class="pp" />,
+    });
 
+    expect(host.querySelector(".ftoolbar__slot .pp")).not.toBeNull();
+    await openMore();
     expect(menuLabels()).toHaveLength(7);
   });
 
-  it("carries the whole pane group as named rows inside More", () => {
+  it("carries the whole pane group as named rows with one chord badge each", async () => {
     const on = mount();
-    act(() => button("More actions").click());
+    await openMore();
 
-    const rows = Array.from(
-      document.querySelectorAll<HTMLElement>('[role="menu"] [role="menuitem"]'),
+    const rows = menuRows();
+    expect(rows.map(labelOf)).toEqual(SEVEN);
+    // RCP-12: the groups part by one gap, not a line.
+    expect(document.body.querySelectorAll('[data-slot="dropdown-menu-gap"]')).toHaveLength(1);
+    expect(document.body.querySelector('[data-slot="dropdown-menu-separator"]')).toBeNull();
+    // RCP-13: the chord is the registry's, as one badge. The mock's Expand ⌘⇧↵ and Browser ⌘⇧B
+    // are not the app's bindings; the row prints what the keymap says.
+    const chords = rows.map((row) => row.querySelector('[data-slot="kbd"]')?.textContent);
+    expect(chords).toEqual(
+      [
+        "split-row",
+        "split-column",
+        "toggle-expand",
+        "close-pane",
+        "toggle-browser",
+        "toggle-prompts",
+        "toggle-settings",
+      ].map((id) => shortcutLabel(id as ActionId) ?? undefined),
     );
-    // The pane group leads, and the global group follows it wherever no rail
-    // holds that group: top-tab mode, Tauri and a window with no live rail.
-    expect(rows.map((row) => row.querySelector(".toolbar-menu__label")?.textContent)).toEqual([
-      "Split vertically",
-      "Split horizontally",
-      "Focus expand",
-      "Close pane",
-      "Browser",
-      "Prompts",
-      "Settings",
-    ]);
 
     // A row runs the same callback the icon used to, so the command path the
     // keyboard and the native menu take is untouched by the move.
-    act(() => (rows[3] as HTMLButtonElement).click());
+    await act(async () => rows[3].click());
     expect(on.onClosePane).toHaveBeenCalledTimes(1);
+  });
+
+  it("says why Prompts cannot run in the chord's place, and does not run it", async () => {
+    const on = mount({ promptsUnavailable: "Open an agent pane first" });
+    await openMore();
+
+    const prompts = menuRows()[5];
+    expect(labelOf(prompts)).toBe("Prompts");
+    expect(prompts.hasAttribute("data-disabled")).toBe(true);
+    expect(prompts.textContent).toContain("Open an agent pane first");
+    expect(prompts.querySelector('[data-slot="kbd"]')).toBeNull();
+    await act(async () => prompts.click());
+    expect(on.onTogglePrompts).not.toHaveBeenCalled();
   });
 
   it("renders no history control on a host without session history", () => {
@@ -192,20 +241,6 @@ describe("DeckToolbar", () => {
     mount();
     expect(host.querySelector(".ftoolbar__drag")).not.toBeNull();
   });
-  it("stands the global pair up in More when the layout is compact", () => {
-    mount({ compact: true });
-    const more = button("More actions");
-
-    act(() => more.click());
-
-    const rows = Array.from(
-      document.querySelectorAll<HTMLElement>('[role="menu"] [role="menuitem"]'),
-    ).map((row) => row.textContent);
-    expect(rows?.some((row) => row?.includes("Browser"))).toBe(true);
-    expect(rows?.some((row) => row?.includes("Prompts"))).toBe(true);
-    expect(rows?.some((row) => row?.includes("Settings"))).toBe(true);
-  });
-
   // The bar itself must never carry them, in either layout — that is what
   // keeps a second Prompt Board popover off the screen.
   it("never puts the rail's own rows on the bar", () => {

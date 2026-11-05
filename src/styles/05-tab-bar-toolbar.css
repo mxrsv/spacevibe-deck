@@ -301,6 +301,11 @@
   color: var(--text-primary);
 }
 
+/* RCP-9: pressed lays black at 8% over whatever wash is under it. */
+.iconbtn:active {
+  background-image: linear-gradient(var(--state-pressed-bg), var(--state-pressed-bg));
+}
+
 /* DL-21.8, 2026-08-16: there is deliberately NO `.iconbtn.is-active` rule.
    An icon button that toggles a surface paints no active state — the surface
    it opens is the readout, and a wash on a 24px button only repeats what the
@@ -338,7 +343,7 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 2px;
+  gap: var(--space-4);
 }
 
 /* The free width the row claimed, returned to the window as a drag surface —
@@ -429,6 +434,36 @@
   to {
     opacity: 1;
   }
+}
+
+/* ── The stage's dropdown menus ───────────────────────────────
+   `More`, the open-in-app picker and the pane header's more button wear the shared dropdown menu
+   (RCP-21); these three classes give it the mock's 240 (`--menu-w`, written here as the rail's
+   + menu writes it), a label that ellipsizes before it wraps (P16) and the chord at the end.
+   Plain classes of the chrome's own, since the preset generates no utility for a chrome file. ── */
+.stage-menu {
+  width: 15rem;
+}
+
+.stage-menu__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stage-menu__chord {
+  margin-left: auto;
+}
+
+/* A toggle's row keeps its state in the menu (DL-21.8): the full selection wash, one step
+   stronger under the pointer or the keyboard (RCP-9). */
+.stage-menu .is-active {
+  background: var(--tab-active-bg);
+}
+
+.stage-menu .is-active[data-highlighted] {
+  background: var(--tab-active-focus-bg);
 }
 
 /* ── Toolbar overflow menu ────────────────────────────────────
@@ -566,6 +601,7 @@
    rungs it reads a step smaller than the 13px chrome icons beside it. Owner
    asked for the step up on 2026-08-20. */
 .extapp__icon {
+  flex: none;
   width: var(--icon-16);
   height: var(--icon-16);
   object-fit: contain;
@@ -584,14 +620,6 @@
   background: var(--chrome-2);
   color: var(--text-muted);
   font: var(--type-meta)/1 var(--ui-font);
-}
-
-/* The picker menu reuses `.toolbar-menu`; only its leading mark differs. */
-.toolbar-menu__row .extapp__icon,
-.toolbar-menu__row .extapp__initial {
-  width: var(--icon-16);
-  height: var(--icon-16);
-  flex: none;
 }
 
 /* The tooltip's fade and the menu row's state change are the only motion

@@ -12,6 +12,7 @@
 import type { PaneAgent } from "../../lib/process-info";
 import type { RepositoryScan } from "../../repositories/repository-client";
 import { worktreeForPath } from "../../repositories/repository-model";
+import { workspaceLabel } from "../../lib/workspace-label";
 import { MAX_TAB_NAME_LENGTH, NO_PANES, type TabView } from "../../terminal/tabs-store";
 import { displayAgent } from "../agent-rail-card-model";
 import { paneState, type RailState } from "../agent-rail-model";
@@ -113,6 +114,21 @@ function branchOf(path: string | null, scans: ReadonlyMap<string, RepositoryScan
     path,
   );
   return scan.worktrees.find((entry) => entry.path === worktree)?.branch ?? null;
+}
+
+/**
+ * The project and branch a folder reads as in the stage's breadcrumb before any tab is open on it:
+ * the launcher's target. A repository and its worktrees are one project, named after the
+ * repository's own checkout, as the rail's header names it (`buildRail`).
+ */
+export function crumbsForPath(
+  path: string,
+  scans: ReadonlyMap<string, RepositoryScan>,
+): { readonly project: string; readonly branch: string | null } {
+  const scan = scans.get(path);
+  if (scan?.kind !== "repository") return { project: workspaceLabel(path), branch: null };
+  const checkout = scan.worktrees.find((entry) => !entry.bare);
+  return { project: workspaceLabel(checkout?.path ?? scan.root), branch: branchOf(path, scans) };
 }
 
 function spacePanes(tab: TabView): readonly SpacePane[] {

@@ -3,7 +3,8 @@ import { render } from "preact";
 import { AgentGlyph } from "../ui/controls/agent-glyph";
 import { tabViews, type PaneView } from "./tabs-store";
 import { paneTails } from "./session-tail-store";
-import { displayAgent, stateWord } from "../ui/agent-rail-card-model";
+import { displayAgent, sessionTitlesFor, stateWord } from "../ui/agent-rail-card-model";
+import { sessionEntries } from "../sessions/sessions-store";
 import { paneSignal } from "../ui/agent-rail-model";
 import { AgentStateMark } from "../ui/blocks/agent-state-mark";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/controls/tooltip";
@@ -27,6 +28,7 @@ const STATUS_TONE: Readonly<Partial<Record<RailStatus, "need" | "fail">>> = {
   failed: "fail",
 };
 import { shellStageEnabled } from "../ui/shell-stage";
+import { PaneMoreMenu } from "./pane-more-menu";
 import { PaneQuickAgents } from "./pane-quick-agents";
 import "./pane-agent-header.css";
 
@@ -35,15 +37,34 @@ interface PaneHeaderInput {
   focus(): void;
 }
 
+/**
+ * What the header prints between the agent's name and its state (MPR-4): the title the rail row
+ * wears (`rail-view-model.ts`), so the two agree. A name the user gave the tab wins; else the
+ * agent's own latest sentence; else the session's first prompt. Null when the app has none, so
+ * the line carries nothing the name has not said.
+ */
+export function paneHeaderTitle(
+  tabName: string | null,
+  message: string,
+  sessionTitle: string | null,
+): string | null {
+  const named = tabName?.trim();
+  if (named) return named;
+  return message.trim() || sessionTitle || null;
+}
+
 export function PaneAgentHeader({
   pane,
   message,
   input,
+  title = null,
   shell = false,
 }: {
   pane: PaneView;
   message: string;
   input: PaneHeaderInput;
+  /** The title for the flush header (`paneHeaderTitle`); the shipped header prints the sentence. */
+  title?: string | null;
   /** A shell pane in a split tab: the header offers the quick agents instead of a message. */
   shell?: boolean;
 }) {
@@ -59,7 +80,9 @@ export function PaneAgentHeader({
   const name = displayAgent(pane.agent);
   const flush = shellStageEnabled();
   if (flush) {
-    return <FlushIdentity pane={pane} agent={pane.agent} name={name} message={message} />;
+    return (
+      <FlushIdentity pane={pane} agent={pane.agent} name={name} message={message} title={title} />
+    );
   }
   return (
     <div class="pane-agent-header">
@@ -74,21 +97,25 @@ export function PaneAgentHeader({
 }
 
 /**
- * The flush stage's header (LAY-5): logo, name and state mark, nothing else on the line. The
- * latest sentence rides a tooltip on the name; an agent that has said nothing shows its state
- * word there instead of the name twice. A tooltip reaches no screen reader and no keyboard, so
- * the state and the sentence also sit in the header as visually hidden text.
+ * The flush stage's header (LAY-5, MPR-4): logo, name, the title when the app has one, the state
+ * as its mark and word, and one "more" button. The latest sentence also rides a tooltip on the
+ * name, in full when the title is cut short; an agent that has said nothing shows its state word
+ * there instead of the name twice. A tooltip reaches no screen reader and no keyboard, so the
+ * state and the sentence also sit in the header as visually hidden text, and the visible title
+ * is hidden from them rather than read twice.
  */
 function FlushIdentity({
   pane,
   agent,
   name,
   message,
+  title,
 }: {
   pane: PaneView;
   agent: NonNullable<PaneView["agent"]>;
   name: string;
   message: string;
+  title: string | null;
 }) {
   const signal = paneSignal(pane);
   const state = stateWord({
@@ -110,6 +137,9 @@ function FlushIdentity({
           {tip}
         </TooltipContent>
       </Tooltip>
+      <span class="pane-agent-header__title" aria-hidden="true">
+        {title}
+      </span>
       {/* Always solid: beside the name a hollow ring (the inferred look) reads as the letter "O".
           The tooltip and the rail still carry how sure Deck is. The word is for the eye; the
           hidden line below says it to a screen reader with the sentence (RCP-20). */}
@@ -120,6 +150,7 @@ function FlushIdentity({
       <span class="pane-agent-header__message pane-agent-header__message--hidden">
         {sentence ? `${state}. ${sentence}` : state}
       </span>
+      <PaneMoreMenu paneId={pane.paneId} />
     </div>
   );
 }
@@ -143,10 +174,14 @@ export function mountPaneAgentHeader(
     // A lone shell keeps the bare terminal; the header arrives with the first split.
     const shell = !pane?.agent && (tab?.panes?.length ?? 0) >= 2;
     const message = paneTails.value.get(id) ?? "";
+    // Only this tab's panes are searched for the session's first prompt.
+    const sessionTitle =
+      tab && pane?.agent ? (sessionTitlesFor([tab], sessionEntries.value).get(id) ?? null) : null;
+    const title = paneHeaderTitle(tab?.name ?? null, message, sessionTitle);
     element.classList.toggle("pane--agent-header", Boolean(pane?.agent) || shell);
     render(
       pane && (pane.agent || shell) ? (
-        <PaneAgentHeader pane={pane} message={message} input={input} shell={shell} />
+        <PaneAgentHeader pane={pane} message={message} input={input} title={title} shell={shell} />
       ) : null,
       host,
     );

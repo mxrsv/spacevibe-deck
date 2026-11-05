@@ -12,23 +12,20 @@
    are declared under `no-preference` or on the two properties DL-1.2 allows,
    and the one loop exists only under `no-preference` (DL-1.5). ── */
 
-/* ── the chip: `.attn-chip` supplies the frame (24-high, hover, focus ring) ── */
-
-.dsv-chip {
-  -webkit-app-region: no-drag;
-}
+/* ── the chip: the shared `Chip` supplies the frame (24 high, hover); `.attn-chip` keeps it
+   out of the strip's drag region. The dot is the mock's 8 in the status tokens. ── */
 
 .dsv-chip__dot {
   position: relative;
   flex: none;
-  width: 6px;
-  height: 6px;
+  width: var(--space-8);
+  height: var(--space-8);
   border-radius: 50%;
-  background: var(--green);
+  background: var(--status-ok);
 }
 
 .dsv-chip__dot[data-tone="failed"] {
-  background: var(--red);
+  background: var(--status-failed);
 }
 
 /* DL-1.2's third scoped exception: one ring radiating from the dot on a 1.8s
@@ -41,7 +38,7 @@
     position: absolute;
     inset: 0;
     border-radius: 50%;
-    background: var(--green);
+    background: var(--status-ok);
     opacity: 0;
     animation: dsv-live 1.8s ease-out infinite;
   }

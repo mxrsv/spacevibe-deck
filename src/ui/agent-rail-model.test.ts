@@ -7,6 +7,7 @@ import {
   formatShortAge,
   paneSignal,
   tabTail,
+  tabVoice,
   type AgentRailInput,
   type AgentRailView,
   type RailStreamGroup,
@@ -1275,6 +1276,29 @@ describe("tabTail", () => {
     expect(tabTail(spoken, undefined)).toBe("");
     expect(tabTail(shellOnly, new Map([[102, "not an agent"]]))).toBe("");
     expect(tabTail(undefined, new Map([[101, "orphan"]]))).toBe("");
+  });
+});
+
+describe("tabVoice", () => {
+  // The stage's tab bar draws the tab's state mark from this pane, so a tab and its rail row
+  // can never say two different states.
+  it("is the pane the tab's rail row speaks for", () => {
+    const view = tab(1, "/w/deck", {
+      panes: [
+        pane(101, { agent: "codex", phase: "working" }),
+        pane(102, { agent: "claude", attention: "error" }),
+      ],
+    });
+
+    expect(tabVoice(view)?.paneId).toBe(102);
+    expect(tabVoice(view)?.state).toBe("failed");
+  });
+
+  it("is null for a tab with no agent pane, or no tab at all", () => {
+    const shellOnly = tab(2, "/w/deck", { panes: [pane(102, { agent: null })] });
+
+    expect(tabVoice(shellOnly)).toBeNull();
+    expect(tabVoice(undefined)).toBeNull();
   });
 });
 

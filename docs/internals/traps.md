@@ -102,6 +102,13 @@ constants that currently switch behaviour off and are meant to be flipped back.
   [`preset-controls-bundle.mjs`](../../scripts/preset-controls-bundle.mjs); inlining the package or the
   dependency optimizer does not fix it (the optimizer keeps `import "react"` in its chunks). The
   bundle is built once when Vitest starts, so in watch mode a change to a control needs a restart.
+- **The flush stage's tab bar takes its 36 from the stage through `--stage-bar-h`, only while the
+  bar exists.** `.stage__tabs` and `.stage__surface` start at `--frame-h` plus that variable
+  ([`33-stage-tab-bar.css`](../../src/styles/33-stage-tab-bar.css)), because the bar is a row of
+  its own under the frame row and not part of it. A new surface that lives in the stage's rectangle
+  and positions itself from `--frame-h` alone slides under the bar; one that is meant to cover the
+  bar (the launcher's scrim, Mission Control) leaves it out on purpose. The bar is absent with no
+  tab, under Settings and under the Board, and the variable drops to 0 with it.
 
 ## Hosts and evidence
 

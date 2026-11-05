@@ -97,14 +97,55 @@ describe("DevServersChip", () => {
       expect(host.innerHTML).toBe("");
     });
 
-    it("stays at zero with no dot, and names itself for a screen reader", () => {
+    it("is absent at zero, like the needs-you chip, and while the first scan is out", () => {
       mount();
+      expect(host.innerHTML).toBe("");
 
-      expect(chip().textContent).toBe("0");
-      expect(chip().getAttribute("aria-label")).toBe("Dev servers — 0 running");
+      // Stopped and unknown servers are not running; a server in another checkout is not this one's.
+      mount({
+        rows: [
+          row({ id: "u", port: 3001, liveness: "unknown" }),
+          row({ id: "s", port: 3002, liveness: "stopped", stoppedAt: NOW }),
+          row({ id: "o", port: 3003, displayRoot: "/w/deck-redesign" }),
+        ],
+      });
+      expect(host.innerHTML).toBe("");
+
+      mount({ snapshot: null });
+      expect(host.innerHTML).toBe("");
+    });
+
+    it("is the shared quiet chip: a server stack, the count and a dot, named for a screen reader", () => {
+      mount({ rows: [row()] });
+
+      expect(chip().textContent).toBe("1");
+      expect(chip().querySelector("svg")).not.toBeNull();
+      expect(chip().className).toContain("h-(--chip-h-24)");
+      expect(chip().className).toContain("bg-transparent");
+      expect(chip().getAttribute("aria-label")).toBe("Dev servers — 1 running");
       expect(chip().getAttribute("aria-haspopup")).toBe("dialog");
       expect(chip().getAttribute("aria-expanded")).toBe("false");
-      expect(host.querySelector(".dsv-chip__dot")).toBeNull();
+    });
+
+    it("leaves with the last running server, takes its open list along and does not come back open", () => {
+      mount({ rows: [row()] });
+      open();
+      expect(dialog()).not.toBeNull();
+
+      mount({ rows: [] });
+      expect(host.innerHTML).toBe("");
+      expect(dialog()).toBeNull();
+
+      mount({ rows: [row()] });
+      expect(dialog()).toBeNull();
+      expect(chip().getAttribute("aria-expanded")).toBe("false");
+    });
+
+    it("stays when the scan failed with nothing running, so the failure and Retry stay reachable", () => {
+      mount({ failed: true });
+
+      expect(chip().textContent).toBe("0");
+      expect(host.querySelector(".dsv-chip__dot")?.getAttribute("data-tone")).toBe("failed");
     });
 
     it("counts only running servers in the active checkout, with a live green dot", () => {
@@ -170,7 +211,7 @@ describe("DevServersChip", () => {
     });
 
     it("lands on the scope select when nothing is listed, so the keys still reach something", () => {
-      mount({ rows: [] });
+      mount({ rows: [], failed: true });
       open();
 
       expect(document.activeElement).toBe(document.querySelector(".dsv-select select"));
@@ -201,15 +242,17 @@ describe("DevServersChip", () => {
     });
 
     it("gives stopped and unknown rows their age, a different mark and no running look", () => {
+      // One server runs, so the chip is there to open the list the other two sit in.
       mount({
         rows: [
+          row(),
           row({ id: "u", port: 3001, liveness: "unknown", observedAt: NOW - 120_000 }),
           row({ id: "s", port: 3002, liveness: "stopped", stoppedAt: NOW - 60_000 }),
         ],
       });
       open();
 
-      const [unknown, stopped] = Array.from(document.querySelectorAll<HTMLElement>(".dsv-row"));
+      const [, unknown, stopped] = Array.from(document.querySelectorAll<HTMLElement>(".dsv-row"));
       expect(unknown.querySelector(".dsv-mark")?.getAttribute("data-state")).toBe("unknown");
       expect(unknown.querySelector(".dsv-row__meta")?.textContent).toBe(
         "HTTPlast seen 2 minutes ago",
@@ -229,15 +272,9 @@ describe("DevServersChip", () => {
       );
     });
 
-    it("says it is scanning before the first reading, and why a scan failed", () => {
-      mount({ snapshot: null });
-      open();
-      expect(document.querySelector(".dsv-empty__title")?.textContent).toContain(
-        "Looking for servers",
-      );
-      expect(status()).toBe("Scanning for listening servers…");
-
+    it("says why a scan failed", () => {
       mount({ snapshot: snapshot([]), failed: true });
+      open();
       expect(document.querySelector(".dsv-empty__title")?.textContent).toBe(
         "Nothing to show until a scan succeeds.",
       );
@@ -251,17 +288,6 @@ describe("DevServersChip", () => {
       expect(document.querySelectorAll(".dsv-row")).toHaveLength(1);
       act(() => (document.querySelector(".load-error__retry") as HTMLButtonElement).click());
       expect(onRetry).toHaveBeenCalledTimes(1);
-    });
-
-    it("says nothing was found for the scope and offers the wider one", () => {
-      mount({ rows: [row({ id: "o", displayRoot: "/w/api" })] });
-      open();
-
-      expect(document.querySelector(".dsv-empty__title")?.textContent).toBe(
-        "No dev servers found for this worktree.",
-      );
-      act(() => (document.querySelector(".dsv-link") as HTMLButtonElement).click());
-      expect(document.querySelectorAll(".dsv-row")).toHaveLength(1);
     });
 
     it("follows the scope select, and starts on the active checkout each time it opens", () => {
@@ -356,11 +382,11 @@ describe("DevServersChip", () => {
   describe("unavailable, not disabled", () => {
     it("keeps a stopped row's open actions focusable, quiet and explained", () => {
       mount({
-        rows: [row({ liveness: "stopped", stoppedAt: NOW - 1000 })],
+        rows: [row({ id: "r", port: 3000 }), row({ liveness: "stopped", stoppedAt: NOW - 1000 })],
         deps: deps(),
       });
       open();
-      const [openDeck, openExternal, copy] = cells();
+      const [openDeck, openExternal, copy] = cells().slice(3);
 
       for (const button of [openDeck, openExternal]) {
         expect(button.disabled).toBe(false);
@@ -380,10 +406,10 @@ describe("DevServersChip", () => {
 
     it("does nothing when an unavailable action is pressed", async () => {
       const d = deps();
-      mount({ rows: [row({ liveness: "unknown" })], deps: d });
+      mount({ rows: [row({ id: "r", port: 3000 }), row({ liveness: "unknown" })], deps: d });
       open();
 
-      act(() => cells()[0].click());
+      act(() => cells()[3].click());
       await flush();
 
       expect(d.resolve).not.toHaveBeenCalled();

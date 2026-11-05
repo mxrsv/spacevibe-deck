@@ -10,18 +10,26 @@
  * `report()`.
  *
  * Styling follows the document surface it shares the stage with (DL §18.7's
- * focal stage, spec §4.2's cover-don't-unmount rule) and reuses the same
- * `iconbtn` the tab bar uses so the surface's buttons are the app's buttons.
+ * focal stage, spec §4.2's cover-don't-unmount rule). The bar is the mock's (MPR-4): a 36 bar of
+ * ghost icon buttons around the shared 28 address field, which leads with a globe, and a fail
+ * line under it for an address Deck cannot open or a page that would not load.
  */
+
+/** What `submitUrl` says when the host refuses the typed text. The fail line shows it as an error. */
+const ADDRESS_NOTICE = "That is not an address Deck can open.";
 import {
-  ArrowLeft01Icon,
-  ArrowRight01Icon,
+  AlertCircleIcon,
+  ArrowLeft02Icon,
+  ArrowRight02Icon,
   Cancel01Icon,
   CursorPointer01Icon,
-  ReloadIcon,
+  GlobalIcon,
+  Refresh01Icon,
 } from "@hugeicons/core-free-icons";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { DeckIcon, GLYPH_FEATURE } from "../ui/controls/deck-icon";
+import { Button } from "../ui/controls/button";
+import { DeckIcon, GLYPH_FEATURE, GLYPH_INLINE } from "../ui/controls/deck-icon";
+import { Input } from "../ui/controls/input";
 import { shortcutLabel } from "../lib/shortcut-label";
 import { getDesktopEnvironment } from "../lib/platform";
 import { defaultBrowserClient, type BrowserClient } from "./browser-client";
@@ -56,6 +64,8 @@ export function BrowserPanel({
   const state = browserState.value;
   const notice = browserNotice.value;
   const [draft, setDraft] = useState<string | null>(null);
+  // The address notice marks the field as refused; a grab summary does not.
+  const invalid = notice === ADDRESS_NOTICE;
 
   /** Hand the host the rectangle this column occupies right now. */
   const report = useCallback(() => {
@@ -113,7 +123,7 @@ export function BrowserPanel({
           // The typed text is kept: the address bar is the only place the user
           // can fix it, and clearing it back to the loaded URL would make them
           // retype the part that was right.
-          browserNotice.value = "That is not an address Deck can open.";
+          browserNotice.value = ADDRESS_NOTICE;
           return;
         }
         browserNotice.value = null;
@@ -135,51 +145,54 @@ export function BrowserPanel({
       title="Browser — Electron only, not available on Tauri"
     >
       <div class="browser-panel__bar">
-        <button
-          type="button"
-          class="iconbtn"
+        <Button
+          variant="ghost"
+          size="icon"
           disabled={!state.canGoBack}
           title="Back"
           aria-label="Go back"
           onClick={() => fire(client.back())}
         >
-          <DeckIcon icon={ArrowLeft01Icon} size={GLYPH_FEATURE} />
-        </button>
-        <button
-          type="button"
-          class="iconbtn"
+          <DeckIcon icon={ArrowLeft02Icon} size={GLYPH_FEATURE} />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
           disabled={!state.canGoForward}
           title="Forward"
           aria-label="Go forward"
           onClick={() => fire(client.forward())}
         >
-          <DeckIcon icon={ArrowRight01Icon} size={GLYPH_FEATURE} />
-        </button>
-        <button
-          type="button"
-          class="iconbtn"
+          <DeckIcon icon={ArrowRight02Icon} size={GLYPH_FEATURE} />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
           title="Reload"
           aria-label="Reload the page"
           onClick={() => fire(client.reload())}
         >
-          <DeckIcon icon={ReloadIcon} size={GLYPH_FEATURE} />
-        </button>
+          <DeckIcon icon={Refresh01Icon} size={GLYPH_FEATURE} />
+        </Button>
         <form class="browser-panel__form" onSubmit={submitUrl}>
-          <input
-            class="browser-panel__url"
+          <DeckIcon icon={GlobalIcon} size={GLYPH_FEATURE} class="browser-panel__globe" />
+          <Input
+            size={28}
+            className="browser-panel__url"
             type="text"
             spellcheck={false}
             autocomplete="off"
             autocorrect="off"
             placeholder="localhost:5173"
             aria-label="Address"
+            aria-invalid={invalid}
             value={draft ?? state.url}
-            onInput={(event) => setDraft(event.currentTarget.value)}
-            onFocus={(event) => event.currentTarget.select()}
-            onKeyDown={(event) => {
+            onInput={(event: Event) => setDraft((event.currentTarget as HTMLInputElement).value)}
+            onFocus={(event: Event) => (event.currentTarget as HTMLInputElement).select()}
+            onKeyDown={(event: KeyboardEvent) => {
               if (event.key === "Escape") {
                 setDraft(null);
-                event.currentTarget.blur();
+                (event.currentTarget as HTMLInputElement).blur();
               }
             }}
           />
@@ -187,29 +200,30 @@ export function BrowserPanel({
         {/* DL-21.8: no painted active state on the Inspect toggle — the
             crosshair following the pointer is the readout, and `aria-pressed`
             is what still says it out loud. */}
-        <button
-          type="button"
-          class="iconbtn"
+        <Button
+          variant="ghost"
+          size="icon"
           title={`Inspect element — hover, then ${copyChord} (${inspectChord} toggles the panel)`}
           aria-label="Inspect element"
           aria-pressed={state.inspect}
           onClick={() => fire(client.setInspect(!state.inspect))}
         >
           <DeckIcon icon={CursorPointer01Icon} size={GLYPH_FEATURE} />
-        </button>
-        <button
-          type="button"
-          class="iconbtn"
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
           title="Close the browser tab"
           aria-label="Close the browser tab"
           onClick={onClose}
         >
           <DeckIcon icon={Cancel01Icon} size={GLYPH_FEATURE} />
-        </button>
+        </Button>
       </div>
-      {state.error !== null ? (
+      {state.error !== null || invalid ? (
         <p class="browser-panel__note browser-panel__note--error" role="status">
-          {state.error}
+          <DeckIcon icon={AlertCircleIcon} size={GLYPH_INLINE} />
+          <span class="browser-panel__note-text">{state.error ?? notice}</span>
         </p>
       ) : notice !== null ? (
         <p class="browser-panel__note" role="status">

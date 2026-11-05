@@ -132,7 +132,8 @@ export function createTabStripDrag(list: HTMLElement, deps: Deps): () => void {
       list.setPointerCapture?.(press.id);
       ghost = document.createElement("div");
       ghost.className = "pane-drag-ghost tab-strip-ghost";
-      ghost.textContent = source.querySelector(".tab__label")?.textContent ?? "Tab";
+      ghost.textContent =
+        source.querySelector(".tab__label, .stage-tab__title")?.textContent ?? "Tab";
       line = document.createElement("div");
       line.className = "tab-strip-drop-line";
       document.body.append(ghost, line);

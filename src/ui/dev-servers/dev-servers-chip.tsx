@@ -1,24 +1,26 @@
-import { HardDriveIcon } from "@hugeicons/core-free-icons";
-import { useCallback, useRef, useState } from "preact/hooks";
+import { ServerStack01Icon } from "@hugeicons/core-free-icons";
+import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import type { DevServerCapability } from "../../dev-servers/dev-server-types";
 import {
   ActionTooltip,
   tooltipTriggerProps,
   useTooltipVisibility,
 } from "../controls/action-tooltip";
+import { Chip } from "../blocks/chip";
 import { DeckIcon, GLYPH_INLINE } from "../controls/deck-icon";
 import { chipSummary } from "./dev-server-model";
 import { DevServersPopover, type DevServersPopoverProps } from "./dev-servers-popover";
 
 /**
- * The strip's dev servers chip (DL-36.1): the number of servers running in the
- * active checkout, and beside it a dot that is live only while that number is
- * above zero. A press opens the popover.
+ * The strip's dev servers chip (DL-36.1): a server stack and the number of servers running in the
+ * active checkout, and beside it a dot that is live while that number is above zero. A press opens
+ * the popover. It is the shared `Chip` (MPR-4).
  *
- * Unlike the needs-you chip it stays at zero — "nothing is running" is an answer
- * the user came for — but it is absent while the host cannot discover anything
- * (Tauri, the browser preview, Windows and Linux) and until the host has said
- * so, because a chip that offers an empty list there would be a lie.
+ * Like the needs-you chip it is absent at zero (the mock draws no chip when nothing runs). It
+ * stays when the last scan failed, so the red dot and the Retry in the popover remain reachable.
+ * It is also absent while the host cannot discover anything (Tauri, the browser preview, Windows
+ * and Linux) and until the host has said so, because a chip that offers an empty list there would
+ * be a lie.
  *
  * It owns nothing but its open state; the scan itself is the store's.
  */
@@ -44,28 +46,37 @@ export function DevServersChip({ capability, ...popover }: DevServersChipProps) 
     }
   }, []);
 
-  if (capability === null || !capability.available) {
+  const summary =
+    capability === null || !capability.available
+      ? null
+      : chipSummary(popover.snapshot, popover.failed, popover.subject, popover.scans);
+  const hidden = summary === null || (summary.running === 0 && !summary.scanFailed);
+
+  // The list must not come back already open when a server starts again.
+  useEffect(() => {
+    if (hidden) {
+      setAnchor(null);
+    }
+  }, [hidden]);
+
+  if (summary === null || hidden) {
     return null;
   }
 
-  const { running, scanFailed } = chipSummary(
-    popover.snapshot,
-    popover.failed,
-    popover.subject,
-    popover.scans,
-  );
+  const { running, scanFailed } = summary;
   const open = anchor !== null;
   // The word is for a screen reader, which cannot see the dot's colour.
   const name = `Dev servers — ${running} running${scanFailed ? ", last scan failed" : ""}`;
-  // red once the reading is not to be trusted; green only while something runs.
-  const dot = scanFailed ? "failed" : running > 0 ? "running" : null;
+  // red once the reading is not to be trusted; green while something runs (the chip is absent
+  // when neither is true).
+  const dot = scanFailed ? "failed" : "running";
 
   return (
     <span class="attn-chip-slot">
-      <button
+      <Chip
         ref={chipRef}
-        type="button"
-        class="attn-chip dsv-chip"
+        quiet
+        className="attn-chip dsv-chip"
         aria-label={name}
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -82,12 +93,10 @@ export function DevServersChip({ capability, ...popover }: DevServersChipProps) 
           setAnchor({ right: rect.right, bottom: rect.bottom });
         }}
       >
-        <DeckIcon icon={HardDriveIcon} size={GLYPH_INLINE} />
-        <span class="dsv-chip__count" aria-hidden="true">
-          {running}
-        </span>
-        {dot !== null && <span class="dsv-chip__dot" data-tone={dot} aria-hidden="true" />}
-      </button>
+        <DeckIcon icon={ServerStack01Icon} size={GLYPH_INLINE} />
+        <span aria-hidden="true">{running}</span>
+        <span class="dsv-chip__dot" data-tone={dot} aria-hidden="true" />
+      </Chip>
       {tooltip.anchor !== null && !open && (
         <ActionTooltip
           id={TOOLTIP_ID}
