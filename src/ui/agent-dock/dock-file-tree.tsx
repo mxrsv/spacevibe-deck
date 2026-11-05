@@ -64,7 +64,8 @@ export function DockFileTree({ controller, workspacePath, canCreate, changes }: 
           type="search"
           aria-label="Search files"
           placeholder="Search files"
-          className="h-(--control-h-28) flex-1 text-xs"
+          size={28}
+          className="flex-1 text-xs"
           value={query}
           onInput={(event) => setQuery((event.currentTarget as HTMLInputElement).value)}
           onKeyDown={(event) => {

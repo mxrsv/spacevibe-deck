@@ -1,8 +1,6 @@
 import {
   ComputerTerminal01Icon,
-  Folder01Icon,
   FolderOpenIcon,
-  GitBranchIcon,
   GitForkIcon,
   MoreHorizontalIcon,
   Settings02Icon,
@@ -85,11 +83,12 @@ export interface ProjectRailCheckoutProps {
 }
 
 /**
- * A checkout with nothing open in a project that has several: a branch, worktree or folder
- * glyph and its name. Rows of a checkout that has some stay one list sorted across the project
- * (LAY-2), so this line is the way back into a checkout the list would otherwise not show.
- * A press opens the launch page on it, as the shipped label line does; the right-click and the
- * hover "+" raise the shipped checkout menu's actions.
+ * A linked worktree's label line (MPR-3, DL-27.28): the fork glyph and the branch, muted, with
+ * the worktree's own rows nested beneath it. The primary checkout draws none (its rows sit under
+ * the project header), and the line ends without a "+": its hover button is the more menu. A
+ * worktree with nothing open still draws it, as the way into that checkout. A press focuses the
+ * checkout when it has rows, else opens the launch page on it, as the shipped label line does;
+ * the right-click and the hover button raise the shipped checkout menu's actions.
  */
 export function ProjectRailCheckout({
   project,
@@ -102,11 +101,6 @@ export function ProjectRailCheckout({
   const [menuOpen, setMenuOpen] = useState(false);
   const line = checkoutLine(checkout);
   const where = whereOf(project, checkout);
-  const GlyphIcon = !checkout.labelled
-    ? Folder01Icon
-    : checkout.primary
-      ? GitBranchIcon
-      : GitForkIcon;
   const launcher = actions?.onOpenAgentLauncher;
   const hasRows = checkout.entries.length > 0;
   const press = hasRows
@@ -140,7 +134,7 @@ export function ProjectRailCheckout({
           STATE_DISABLED,
         )}
       >
-        <DeckIcon icon={GlyphIcon} size={GLYPH_FEATURE} class="shrink-0" />
+        <DeckIcon icon={GitForkIcon} size={GLYPH_FEATURE} class="shrink-0" />
         <span className="min-w-0 truncate">{line.name}</span>
         {/* The tag is a word for assistive technology only: the glyph says it to the eye. */}
         {line.tag === null ? null : <span className="sr-only">{line.tag}</span>}

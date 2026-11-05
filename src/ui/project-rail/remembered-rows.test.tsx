@@ -24,7 +24,9 @@ vi.mock("../controls/deck-icon", () => ({
   GLYPH_FEATURE: 16,
   ROW_ICON: 14,
   FEATURE_ICON: 15,
-  DeckIcon: ({ size }: { readonly size: number }) => <span data-deck-icon-size={size} />,
+  DeckIcon: ({ size, class: cls }: { readonly size: number; readonly class?: string }) => (
+    <span data-deck-icon-size={size} class={cls} />
+  ),
 }));
 
 import { rememberedPaneId, type RememberedPane, type WindowRecord } from "../../lib/session-schema";
@@ -50,7 +52,9 @@ import {
   rows,
   settle,
   text,
+  unmount,
 } from "./project-rail-test-kit";
+import { REVEAL_HEADER } from "./project-rail-menu-parts";
 import { createRememberedPress } from "./remembered-press";
 
 installRailHarness();
@@ -172,6 +176,103 @@ describe("remembered rows on the project rail", () => {
 
     act(() => setRailQuery("zzzz"));
     expect(rememberedRows()).toHaveLength(0);
+  });
+
+  it("nests a linked worktree's remembered row under that worktree's label line, after its live rows", async () => {
+    mount({ remembered: { panes: [LAST_TOKEN], onResume: vi.fn(), onForget: vi.fn() } });
+    await settle();
+
+    const main = section(MAIN);
+    const order = [...(main?.querySelectorAll("[data-rail-row],[data-rail-checkout]") ?? [])].map(
+      (element) => element.getAttribute("data-rail-row") ?? "label",
+    );
+    // The primary checkout's rows, the `side` label, its live row, then its remembered one.
+    expect(order).toEqual([
+      "pane:12",
+      "pane:11",
+      "label",
+      "pane:21",
+      `remembered:${LAST_TOKEN.id}`,
+    ]);
+    expect(rememberedRows()[0].button?.className).toContain("pl-(--space-16)");
+  });
+});
+
+describe("the project the launcher is aimed at", () => {
+  const rail = (launcherTarget: string | null) => ({
+    panes: [NOTES_CODEX],
+    onResume: vi.fn(),
+    onForget: vi.fn(),
+    launcherTarget,
+  });
+  const head = (key: string) => section(key)?.querySelector<HTMLElement>("[data-rail-project]");
+  const arrow = (key: string) => head(key)?.querySelector('[data-deck-icon-size="16"]') ?? null;
+
+  it("reads as selected and ends in a forward arrow, with its remembered rows listed under it", async () => {
+    mount({ remembered: rail("/w/notes") });
+    await settle();
+
+    expect(head(NOTES)?.getAttribute("aria-current")).toBe("true");
+    expect(arrow(NOTES)).not.toBeNull();
+    expect(section(NOTES)?.querySelectorAll("[data-remembered]")).toHaveLength(1);
+    for (const other of [MAIN, "plain:/w/api"]) {
+      expect(head(other)?.hasAttribute("aria-current")).toBe(false);
+      expect(arrow(other)).toBeNull();
+    }
+  });
+
+  it("selects the project that holds a linked worktree the launcher is aimed at", async () => {
+    mount({ remembered: rail("/r/side/") });
+    await settle();
+
+    expect(head(MAIN)?.getAttribute("aria-current")).toBe("true");
+    expect(head(NOTES)?.hasAttribute("aria-current")).toBe(false);
+  });
+
+  it("marks no project while no launcher is up, or on a path the rail does not list", async () => {
+    mount({ remembered: rail(null) });
+    await settle();
+    expect(rows().length).toBeGreaterThan(0);
+    expect(document.querySelectorAll('[data-rail-project][aria-current="true"]')).toHaveLength(0);
+
+    unmount();
+    mount({ remembered: rail("/elsewhere") });
+    await settle();
+    expect(document.querySelectorAll('[data-rail-project][aria-current="true"]')).toHaveLength(0);
+  });
+
+  it("ends in the arrow at rest and gives way to the hover actions on the same three triggers", async () => {
+    mount({ remembered: rail("/w/notes") });
+    await settle();
+
+    const arrowClass = arrow(NOTES)?.getAttribute("class") ?? "";
+    const actions = head(NOTES)?.parentElement?.querySelector<HTMLElement>(
+      'button[aria-label^="New agent in"]',
+    )?.parentElement;
+    // The actions are hidden until hover, keyboard focus or an open menu ...
+    expect(actions?.className).toContain("opacity-0");
+    const triggers = REVEAL_HEADER.split(" ")
+      .filter((token) => token.endsWith(":opacity-100"))
+      .map((token) => token.slice(0, -":opacity-100".length));
+    expect(triggers).toHaveLength(3);
+    // ... and the arrow, visible at rest, hides on exactly those, so the two never share the corner.
+    // (The actions' own `has-[...]` popup test is the header's `group-has-[...]` from the arrow.)
+    for (const trigger of triggers) {
+      const fromTheHeader = trigger.startsWith("group-") ? trigger : `group-${trigger}/item`;
+      expect(arrowClass).toContain(`${fromTheHeader}:invisible`);
+    }
+    expect(arrowClass.split(" ")).not.toContain("invisible");
+  });
+
+  it("stays selected, arrow and all, when the user folds it", async () => {
+    mount({ remembered: rail("/w/notes") });
+    await settle();
+    click(head(NOTES));
+
+    expect(head(NOTES)?.getAttribute("aria-expanded")).toBe("false");
+    expect(head(NOTES)?.getAttribute("aria-current")).toBe("true");
+    expect(arrow(NOTES)).not.toBeNull();
+    expect(section(NOTES)?.querySelectorAll("[data-remembered]")).toHaveLength(0);
   });
 });
 

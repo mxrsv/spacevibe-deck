@@ -2,6 +2,7 @@
  * Pure helpers of the project-first rail's markup: what a row says in words, how a project
  * is initialled, and which host callback a row's press raises.
  */
+import { stateWord } from "../agent-rail-card-model";
 import type { RailItem, RailStatus } from "../rail-view-model";
 
 /**
@@ -35,6 +36,35 @@ export function statusLabel(item: Pick<RailItem, "status" | "confidence" | "entr
   return item.confidence === "inferred" && INFERRABLE.has(item.status)
     ? `${word} (inferred)`
     : word;
+}
+
+/** The three states whose meta line is a status message rather than the branch (MPR-3). */
+export interface RowStatusLine {
+  /** `need` is a question, `fail` a failure (drawn in fail ink), `done` a finished run nobody opened. */
+  readonly tone: "need" | "fail" | "done";
+  readonly text: string;
+}
+
+/**
+ * The line under a live row's title when the row needs the user, failed, or finished unread
+ * (`rail.js` `message()`); every other row shows its branch instead. Only what the app already
+ * knows speaks:
+ * - needs you and failed print the agent's newest turn (`entry.message`), unless the first line
+ *   already prints it as the title; then they print `stateWord`, which is the contract detail
+ *   ("Permission prompt") for a question and "Needs you" or "Failed" otherwise;
+ * - finished prints the fixed word "Finished", as the mock does.
+ * A shell row has no agent and so no status line.
+ */
+export function rowStatusLine(
+  item: Pick<RailItem, "status" | "title" | "entry">,
+): RowStatusLine | null {
+  const { entry, status, title } = item;
+  if (entry.kind !== "agent") return null;
+  if (status === "unread") return { tone: "done", text: "Finished" };
+  if (status !== "needs-input" && status !== "failed") return null;
+  const said = entry.message.trim();
+  const text = said !== "" && title !== entry.sentence ? said : stateWord(entry);
+  return { tone: status === "failed" ? "fail" : "need", text };
 }
 
 /** Up to two initials of the project's name: `spacevibe-deck` is `SD`, `notes` is `N`. */

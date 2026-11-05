@@ -1270,8 +1270,9 @@ shadow.
 - **DL-27.12** Every project keeps the same hierarchy. A project header always prints, including
   for a project with one tab or one agent, and a checkout label always prints under it, including
   for a project with one worktree, so a project never changes visual type when a second tab or
-  checkout opens. The header carries no state mark, age or worktree level of its own; its
-  `N need you` count (DL-27.27) is not a state mark.
+  checkout opens (the project rail labels linked worktrees only, DL-27.28). The header carries no
+  state mark, age or worktree level of its own; its `N need you` count (DL-27.27) is not a state
+  mark.
 - **DL-27.13** Retired. Replaced by DL-27.28.
 - **DL-27.14** On Electron the frame row (the hide control, DL-18.9) is followed by a create row
   outside the scrolling list: three equal 24px buttons reading `Worktree`, `Folder`, `Agent`
@@ -1363,7 +1364,8 @@ shadow.
   Why: clearing the mark when a file opens would blink the rail on every file opened.
 - **DL-27.23** The rail has three tiers: project, checkout, session. Every tab is printed under
   the checkout it runs in, and a checkout line is always labelled, including when a project has
-  exactly one. A checkout with no open tab still prints when the user has worked in it before
+  exactly one (the project rail's primary checkout is the exception, DL-27.28). A checkout with no
+  open tab still prints when the user has worked in it before
   (Deck's workspace history); a worktree the user has never opened in Deck stays invisible,
   because git discovery supplies metadata and does not decide what becomes a row. A project git
   does not know has one implicit group, named by the folder and tagged `Folder`, drawn like any
@@ -1419,6 +1421,31 @@ shadow.
   a hover wash only, and the focused row's inversion (DL-27.22). Indents: the project icon sits
   14px from the sidebar edge, a checkout's branch icon 22px, a session row's edge 26px. The
   project name is `--text-primary` at weight 600. The project header's caret is the only fold.
+
+  The project rail (`projectRail`) draws the same tree with one difference and five additions:
+  - **Checkout lines:** the primary checkout has no label line: its rows sit directly under the
+    header. Each linked worktree is a 32 label line, the fork glyph and the branch in
+    `--text-muted`, ending without a `+`, with its own rows nested beneath it, 16 in from the edge
+    like the label. Pinned first and newest first order the rows of one checkout, not the project.
+    A worktree with nothing open keeps its line when the project has several checkouts and no
+    search is set.
+  - **Empty project:** a project with nothing to list is its header alone; there is no "No
+    sessions" line. "No sessions match" stays while a search finds nothing.
+  - **Launcher target:** while the stage launcher is up, the project it is aimed at reads as
+    selected (`--tab-active-bg`) and ends in a 16 forward arrow in `--text-muted`, which gives way
+    to the hover actions on hover, keyboard focus and an open menu, as a folded count does; its
+    remembered rows list beneath it.
+  - **Status line:** a live row that needs you, failed, or finished unread states it under the
+    title with a 12 message, alert or check-circle glyph and one ellipsized line: the agent's
+    newest turn, unless the first line already prints it, else the state word (`Needs you` or the
+    contract detail for a question, `Failed`); a finished run says `Finished`. A failure reads in
+    `--ink-fail`. Every other live row prints its branch, and a list grouped by status or time
+    keeps the branch line so it can name the project.
+  - **Row ends:** a live row ends bare, with no age, and its only hover button is the more menu;
+    pin and archive are its entries, as on right-click. A pinned row keeps a small pin mark.
+  - **Quiet rows:** a remembered or archived row has an empty mark slot, no needs-you tint, no
+    fail ink, a logo dimmed by opacity alone, and its age in a fixed 32 end cell. An archived row's
+    second line names its project.
 - **DL-27.29** Collapsed, the rail is a column of project avatars. On Electron the sidebar's
   collapse (DL-18.9's control, setting and drag) narrows the rail to one avatar per live project,
   in rail order, instead of hiding it. An avatar is the project's `WorkspaceIcon` with a corner

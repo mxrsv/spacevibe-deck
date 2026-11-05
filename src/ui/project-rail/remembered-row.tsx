@@ -1,4 +1,4 @@
-import { Cancel01Icon, GitBranchIcon, Rotate01Icon } from "@hugeicons/core-free-icons";
+import { Cancel01Icon, GitBranchIcon, Undo02Icon } from "@hugeicons/core-free-icons";
 import { cn } from "@/lib/cn";
 import type { RememberedPane } from "../../lib/session-schema";
 import { formatShortAge } from "../agent-rail-model";
@@ -7,7 +7,15 @@ import { Button } from "../controls/button";
 import { rowActionsGround, stateClasses } from "../blocks/recipe-classes";
 import { DeckIcon, GLYPH_FEATURE, GLYPH_INLINE } from "../controls/deck-icon";
 import { REVEAL, Tip } from "./project-rail-menu-parts";
-import { ROW_LAYOUT, ROW_LEAD, ROW_LOGO, ROW_MAIN, ROW_META } from "./project-rail-row";
+import {
+  ROW_END_CELL,
+  ROW_LAYOUT,
+  ROW_LEAD,
+  ROW_LOGO,
+  ROW_MAIN,
+  ROW_META,
+  ROW_NESTED,
+} from "./project-rail-row";
 import { railNow } from "./project-rail-state";
 import type { RememberedRowModel } from "./remembered-rows";
 
@@ -18,6 +26,8 @@ function SavedAge({ savedAt }: { readonly savedAt: number }) {
 
 export interface RememberedRailRowProps {
   readonly row: RememberedRowModel;
+  /** A row under a linked worktree's label line, indented like the label. */
+  readonly nested?: boolean;
   readonly onResume: (pane: RememberedPane) => void;
   readonly onForget: (pane: RememberedPane) => void;
 }
@@ -28,7 +38,12 @@ export interface RememberedRailRowProps {
  * no fail ink. Hover or focus swaps the age for a resume mark inside the fixed end cell and lays
  * the forget ✕ before it. Not in the Tab order (the arrow keys walk the list); a press resumes.
  */
-export function RememberedRailRow({ row, onResume, onForget }: RememberedRailRowProps) {
+export function RememberedRailRow({
+  row,
+  nested = false,
+  onResume,
+  onForget,
+}: RememberedRailRowProps) {
   const { pane, title, branch } = row;
   const id = `remembered:${pane.id}`;
   return (
@@ -39,7 +54,7 @@ export function RememberedRailRow({ row, onResume, onForget }: RememberedRailRow
         data-rail-row={id}
         tabIndex={-1}
         onClick={() => onResume(pane)}
-        className={cn(ROW_LAYOUT, stateClasses(false))}
+        className={cn(ROW_LAYOUT, nested && ROW_NESTED, stateClasses(false))}
       >
         {/* RCP-18: the slot stays, empty, so the titles line up with the live rows'. */}
         <span className={ROW_LEAD} />
@@ -65,7 +80,7 @@ export function RememberedRailRow({ row, onResume, onForget }: RememberedRailRow
         </span>
         {/* The fixed end cell: the age and the resume mark swap in one grid cell, so nothing
             moves (RCP-18). */}
-        <span className="grid w-(--row-end-w) shrink-0 items-center justify-items-end text-xs leading-(--leading-meta) text-(--text-faint) tabular-nums">
+        <span className={ROW_END_CELL}>
           <span className="[grid-area:1/1] group-hover/item:invisible group-focus-within/item:invisible">
             <SavedAge savedAt={pane.savedAt} />
           </span>
@@ -73,8 +88,8 @@ export function RememberedRailRow({ row, onResume, onForget }: RememberedRailRow
             data-resume-mark
             className="invisible flex text-(--text-primary) [grid-area:1/1] group-hover/item:visible group-focus-within/item:visible"
           >
-            {/* Rotate01 turns clockwise; resume reads as going back, so mirror it. */}
-            <DeckIcon icon={Rotate01Icon} size={GLYPH_FEATURE} class="-scale-x-100" />
+            {/* The mock's `undo`: a counter-clockwise arrow, resume reading as going back. */}
+            <DeckIcon icon={Undo02Icon} size={GLYPH_FEATURE} />
           </span>
         </span>
         <span className="sr-only">Resume this conversation</span>

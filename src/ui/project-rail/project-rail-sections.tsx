@@ -12,6 +12,8 @@ import { toggleProjectFolded } from "./project-rail-state";
 import { RememberedRailRow } from "./remembered-row";
 import { rememberedRowMatches, type RememberedRowModel } from "./remembered-rows";
 import type { RememberedPane } from "../../lib/session-schema";
+import { normalizeWorkspacePath } from "../../lib/workspace-label";
+import { projectLines } from "./project-rail-layout";
 
 const noop = (): void => {};
 
@@ -30,6 +32,11 @@ export interface RailRowEnv {
   readonly checkouts: ReadonlyMap<string, readonly RailWorktreeGroup[]>;
   /** While a search is set the list shows matches only: no checkout line stands in for none. */
   readonly searching: boolean;
+  /**
+   * `stageLauncher`: the folder the launcher that is up is aimed at (normalized), else null. The
+   * project holding it reads as selected and ends in a forward arrow (LAU-08).
+   */
+  readonly launcherTarget: string | null;
   /** `stageLauncher` only: the remembered rows of each project, with what their presses do. */
   readonly remembered?: {
     readonly rows: ReadonlyMap<string, readonly RememberedRowModel[]>;
@@ -37,6 +44,37 @@ export interface RailRowEnv {
     readonly onResume: (pane: RememberedPane) => void;
     readonly onForget: (pane: RememberedPane) => void;
   };
+}
+
+/** One live row, wired to the host's callbacks. */
+function RailRow({
+  item,
+  env,
+  named,
+  archived = false,
+  nested = false,
+}: {
+  readonly item: RailItem;
+  readonly env: RailRowEnv;
+  /** Outside By project a row names its own project (LAY-3). */
+  readonly named: boolean;
+  /** A row of the Archived section: no pin, "Unarchive" for archive. */
+  readonly archived?: boolean;
+  /** A row under a linked worktree's label line. */
+  readonly nested?: boolean;
+}) {
+  return (
+    <ProjectRailRow
+      item={item}
+      tabStop={item.id === env.tabStopId}
+      pinned={env.pinned.has(item.id)}
+      archived={archived}
+      nested={nested}
+      commands={rowCommands(item, env.deps, archived)}
+      projectName={named ? item.project : undefined}
+      onSelect={() => selectRailItem(item, env.selection)}
+    />
+  );
 }
 
 export function RailRows({
@@ -55,34 +93,29 @@ export function RailRows({
   return (
     <>
       {items.map((item) => (
-        <ProjectRailRow
-          key={item.id}
-          item={item}
-          tabStop={item.id === env.tabStopId}
-          pinned={env.pinned.has(item.id)}
-          archived={archived}
-          commands={rowCommands(item, env.deps, archived)}
-          projectName={named ? item.project : undefined}
-          onSelect={() => selectRailItem(item, env.selection)}
-        />
+        <RailRow key={item.id} item={item} env={env} named={named} archived={archived} />
       ))}
     </>
   );
 }
 
-/**
- * Checkouts with nothing open, in a project that has several. Their rows would be the only
- * way to see them, so each gets a line under the list (a project with one checkout, or a
- * search, shows none).
- */
-function rowlessCheckouts(group: RailGroup, env: RailRowEnv): readonly RailWorktreeGroup[] {
-  const all = env.checkouts.get(group.key) ?? [];
-  return env.searching || all.length < 2
-    ? []
-    : all.filter((checkout) => checkout.entries.length === 0);
+/** Whether the launcher that is up is aimed at one of the project's checkouts. */
+function aimsAt(checkouts: readonly RailWorktreeGroup[], target: string | null): boolean {
+  return (
+    target !== null &&
+    checkouts.some(
+      (checkout) =>
+        normalizeWorkspacePath(checkout.path) === target ||
+        normalizeWorkspacePath(checkout.repositoryPath) === target,
+    )
+  );
 }
 
-/** One project: its header, then its rows unless it is folded. */
+/**
+ * One project: its header, then what it holds unless it is folded (`projectLines`): the primary
+ * checkout's rows, then each linked worktree's label line with its rows nested under it. An empty
+ * project is its header alone.
+ */
 export function ProjectSection({
   group,
   folded,
@@ -93,21 +126,28 @@ export function ProjectSection({
   readonly env: RailRowEnv;
 }) {
   const { onFocusPane, onSelectTab } = env.selection;
-  const rowless = rowlessCheckouts(group, env);
+  const checkouts = env.checkouts.get(group.key) ?? [];
   const remembered = (env.remembered?.rows.get(group.key) ?? []).filter((row) =>
     rememberedRowMatches(row, group.label, env.remembered?.query ?? ""),
   );
-  const firstCheckout = env.checkouts.get(group.key)?.[0];
+  const lines = folded
+    ? []
+    : projectLines({
+        items: group.items,
+        remembered: env.remembered === undefined ? [] : remembered,
+        checkouts,
+        searching: env.searching,
+      });
+  const firstCheckout = checkouts[0];
   // As the shipped header: a press focuses the project (its active checkout, else the first
   // with something open) and then folds or unfolds it.
   const focusProject = (): void => {
-    const owned = env.checkouts.get(group.key) ?? [];
     const target =
-      owned.find((checkout) => checkout.active) ??
-      owned.find((checkout) => checkout.entries.length > 0);
+      checkouts.find((checkout) => checkout.active) ??
+      checkouts.find((checkout) => checkout.entries.length > 0);
     // `stageLauncher`: a launcher that is up aims itself at the pressed project instead of
     // moving focus to one of its panes, which would dismiss the launcher.
-    const aim = target ?? owned[0];
+    const aim = target ?? checkouts[0];
     if (aim !== undefined && env.deps.cardActions?.onRetargetLauncher?.(aim.path) === true) return;
     if (target !== undefined) {
       focusCheckout(target, onFocusPane, onSelectTab);
@@ -122,6 +162,7 @@ export function ProjectSection({
         group={group}
         markPath={firstCheckout?.repositoryPath ?? firstCheckout?.path ?? null}
         folded={folded}
+        launcherTarget={aimsAt(checkouts, env.launcherTarget)}
         commands={env.projects.get(group.key) as ProjectCommands}
         active={env.activeId === `project:${group.key}`}
         agentDisabled={env.deps.agentDisabled}
@@ -130,35 +171,41 @@ export function ProjectSection({
           toggleProjectFolded(group.key);
         }}
       />
-      {folded ? null : <RailRows items={group.items} env={env} named={false} />}
-      {folded || env.remembered === undefined
-        ? null
-        : remembered.map((row) => (
+      {lines.map((line) => {
+        if (line.kind === "item") {
+          return (
+            <RailRow
+              key={line.item.id}
+              item={line.item}
+              env={env}
+              named={false}
+              nested={line.nested}
+            />
+          );
+        }
+        if (line.kind === "remembered") {
+          return (
             <RememberedRailRow
-              key={row.pane.id}
-              row={row}
+              key={`remembered:${line.row.pane.id}`}
+              row={line.row}
+              nested={line.nested}
               onResume={env.remembered?.onResume ?? noop}
               onForget={env.remembered?.onForget ?? noop}
             />
-          ))}
-      {folded
-        ? null
-        : rowless.map((checkout) => (
-            <ProjectRailCheckout
-              key={checkout.key}
-              project={group.label}
-              checkout={checkout}
-              active={env.activeId === `checkout:${checkout.key}`}
-              actions={env.deps.cardActions}
-              onFocusPane={onFocusPane}
-              onSelectTab={onSelectTab}
-            />
-          ))}
-      {!folded && group.items.length === 0 && rowless.length === 0 && remembered.length === 0 ? (
-        <p className="flex h-(--row-24) items-center px-(--space-pad-row) text-xs text-(--text-faint)">
-          No sessions
-        </p>
-      ) : null}
+          );
+        }
+        return (
+          <ProjectRailCheckout
+            key={`checkout:${line.checkout.key}`}
+            project={group.label}
+            checkout={line.checkout}
+            active={env.activeId === `checkout:${line.checkout.key}`}
+            actions={env.deps.cardActions}
+            onFocusPane={onFocusPane}
+            onSelectTab={onSelectTab}
+          />
+        );
+      })}
     </section>
   );
 }

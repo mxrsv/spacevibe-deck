@@ -37,6 +37,17 @@ describe("Input", () => {
     await view.unmount();
   });
 
+  it("takes its height from `size`, never as the element's own character-width attribute", async () => {
+    const dense = await mount(<Input aria-label="Dense" size={28} />);
+    expect(field(dense.host).hasAttribute("size")).toBe(false);
+    expect(field(dense.host).className).toContain("h-(--control-h-28)");
+    await dense.unmount();
+
+    const regular = await mount(<Input aria-label="Regular" />);
+    expect(field(regular.host).className).toContain("h-(--control-h-32)");
+    await regular.unmount();
+  });
+
   it("forwards its ref and mounts again after an unmount", async () => {
     for (let round = 0; round < 2; round += 1) {
       const ref = createRef<HTMLElement>();
@@ -66,17 +77,18 @@ describe("Input", () => {
     await view.unmount();
   });
 
-  it("wears the secondary button's frame and one 3px ring outside, never inset (CMP-8, CMP-9)", async () => {
+  it("wears the mock's field: the input ground, the soft frame and one 3px ring outside, never inset (CMP-8, CMP-9)", async () => {
     const view = await mount(<Input aria-label="Name" />);
     const classes = field(view.host).className;
-    expect(classes).toContain("border-control-frame");
-    expect(classes).toContain("hover:border-control-frame-hover");
-    expect(classes).toContain("focus-visible:border-muted-foreground");
+    expect(classes).toContain("bg-(--input-bg)");
+    expect(classes).toContain("border-(--control-frame)");
+    expect(classes).toContain("hover:border-(--control-frame-hover)");
+    expect(classes).toContain("focus-visible:border-(--focus-border)");
     expect(classes).toContain("focus-visible:ring-[3px]");
-    expect(classes).toContain("focus-visible:ring-foreground/14");
+    expect(classes).toContain("focus-visible:ring-(--focus-ring)");
     expect(classes).not.toContain("ring-inset");
     expect(classes).not.toContain("aria-invalid:ring");
-    expect(classes).toContain("aria-invalid:border-destructive");
+    expect(classes).toContain("aria-invalid:border-(--status-failed)");
     await view.unmount();
   });
 });

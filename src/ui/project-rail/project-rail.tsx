@@ -1,9 +1,9 @@
-import { Folder01Icon } from "@hugeicons/core-free-icons";
+import { FolderAddIcon } from "@hugeicons/core-free-icons";
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { stageLauncherEnabled } from "../../launcher/stage-launcher-enabled";
 import type { AgentRailView, RailWorktreeGroup } from "../agent-rail-model";
 import { Button } from "../controls/button";
-import { DeckIcon, GLYPH_INLINE } from "../controls/deck-icon";
+import { DeckIcon, GLYPH_FEATURE } from "../controls/deck-icon";
 import { buildRailView } from "../rail-view-model";
 import {
   forgetRailFocus,
@@ -12,11 +12,17 @@ import {
   rememberRailFocus,
 } from "./project-rail-focus";
 import { isRailItemFocused, type RailSelection } from "./project-rail-model";
+import { displayedItems, projectLines } from "./project-rail-layout";
 import { ArchivedSection, HiddenSection } from "./project-rail-parked";
 import { projectCommandsFor, type ProjectDeps } from "./project-rail-project-commands";
 import { FlatSection, ProjectSection, type RailRowEnv } from "./project-rail-sections";
 import type { RememberedPane } from "../../lib/session-schema";
-import { rememberedRowsByProject } from "./remembered-rows";
+import { normalizeWorkspacePath } from "../../lib/workspace-label";
+import {
+  rememberedRowMatches,
+  rememberedRowsByProject,
+  type RememberedRowModel,
+} from "./remembered-rows";
 import {
   foldedProjects,
   railNow,
@@ -40,6 +46,15 @@ function checkoutsByProject(
   return byKey;
 }
 
+/** A project's remembered rows that the rail search keeps. */
+function matchingRemembered(
+  rows: readonly RememberedRowModel[] | undefined,
+  project: string,
+  query: string,
+): readonly RememberedRowModel[] {
+  return (rows ?? []).filter((row) => rememberedRowMatches(row, project, query));
+}
+
 /** The remembered agent panes the rail lists, dimmed, under their projects (`stageLauncher`). */
 export interface RememberedRail {
   readonly panes: readonly RememberedPane[];
@@ -47,6 +62,11 @@ export interface RememberedRail {
   readonly onResume: (pane: RememberedPane) => void;
   /** Its ✕: forget it. */
   readonly onForget: (pane: RememberedPane) => void;
+  /**
+   * The folder the launcher that is up is aimed at, else null (LAU-08): the project holding it
+   * reads as selected and ends in a forward arrow, wherever the launcher stands.
+   */
+  readonly launcherTarget?: string | null;
 }
 
 export interface ProjectRailProps extends RailSelection, ProjectDeps {
@@ -127,9 +147,31 @@ export function ProjectRail({
     () => buildRailView(view, state, clock === 0 ? Date.now() : clock),
     [view, state, clock],
   );
+  const checkouts = checkoutsByProject(view);
+  const rememberedRows =
+    remembered === undefined || !byProject
+      ? undefined
+      : rememberedRowsByProject(remembered.panes, checkouts);
+  // The rows in the order they are drawn (a linked worktree's nest under its label line), so the
+  // Tab stop falls on the first one the eye sees.
   const rows = model.groups
     .filter((group) => !folded.has(group.key))
-    .flatMap((group) => group.items);
+    .flatMap((group) =>
+      byProject
+        ? displayedItems(
+            projectLines({
+              items: group.items,
+              remembered: matchingRemembered(
+                rememberedRows?.get(group.key),
+                group.label,
+                state.query,
+              ),
+              checkouts: checkouts.get(group.key) ?? [],
+              searching,
+            }),
+          )
+        : group.items,
+    );
   // One Tab stop for all rows: where the keyboard last was (an archived row included), else the
   // focused row, else the first.
   const tabStopId = (
@@ -137,7 +179,6 @@ export function ProjectRail({
     rows.find(isRailItemFocused) ??
     rows[0]
   )?.id;
-  const checkouts = checkoutsByProject(view);
   const env: RailRowEnv = {
     tabStopId,
     activeId,
@@ -147,12 +188,16 @@ export function ProjectRail({
     projects: byProject ? projectCommandsFor(model.groups, view.stream, deps) : new Map(),
     checkouts,
     searching,
+    launcherTarget:
+      remembered?.launcherTarget == null || !byProject
+        ? null
+        : normalizeWorkspacePath(remembered.launcherTarget),
     // Remembered panes have no state to bucket by: they show By project only.
     remembered:
-      remembered === undefined || !byProject
+      remembered === undefined || rememberedRows === undefined
         ? undefined
         : {
-            rows: rememberedRowsByProject(remembered.panes, checkouts),
+            rows: rememberedRows,
             query: state.query,
             onResume: remembered.onResume,
             onForget: remembered.onForget,
@@ -189,7 +234,8 @@ export function ProjectRail({
           setActiveId(owner.getAttribute("data-rail-item"));
         }
       }}
-      className="ui-preset min-w-0 bg-transparent pt-(--space-2) pb-(--space-group-sm)"
+      // 8 in on the left, and 2 on the right beside the list's 6px scrollbar gutter: the column's insets.
+      className="ui-preset min-w-0 bg-transparent pt-(--space-2) pr-(--space-2) pb-(--space-group-sm) pl-(--space-in-lg)"
     >
       {model.groups.map((group) =>
         byProject ? (
@@ -200,8 +246,9 @@ export function ProjectRail({
       )}
       {model.groups.length === 0 && !searching && stageLauncherEnabled() ? (
         // First run (spec LCH-7): no project and no live tab, so say where projects will appear.
-        <p className="flex h-(--row-32) items-center gap-(--space-icon-label) px-(--space-pad-row) text-xs text-(--text-faint)">
-          <DeckIcon icon={Folder01Icon} size={GLYPH_INLINE} />
+        // The mock's empty state (`launcher.js:266`): a faint 16 glyph over one centred line.
+        <p className="flex flex-col items-center justify-center gap-(--space-in-lg) p-(--space-section) text-center text-xs text-(--text-faint)">
+          <DeckIcon icon={FolderAddIcon} size={GLYPH_FEATURE} />
           Projects you open land here
         </p>
       ) : model.groups.length === 0 ? (

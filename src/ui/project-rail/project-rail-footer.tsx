@@ -6,6 +6,7 @@ import {
   Folder01Icon,
   Message01Icon,
   Settings02Icon,
+  Wrench01Icon,
 } from "@hugeicons/core-free-icons";
 import type { ComponentChildren } from "preact";
 import { useRef } from "preact/hooks";
@@ -13,7 +14,7 @@ import { shortcutCaps } from "../../lib/shortcut-label";
 import type { ActionId } from "../../terminal/action-registry";
 import { Chord } from "../blocks/chord";
 import { Button } from "../controls/button";
-import { DeckIcon, type DeckGlyph } from "../controls/deck-icon";
+import { DeckIcon, GLYPH_FEATURE, GLYPH_INLINE, type DeckGlyph } from "../controls/deck-icon";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -103,16 +104,13 @@ export function ProjectRailFooter({ usage, ...tools }: ProjectRailFooterProps) {
     // resolve.
     // RCP-17: a 40 bar; at the 200 minimum width Tools folds to its icon (the container query).
     <div className="sidebar-actions__slot @container relative shrink-0">
-      <div className="ui-preset flex h-(--control-h-40) items-center justify-between gap-(--space-4) bg-transparent px-(--space-in-lg)">
-        {settings === undefined ? (
-          <span />
-        ) : (
-          <FooterIconButton item={settings} id="toggle-settings" />
-        )}
+      <div className="ui-preset flex h-(--control-h-40) items-center gap-(--space-4) bg-transparent px-(--space-in-lg)">
+        {settings === undefined ? null : <FooterIconButton item={settings} id="toggle-settings" />}
         <AgentUsageViewContext.Provider value={ProjectRailUsageRings}>
           {usage}
         </AgentUsageViewContext.Provider>
-        <div className="flex items-center gap-(--space-4)">
+        {/* The mock's `.end`: the rings follow Settings, and this group takes the free space. */}
+        <div className="ml-auto flex items-center gap-(--space-4)">
           {sessions === undefined ? null : (
             <FooterIconButton item={sessions} id="toggle-sessions" />
           )}
@@ -123,9 +121,20 @@ export function ProjectRailFooter({ usage, ...tools }: ProjectRailFooterProps) {
               }
             }}
           >
-            <DropdownMenuTrigger render={<Button variant="ghost" size="sm" aria-label="Tools" />}>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Tools"
+                  // At the 200 minimum the button folds to its wrench in a 28 box (RCP-17).
+                  className="@max-[15rem]:w-(--icon-box-28) @max-[15rem]:px-0"
+                />
+              }
+            >
+              <DeckIcon icon={Wrench01Icon} size={GLYPH_FEATURE} />
               <span className="@max-[15rem]:hidden">Tools</span>
-              <DeckIcon icon={ArrowDown01Icon} />
+              <DeckIcon icon={ArrowDown01Icon} size={GLYPH_INLINE} class="@max-[15rem]:hidden" />
             </DropdownMenuTrigger>
             <DropdownMenuContent
               align="end"

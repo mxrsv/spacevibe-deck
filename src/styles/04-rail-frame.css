@@ -91,6 +91,13 @@
   height: 100%;
 }
 
+/* The project rail (`ProjectRailControls` marks its own root) keeps no padding of the cluster
+   rail's: its 36 controls bar starts right under the 34 frame row and its 40 foot sits flush at
+   the bottom, as the mock's rail does (WIN-02, MPR-3). Every child brings its own 8 inset. */
+.asr-rail:has(> [data-rail-controls]) {
+  padding: 0;
+}
+
 /* The scrolling half. The footer row and the banner are pinned to the bottom
    of the column, so the rows have to scroll inside their own box rather than
    growing the rail past the cell — the same split `.wsbar__list` draws, and

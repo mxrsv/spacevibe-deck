@@ -266,7 +266,7 @@ describe("Organize", () => {
       [...host.querySelector("section[aria-label=main]")!.querySelectorAll("[data-rail-row]")].map(
         (r) => r.getAttribute("data-rail-row"),
       );
-    expect(first()).toEqual(["pane:12", "pane:21", "pane:11"]);
+    expect(first()).toEqual(["pane:12", "pane:11", "pane:21"]);
 
     await organize("Priority");
 
@@ -466,13 +466,30 @@ describe('the "+" menu with the stage launcher on', () => {
 
     await activate(trigger("New"));
     expect(menuLabels()).toEqual([
-      "New agent",
       "Open folder…",
       "Clone repository…",
       "New worktree…",
       "Create workspace…",
       "Resume a session…",
     ]);
+    await closeMenu();
+  });
+
+  it("is 240 wide, each item on one line, and Open folder carries its chord as one badge", async () => {
+    mount();
+    await settle();
+
+    await activate(trigger("New"));
+    const popup = document.body.querySelector<HTMLElement>('[data-slot="dropdown-menu-content"]');
+    // The mock's `--menu-w` (RAI-03); the popup is also one that never wraps a label.
+    expect(popup?.className).toContain("w-60");
+    for (const entry of menuItems()) {
+      expect(entry.querySelector(":scope > .truncate")).not.toBeNull();
+    }
+    const badges = menuItems()[0].querySelectorAll("kbd");
+    expect(badges).toHaveLength(1);
+    expect(badges[0].textContent).toBe("⌘O");
+    expect(document.body.querySelectorAll('[role="menuitem"] kbd')).toHaveLength(1);
     await closeMenu();
   });
 

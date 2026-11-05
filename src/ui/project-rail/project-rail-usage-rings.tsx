@@ -20,7 +20,7 @@ export function ProjectRailUsageRings({
   nowMs = Date.now(),
 }: AgentUsageSummaryProps) {
   return (
-    <section className="flex items-center gap-0.5" aria-label="Agent limits">
+    <section className="flex items-center gap-(--space-4)" aria-label="Agent limits">
       {USAGE_AGENT_ORDER.map((agent) => {
         const { remaining, detail } = readAgentLimit(agent, snapshot, nowMs);
         return (

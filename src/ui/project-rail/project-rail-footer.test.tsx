@@ -88,6 +88,14 @@ describe("the project rail's foot", () => {
     ]);
   });
 
+  it("draws the Tools button as a wrench, its label and a caret, as the mock does", async () => {
+    mount({ tools: tools() });
+    await settle();
+
+    const glyphs = [...(toolsButton()?.querySelectorAll("[data-deck-icon-size]") ?? [])];
+    expect(glyphs.map((glyph) => glyph.getAttribute("data-deck-icon-size"))).toEqual(["16", "12"]);
+  });
+
   it("lists Explorer, Prompts, Browser and Token usage with the chords the keymap gives them", async () => {
     mount({ tools: tools() });
     await settle();

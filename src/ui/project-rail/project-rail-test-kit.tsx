@@ -204,7 +204,10 @@ export const text = (element: Element | null | undefined) => element?.textConten
 export const menuItems = () => [
   ...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]'),
 ];
-export const menuLabels = () => menuItems().map((entry) => text(entry));
+/** An entry's label: its one-line label span when it has one, so a chord badge is not part of it. */
+const labelOf = (entry: HTMLElement): string =>
+  entry.querySelector(":scope > .truncate")?.textContent ?? text(entry);
+export const menuLabels = () => menuItems().map(labelOf);
 
 /** A real activation: Base UI listens for the click a button's own press produces. */
 export async function activate(element: HTMLElement | null | undefined): Promise<void> {
@@ -233,7 +236,14 @@ export async function closeMenu(): Promise<void> {
 
 /** Choose a menu entry by its label. */
 export async function pick(label: string): Promise<void> {
-  await activate(menuItems().find((entry) => text(entry) === label));
+  await activate(menuItems().find((entry) => labelOf(entry) === label));
+}
+
+/** Choose an entry of a row's more menu through its one hover button, as the pointer would. */
+export async function chooseFromRowMenu(id: string, label: string): Promise<void> {
+  await activate(item(id)?.querySelector<HTMLElement>('button[aria-label^="More actions for"]'));
+  await waitUntil(() => byRole("menu") !== null);
+  await pick(label);
 }
 
 /** Registers the per-test setup every suite of the rail shares. Call once at the top of a suite. */

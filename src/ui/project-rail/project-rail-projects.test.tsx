@@ -34,6 +34,7 @@ import { byRole, waitUntil } from "../controls/preset-test-kit";
 import type { CardActions } from "../worktree-card-menus";
 import {
   activate,
+  chooseFromRowMenu,
   click,
   closeMenu,
   headers,
@@ -98,7 +99,7 @@ describe("project header", () => {
     expect(headerButton(API, "New agent in")?.tabIndex).toBe(-1);
   });
 
-  it("starts an agent in the project's primary checkout, as the '+' menu's New agent does", async () => {
+  it("starts an agent in the project's primary checkout, which draws no label line of its own", async () => {
     const calls = vi.fn();
     mount({ cardActions: launcher(calls) });
     await settle();
@@ -108,11 +109,7 @@ describe("project header", () => {
     click(headerButton(NOTES, "New agent in"));
     // The primary checkout of a repository with two, then a plain folder, then a remembered one.
     expect(calls.mock.calls).toEqual([["/r/main"], ["/w/api"], ["/w/notes"]]);
-
-    calls.mockClear();
-    await activate(host.querySelector<HTMLElement>('button[aria-label="New"]'));
-    await pick("New agent");
-    expect(calls.mock.calls).toEqual([["/r/main"]]);
+    expect(host.querySelector('[data-rail-checkout="/r/main"]')).toBeNull();
   });
 
   describe("pressing a header with the stage launcher", () => {
@@ -369,13 +366,14 @@ describe("remove", () => {
 });
 
 describe("remembered project", () => {
-  it("keeps its header, says there are no sessions and still starts an agent", async () => {
+  it("is its header alone, and still starts an agent (P1)", async () => {
     const calls = vi.fn();
     mount({ cardActions: launcher(calls) });
     await settle();
 
     const notes = host.querySelector("section[aria-label=notes]");
-    expect(text(notes)).toContain("No sessions");
+    expect(text(notes)).not.toContain("No sessions");
+    expect(notes?.children).toHaveLength(1);
     expect(notes?.querySelectorAll("[data-rail-row]")).toHaveLength(0);
     click(headerButton(NOTES, "New agent in"));
     expect(calls).toHaveBeenCalledExactlyOnceWith("/w/notes");
@@ -388,7 +386,7 @@ describe("Archived section", () => {
     await settle();
     expect(sectionHead("Archived")).toBeNull();
 
-    click(item("pane:12")?.querySelector('button[aria-label^="Archive"]'));
+    await chooseFromRowMenu("pane:12", "Archive");
     expect(rowIds()).not.toContain("pane:12");
     expect(text(sectionHead("Archived"))).toBe("Archived1");
     expect(sectionHead("Archived")?.getAttribute("aria-expanded")).toBe("false");
@@ -415,18 +413,19 @@ describe("Archived section", () => {
   it("offers Unarchive in place of Archive and Pin, and brings the row back", async () => {
     mount();
     await settle();
-    click(item("pane:12")?.querySelector('button[aria-label^="Archive"]'));
+    await chooseFromRowMenu("pane:12", "Archive");
     click(sectionHead("Archived"));
 
     const archived = item("pane:12");
+    // One more button, like every row: Unarchive is in its menu, not beside it.
+    expect(archived?.querySelectorAll("button")).toHaveLength(2);
     expect(archived?.querySelector('button[aria-label^="Archive"]')).toBeNull();
-    expect(archived?.querySelector('button[aria-label^="Pin"]')).toBeNull();
     expect(text(row("pane:12"))).toContain("main");
     await openMenuByRightClick("pane:12");
     expect(menuLabels()).toEqual(["Copy path", "Copy branch", "Unarchive", "Close"]);
     await closeMenu();
 
-    click(archived?.querySelector('button[aria-label^="Unarchive"]'));
+    await chooseFromRowMenu("pane:12", "Unarchive");
 
     expect(sectionHead("Archived")).toBeNull();
     const main = host.querySelector("section[aria-label=main]");
@@ -434,14 +433,32 @@ describe("Archived section", () => {
       [...(main?.querySelectorAll("[data-rail-row]") ?? [])].map((r) =>
         r.getAttribute("data-rail-row"),
       ),
-    ).toEqual(["pane:12", "pane:21", "pane:11"]);
+    ).toEqual(["pane:12", "pane:11", "pane:21"]);
+  });
+
+  it("draws an archived row quiet: no state mark, no tint, the project for meta, the age in a fixed end cell", async () => {
+    mount();
+    await settle();
+    // `pane:11` needs the user: live it wears the tint and a mark; archived it wears neither.
+    expect(item("pane:11")?.querySelector("[data-state]")).not.toBeNull();
+    expect(row("pane:11")?.className).toContain("state-needs-you-bg");
+    await chooseFromRowMenu("pane:11", "Archive");
+    click(sectionHead("Archived"));
+
+    const archived = row("pane:11");
+    expect(archived?.querySelector("[data-state]")).toBeNull();
+    expect(archived?.className).not.toContain("state-needs-you-bg");
+    expect(archived?.querySelector(".font-semibold")).toBeNull();
+    // The project in place of the branch, and the age still shown (in the fixed end cell).
+    expect(text(archived)).toContain("main");
+    expect(text(archived)).toContain("10m");
   });
 
   it("still selects an archived row, and ignores the search", async () => {
     const onFocusPane = vi.fn();
     mount({ onFocusPane });
     await settle();
-    click(item("pane:12")?.querySelector('button[aria-label^="Archive"]'));
+    await chooseFromRowMenu("pane:12", "Archive");
     click(sectionHead("Archived"));
 
     click(row("pane:12"));
@@ -463,7 +480,7 @@ describe("keyboard", () => {
   it("walks headers, rows and section heads, opens a section on Enter and jumps with Home and End", async () => {
     mount();
     await settle();
-    click(item("pane:12")?.querySelector('button[aria-label^="Archive"]'));
+    await chooseFromRowMenu("pane:12", "Archive");
     const stops = () => [
       ...host.querySelectorAll<HTMLElement>(
         "[data-rail-project],[data-rail-section],[data-rail-row]",
@@ -491,21 +508,23 @@ describe("keyboard", () => {
   it("hands the keyboard to the next row when the row it stood on archives", async () => {
     mount();
     await settle();
-    const archive = item("pane:12")?.querySelector<HTMLElement>('button[aria-label^="Archive"]');
-    act(() => archive?.focus());
+    const more = item("pane:12")?.querySelector<HTMLElement>('button[aria-label^="More actions"]');
+    act(() => more?.focus());
 
-    click(archive);
+    await chooseFromRowMenu("pane:12", "Archive");
 
-    expect(rowIds()[0]).toBe("pane:21");
-    expect(document.activeElement).toBe(row("pane:21"));
+    expect(rowIds()[0]).toBe("pane:11");
+    expect(document.activeElement).toBe(row("pane:11"));
   });
 
   it("hands the keyboard to the next stop when a project's last row goes", async () => {
     mount();
     await settle();
+    act(() => archiveItem("pane:12"));
+    act(() => archiveItem("pane:21"));
     act(() => row("pane:11")?.focus());
 
-    click(item("pane:11")?.querySelector('button[aria-label^="Archive"]'));
+    await chooseFromRowMenu("pane:11", "Archive");
 
     expect(document.activeElement).toBe(headers()[1]);
     expect(text(headers()[1])).toContain("api");

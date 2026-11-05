@@ -101,8 +101,8 @@ The owner's CLI corpus (measured 2026-08-16) shows why that common case matters:
   - the bar shows **Open folder** (primary, ⌘O) and **Clone**, and the chips are disabled;
   - dropping a folder anywhere adds it and targets it.
 - **LCH-8 Homes for what the Open board held.**
-  - **Rail `+` menu:** **Open folder…**, **Clone repository…**, **New worktree…** and
-    **Create workspace…**.
+  - **Rail `+` menu:** **Open folder…**, **Clone repository…**, **New worktree…**,
+    **Create workspace…** and **Resume a session…** (P13).
   - **Clone and Create workspace forms:** render in the stage in the launcher's place, keep their
     progress and cancel behaviour, and return to the launcher.
   - **Session history** ("Resume a previous session…"): lives in the dock's History view and behind

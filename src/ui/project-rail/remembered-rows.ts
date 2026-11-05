@@ -14,6 +14,11 @@ export interface RememberedRowModel {
   readonly title: string;
   /** The checkout's branch from the repository scan; null for a plain folder or an unknown path. */
   readonly branch: string | null;
+  /**
+   * The checkout the pane ran in (`RailWorktreeGroup.key`), so a linked worktree's row nests under
+   * its label line; null (or absent) when the folder is a repository root no checkout line stands for.
+   */
+  readonly checkoutKey?: string | null;
 }
 
 interface Owner {
@@ -65,6 +70,7 @@ export function rememberedRowsByProject(
       title: pane.title ?? displayAgent(pane.agent),
       branch:
         checkout !== null && checkout.labelled && checkout.branch !== "" ? checkout.branch : null,
+      checkoutKey: checkout?.key ?? null,
     };
     byProject.set(owner.projectKey, [...(byProject.get(owner.projectKey) ?? []), row]);
   }

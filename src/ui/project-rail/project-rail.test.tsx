@@ -36,7 +36,8 @@ import { activeTabIndex, tabViews } from "../../terminal/tabs-store";
 import { resetDesktopEnvironmentForTests } from "../../lib/platform";
 import { MAX_RECENTS, WORKSPACES_VERSION } from "../../lib/workspace-recents";
 import { workspacesData } from "../../open-board/workspaces-store";
-import { setRailQuery } from "./project-rail-state";
+import { paneTails } from "../../terminal/session-tail-store";
+import { archiveItem, setRailGrouping, setRailQuery, showArchived } from "./project-rail-state";
 import {
   click,
   headers,
@@ -55,6 +56,7 @@ import {
   tab,
   text,
   unmount,
+  workday,
   workdayFocusing,
 } from "./project-rail-test-kit";
 
@@ -145,6 +147,61 @@ describe("AgentRail behind the projectRail switch", () => {
   });
 });
 
+describe("what a live row prints", () => {
+  beforeEach(() => {
+    pinHost(true);
+  });
+  const meta = (id: string) => row(id)?.querySelector("span.text-xs");
+
+  it("ends bare: no age, which only a quiet row has", async () => {
+    mount();
+    await settle();
+
+    for (const id of ["pane:11", "pane:12", "pane:21", "pane:31"]) {
+      expect(text(row(id))).not.toMatch(/\d+[mhd]\b|\bnow\b/);
+    }
+  });
+
+  it("states the question, the failure and the unread finish under the title, each with its glyph", async () => {
+    mount();
+    await settle();
+
+    // Nothing was said yet, so each prints the state word the rail already uses.
+    expect(text(meta("pane:11"))).toBe("Needs you");
+    expect(meta("pane:11")?.querySelector('[data-deck-icon-size="12"]')).not.toBeNull();
+    expect(text(meta("pane:31"))).toBe("Failed");
+    expect(text(meta("pane:21"))).toBe("Finished");
+  });
+
+  it("prints the agent's newest turn when the tab is named and the first line is not that turn", async () => {
+    tabViews.value = workday().map((view) =>
+      view.key === 1 || view.key === 3 ? { ...view, name: `tab ${view.key}` } : view,
+    );
+    paneTails.value = new Map([
+      [11, "Which radius should win?"],
+      [31, "Tests failed: 2"],
+    ]);
+    mount();
+    await settle();
+
+    expect(text(row("pane:11")?.querySelector("span.truncate"))).toBe("tab 1");
+    expect(text(meta("pane:11"))).toBe("Which radius should win?");
+    expect(text(meta("pane:31"))).toBe("Tests failed: 2");
+    // A failure reads in fail ink; a question does not.
+    expect(meta("pane:31")?.className).toContain("text-(--ink-fail)");
+    expect(meta("pane:11")?.className).not.toContain("text-(--ink-fail)");
+  });
+
+  it("keeps the branch line for a working row, and for every row of a flat list", async () => {
+    mount();
+    await settle();
+    expect(text(meta("pane:12"))).toContain("main");
+
+    act(() => setRailGrouping("status"));
+    expect(text(meta("pane:11"))).toContain("main");
+  });
+});
+
 describe("project list", () => {
   beforeEach(() => {
     pinHost(true);
@@ -160,16 +217,26 @@ describe("project list", () => {
     ).toHaveLength(3);
   });
 
-  it("orders a project's rows newest first, across its checkouts", async () => {
+  it("orders a project's rows newest first within each checkout, a linked worktree's under its label", async () => {
     mount();
     await settle();
 
     const main = host.querySelector("section[aria-label=main]");
+    // The primary checkout's rows sit under the header; the `side` worktree is a label line, and
+    // its row nests beneath it (MPR-3, DL-27.28).
     expect(
-      [...(main?.querySelectorAll("[data-rail-row]") ?? [])].map((r) =>
-        r.getAttribute("data-rail-row"),
+      [...(main?.querySelectorAll("[data-rail-row],[data-rail-checkout]") ?? [])].map(
+        (r) => r.getAttribute("data-rail-row") ?? `label:${r.getAttribute("data-rail-checkout")}`,
       ),
-    ).toEqual(["pane:12", "pane:21", "pane:11"]);
+    ).toEqual(["pane:12", "pane:11", "label:/r/side", "pane:21"]);
+  });
+
+  it("draws no label line for the primary checkout", async () => {
+    mount();
+    await settle();
+
+    expect(host.querySelector('[data-rail-checkout="/r/main"]')).toBeNull();
+    expect(host.querySelector('[data-rail-checkout="/r/side"]')).not.toBeNull();
   });
 
   it("folds a project over its rows and unfolds it again", async () => {
@@ -213,14 +280,15 @@ describe("project list", () => {
     expect(text(headers()[0])).toContain("2 sessions");
   });
 
-  it("keeps a remembered project's header with no rows under it", async () => {
+  it("keeps a remembered project's header alone: no rows and no empty line under it (P1)", async () => {
     mount();
     await settle();
 
     const notes = host.querySelector("section[aria-label=notes]");
     expect(notes?.querySelectorAll("[data-rail-row]")).toHaveLength(0);
-    expect(text(notes)).toContain("No sessions");
+    expect(text(notes)).not.toContain("No sessions");
     expect(text(notes)).toContain("0 sessions");
+    expect(notes?.children).toHaveLength(1);
   });
 
   it("says so when there is nothing to list", async () => {
@@ -272,8 +340,9 @@ describe("the first-run hint (stageLauncher)", () => {
     await settle();
 
     expect(list()).toBe("Projects you open land here");
+    // The mock's empty state: a faint 16 glyph over one centred line.
     expect(
-      host.querySelector("section[aria-label='Open agents'] [data-deck-icon-size='12']"),
+      host.querySelector("section[aria-label='Open agents'] [data-deck-icon-size='16']"),
     ).not.toBeNull();
   });
 
@@ -305,19 +374,17 @@ describe("row", () => {
     pinHost(true);
   });
 
-  it("shows the title, agent, branch and time in state", async () => {
+  it("shows the title, the agent and what it is doing: the branch while it works, a status once it needs you", async () => {
     mount();
     await settle();
 
     const named = row("pane:21");
     expect(text(named)).toContain("token refresh");
-    expect(text(named)).toContain("side");
-    expect(text(named)).toContain("3m");
+    expect(text(named)).toContain("Finished");
     // The words behind the marks reach the accessible name, inferred ones qualified.
     expect(text(named)).toContain("unread (inferred)");
     expect(text(row("pane:12"))).toContain("Codex, working");
     expect(text(row("pane:12"))).toContain("main");
-    expect(text(row("pane:12"))).toContain("1m");
     expect(row("pane:21")?.querySelector('[data-state="unread"]')).not.toBeNull();
   });
 
@@ -326,9 +393,10 @@ describe("row", () => {
     await settle();
 
     const failed = row("pane:31");
-    expect(text(failed)).toContain("api");
+    expect(text(failed)).toContain("Failed");
     expect(failed?.querySelector('[data-state="failed"]')).not.toBeNull();
     const shell = row("shell:4");
+    expect(text(shell)).toContain("api");
     expect(text(shell)).toContain("shell, idle");
     expect(shell?.querySelector('[data-state="idle"]')).not.toBeNull();
   });
@@ -344,10 +412,15 @@ describe("row", () => {
     ]);
   });
 
-  it("keeps the time in state current as the clock ticks, and still while the window is hidden", async () => {
+  it("keeps a quiet row's age current as the clock ticks, and still while the window is hidden", async () => {
     tabViews.value = [tab({ panes: [pane({ paneId: 11, changedAt: NOW - 4 * MINUTE - 30_000 })] })];
     mount();
     await settle();
+    // A live row prints no age; the archived row, which does, is the one the clock moves.
+    act(() => {
+      archiveItem("pane:11");
+      showArchived.value = true;
+    });
     expect(text(row("pane:11"))).toContain("4m");
 
     act(() => {

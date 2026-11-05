@@ -27,6 +27,8 @@ export interface ProjectRailHeaderActionsProps {
   readonly tabbable: boolean;
   readonly commands: ProjectCommands;
   readonly agentDisabled?: boolean;
+  /** The header is selected (the launcher is aimed at it): the actions' ground takes its wash. */
+  readonly selected?: boolean;
   /** Controlled, so the right-click opens the same menu as the more button. */
   readonly menuOpen: boolean;
   readonly onMenuOpenChange: (open: boolean) => void;
@@ -40,6 +42,7 @@ export function ProjectRailHeaderActions({
   tabbable,
   commands,
   agentDisabled,
+  selected = false,
   menuOpen,
   onMenuOpenChange,
   onRemove,
@@ -48,7 +51,7 @@ export function ProjectRailHeaderActions({
   // The menu hands focus back to its trigger as it closes; the dialog must open after that.
   const removeWhenClosed = useRef(false);
   return (
-    <div className={cn(rowActionsGround(false), REVEAL_HEADER)}>
+    <div className={cn(rowActionsGround(selected), REVEAL_HEADER)}>
       <Tip
         label="New agent"
         button={

@@ -8,7 +8,6 @@ import { activeTabIndex, tabViews } from "../../terminal/tabs-store";
 import { buildAgentRail, type AgentRailView } from "../agent-rail-model";
 import { AgentStateMark } from "../blocks/agent-state-mark";
 import { Chip } from "../blocks/chip";
-import { Button } from "../controls/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../controls/tooltip";
 import { needsYouItems, nextNeedsYou } from "./project-rail-attention";
 import { selectRailItem, type RailSelection } from "./project-rail-model";
@@ -22,7 +21,7 @@ export interface ProjectRailAttentionPillProps extends RailSelection {
 }
 
 /**
- * "N need you" (LAY-3): one pill that says how many agents ask for the user and sends them to
+ * The needs-you chip (LAY-3): one chip that says how many agents ask for the user and sends them to
  * the next, wrapping around. It counts every such row, including those of hidden projects,
  * archived rows and folded projects, and is absent at zero. A press goes through the host's
  * pane-exact focus (`onFocusPane`), the preflight ⌘⇧A runs too, then unfolds the target's
@@ -71,13 +70,24 @@ export function ProjectRailAttentionPill({
       </Tooltip>
     );
   }
+  // The rail's form is the mock's chip (`rail.js:149-150`): the mark and the count, which stops
+  // at 99+. The words live in the accessible name.
   return (
     <Tooltip>
-      <TooltipTrigger render={<Button variant="secondary" size="sm" onClick={jump} />}>
+      <TooltipTrigger
+        render={
+          <Chip
+            tone="need"
+            aria-label={`${count} ${count === 1 ? "agent needs" : "agents need"} you`}
+            className="tabular-nums"
+            onClick={jump}
+          />
+        }
+      >
         <AgentStateMark status="needs-input" />
-        {count} need you
+        <span aria-hidden="true">{count > 99 ? "99+" : count}</span>
       </TooltipTrigger>
-      <TooltipContent>Next</TooltipContent>
+      <TooltipContent>Next agent that needs you</TooltipContent>
     </Tooltip>
   );
 }

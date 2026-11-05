@@ -263,6 +263,8 @@
   --rail-w: var(--sidebar-w);
   --rail-w-narrow: 200px;
   --row-end-w: 32px;
+  /* A 28 field's text starts after its padding, its leading 16 glyph and the icon gap. */
+  --field-icon-pad: calc(var(--control-pad-28) + var(--icon-16) + var(--space-icon-label));
   --tab-title-min: 40px;
   --resize-w: 4px;
   --tree-indent: 12px;

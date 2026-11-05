@@ -1,10 +1,11 @@
 import {
   Clock01Icon,
-  Download01Icon,
+  Download04Icon,
   FolderAddIcon,
   FolderLibraryIcon,
   FolderOpenIcon,
   GitBranchIcon,
+  GitForkIcon,
   PlusSignIcon,
   UserAdd01Icon,
 } from "@hugeicons/core-free-icons";
@@ -15,6 +16,7 @@ import { available as workspaceCreateAvailable } from "../../host/workspace-crea
 import { available as worktreeHostAvailable } from "../../host/worktree-host";
 import { openStageForm, type StageFormKind } from "../../launcher/stage-launcher-form-store";
 import { stageLauncherEnabled } from "../../launcher/stage-launcher-enabled";
+import { shortcutLabel } from "../../lib/shortcut-label";
 import { sessionsSupported } from "../../sessions/sessions-store";
 import type { RailStreamGroup } from "../agent-rail-model";
 import { Button } from "../controls/button";
@@ -46,9 +48,10 @@ export interface ProjectRailCreateProps {
  * active tab's workspace. The worktree form opens in a popover under the button once the
  * menu has closed (`onNewWorktree`); `ProjectRailControls` hosts it.
  *
- * With `stageLauncher` on it also holds what the Open board held (spec LCH-8), in the mock's
- * order: Open folder…, Clone repository…, New worktree…, Create workspace…, and the session
- * list. Clone, Create and the session list render in the stage (`openStageForm`).
+ * With `stageLauncher` on it holds what the Open board held instead (LCH-8, P13), in the mock's
+ * order and 240 wide: Open folder… (with its chord), Clone repository…, New worktree…, Create
+ * workspace… and Resume a session…. New agent leaves it: the launcher is where an agent starts.
+ * Clone, Create and the session list render in the stage (`openStageForm`).
  */
 export function ProjectRailCreate({
   stream,
@@ -103,29 +106,35 @@ export function ProjectRailCreate({
           label="New"
           button={
             <DropdownMenuTrigger
-              render={<Button ref={plusRef} variant="outline" size="icon" aria-label="New" />}
+              render={<Button ref={plusRef} variant="ghost" size="icon" aria-label="New" />}
             />
           }
         >
           <DeckIcon icon={PlusSignIcon} />
         </Tip>
-        <DropdownMenuContent align="end" className="min-w-44" finalFocus={() => !chosen.current}>
+        <DropdownMenuContent
+          align="end"
+          // The mock's 240, one line per item (`--menu-w`); written here, not as a token (RCP-1).
+          className={stageLauncherEnabled() ? "w-60" : "min-w-44"}
+          finalFocus={() => !chosen.current}
+        >
           <RailPopupGuard />
-          <MenuEntry icon={UserAdd01Icon} disabled={disabled} onClick={openAgent}>
-            New agent
-          </MenuEntry>
           {stageLauncherEnabled() ? (
             <>
-              <MenuEntry icon={FolderOpenIcon} onClick={openFolder}>
+              <MenuEntry
+                icon={FolderOpenIcon}
+                chord={shortcutLabel("open-folder")}
+                onClick={openFolder}
+              >
                 Open folder…
               </MenuEntry>
               {cloneHostAvailable ? (
-                <MenuEntry icon={Download01Icon} onClick={() => openInStage("clone")}>
+                <MenuEntry icon={Download04Icon} onClick={() => openInStage("clone")}>
                   Clone repository…
                 </MenuEntry>
               ) : null}
               {worktreeHostAvailable ? (
-                <MenuEntry icon={GitBranchIcon} onClick={openWorktree}>
+                <MenuEntry icon={GitForkIcon} onClick={openWorktree}>
                   New worktree…
                 </MenuEntry>
               ) : null}
@@ -142,6 +151,9 @@ export function ProjectRailCreate({
             </>
           ) : (
             <>
+              <MenuEntry icon={UserAdd01Icon} disabled={disabled} onClick={openAgent}>
+                New agent
+              </MenuEntry>
               {worktreeHostAvailable ? (
                 <MenuEntry icon={GitBranchIcon} onClick={openWorktree}>
                   New worktree

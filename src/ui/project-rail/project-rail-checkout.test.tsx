@@ -92,20 +92,39 @@ function rememberedRepository(): void {
 const sideLine = () => host.querySelector<HTMLElement>('[data-rail-item="checkout:/r/side"]');
 
 describe("rowless checkout", () => {
-  it("gets a line per checkout under a remembered project, and none while a checkout has rows", async () => {
+  it("draws a line for a linked worktree even with nothing open, never for the primary checkout", async () => {
     mount({ cardActions: actions() });
     await settle();
-    expect(host.querySelector("[data-rail-checkout]")).toBeNull();
+    // `side` holds a row, so its label line nests it; the primary checkout has none (MPR-3).
+    expect(host.querySelectorAll("[data-rail-checkout]")).toHaveLength(1);
+    expect(sideLine()?.querySelector("[data-rail-checkout]")?.getAttribute("aria-label")).toBe(
+      "Focus main · side",
+    );
 
     unmount();
     rememberedRepository();
     mount({ cardActions: actions() });
     await settle();
     const section = sideLine()?.closest("section");
-    expect(section?.querySelectorAll("[data-rail-checkout]")).toHaveLength(2);
+    expect(section?.querySelectorAll("[data-rail-checkout]")).toHaveLength(1);
     expect(sideLine()?.querySelector("[data-rail-checkout]")?.getAttribute("aria-label")).toBe(
       "New agent in main · side",
     );
+  });
+
+  it("nests a linked worktree's rows under its label line, indented like it", async () => {
+    mount({ cardActions: actions() });
+    await settle();
+
+    const side = sideLine();
+    // The label line is followed by the worktree's own row, not the primary checkout's.
+    expect(side?.nextElementSibling?.getAttribute("data-rail-item")).toBe("pane:21");
+    const nested = side?.nextElementSibling?.querySelector("[data-rail-row]");
+    expect(nested?.className).toContain("pl-(--space-16)");
+    expect(side?.querySelector("[data-rail-checkout]")?.className).toContain("pl-(--space-16)");
+    expect(
+      host.querySelector('[data-rail-item="pane:11"] [data-rail-row]')?.className,
+    ).not.toContain("pl-(--space-16)");
   });
 
   it("opens the launch page on it when pressed", async () => {

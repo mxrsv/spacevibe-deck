@@ -34,10 +34,15 @@ export function stateClasses(selected: boolean): string {
 
 /**
  * RCP-19: hover actions overlay a row's end on an opaque ground, the column's surface with the
- * row's own state on top, so a long title never shows through. `selected` matches the row.
+ * row's own state on top, so a long title never shows through. `selected` matches the row, one step
+ * stronger while the keyboard is on it; `needsYou` lays the row's tint under the hover wash.
  */
-export function rowActionsGround(selected: boolean): string {
-  return selected
-    ? "absolute inset-y-0 right-0 flex items-center gap-0.5 rounded-r-(--radius-control) px-1 bg-(--tab-active-bg)"
+export function rowActionsGround(selected: boolean, needsYou = false): string {
+  // Whole class strings, never assembled: Tailwind reads the source text for them.
+  if (selected) {
+    return "absolute inset-y-0 right-0 flex items-center gap-0.5 rounded-r-(--radius-control) px-1 bg-(--tab-active-bg) group-has-[:focus-visible]/item:bg-(--tab-active-focus-bg)";
+  }
+  return needsYou
+    ? "absolute inset-y-0 right-0 flex items-center gap-0.5 rounded-r-(--radius-control) px-1 bg-(--sidebar-bg) bg-[linear-gradient(var(--state-hover-bg),var(--state-hover-bg)),linear-gradient(var(--state-needs-you-bg),var(--state-needs-you-bg))]"
     : "absolute inset-y-0 right-0 flex items-center gap-0.5 rounded-r-(--radius-control) px-1 bg-(--sidebar-bg) bg-[linear-gradient(var(--state-hover-bg),var(--state-hover-bg))]";
 }

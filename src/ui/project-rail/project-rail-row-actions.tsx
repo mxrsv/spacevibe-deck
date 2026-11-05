@@ -33,6 +33,10 @@ import { recoverRailFocus } from "./project-rail-focus";
 export interface ProjectRailRowActionsProps {
   /** The row is the selected one: the actions' ground takes its wash (RCP-19). */
   readonly selected: boolean;
+  /** The row carries the needs-you tint, which the actions' ground repeats. */
+  readonly needsYou?: boolean;
+  /** A quiet row ends in a fixed age cell; the actions sit before it (RCP-19). */
+  readonly beforeEndCell?: boolean;
   /** The row's title, so every button names the row it acts on. */
   readonly title: string;
   readonly pinned: boolean;
@@ -46,9 +50,14 @@ export interface ProjectRailRowActionsProps {
   readonly onRename: () => void;
 }
 
-/** Pin, archive and the more menu, laid over the row's trailing edge (LAY-2). */
+/**
+ * The more menu, laid over the row's trailing edge (LAY-2, RCP-19): the one hover button the mock
+ * draws on a row. Pin, archive and the rest are its entries and answer the same right-click.
+ */
 export function ProjectRailRowActions({
   selected,
+  needsYou = false,
+  beforeEndCell = false,
   title,
   pinned,
   tabStop,
@@ -64,37 +73,13 @@ export function ProjectRailRowActions({
   // The menu hands focus back to its trigger as it closes, and the field would lose it to that.
   const renameWhenClosed = useRef(false);
   return (
-    <div className={cn(rowActionsGround(selected), REVEAL)}>
-      {commands.pin === undefined ? null : (
-        <Tip
-          label={pinLabel}
-          button={
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              tabIndex={tabIndex}
-              aria-label={`${pinLabel} ${title}`}
-              onClick={commands.pin}
-            />
-          }
-        >
-          <DeckIcon icon={pinned ? PinOffIcon : Pin02Icon} />
-        </Tip>
+    <div
+      className={cn(
+        rowActionsGround(selected, needsYou),
+        beforeEndCell && "right-(--row-end-w) rounded-none",
+        REVEAL,
       )}
-      <Tip
-        label={archiveLabel}
-        button={
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            tabIndex={tabIndex}
-            aria-label={`${archiveLabel} ${title}`}
-            onClick={commands.archive}
-          />
-        }
-      >
-        <DeckIcon icon={archiveIcon} />
-      </Tip>
+    >
       <DropdownMenu
         open={menuOpen}
         onOpenChange={onMenuOpenChange}

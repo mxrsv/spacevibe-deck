@@ -33,6 +33,7 @@ import { byRole, waitUntil } from "../controls/preset-test-kit";
 import {
   activate,
   click,
+  chooseFromRowMenu,
   closeMenu,
   headers,
   host,
@@ -75,16 +76,16 @@ describe("row buttons", () => {
     pinHost(true);
   });
 
-  it("lays pin, archive and more beside every row, named for it", async () => {
+  it("lays one more button beside every row, named for it; pin and archive are its entries", async () => {
     mount();
     await settle();
 
     for (const id of rowIds()) {
       const wrapper = item(id as string);
-      expect(wrapper?.querySelectorAll("button")).toHaveLength(4);
+      expect(wrapper?.querySelectorAll("button")).toHaveLength(2);
     }
-    expect(button("pane:21", "Pin")?.getAttribute("aria-label")).toBe("Pin token refresh");
-    expect(button("pane:21", "Archive")?.getAttribute("aria-label")).toBe("Archive token refresh");
+    expect(button("pane:21", "Pin")).toBeNull();
+    expect(button("pane:21", "Archive")).toBeNull();
     expect(button("pane:21", "More")?.getAttribute("aria-label")).toBe(
       "More actions for token refresh",
     );
@@ -102,26 +103,26 @@ describe("row buttons", () => {
         .filter((entry) => entry.tabIndex === 0)
         .map((entry) => entry.closest("[data-rail-item]")?.getAttribute("data-rail-item"));
 
-    // Tab reaches one row and its three buttons; the rest wait behind the arrow keys.
-    expect(tabbable()).toEqual(["pane:12", "pane:12", "pane:12", "pane:12"]);
+    // Tab reaches one row and its more button; the rest wait behind the arrow keys.
+    expect(tabbable()).toEqual(["pane:12", "pane:12"]);
 
     act(() => row("pane:21")?.focus());
-    expect(tabbable()).toEqual(["pane:21", "pane:21", "pane:21", "pane:21"]);
-    expect(button("pane:21", "Pin")?.tabIndex).toBe(0);
+    expect(tabbable()).toEqual(["pane:21", "pane:21"]);
+    expect(button("pane:21", "More")?.tabIndex).toBe(0);
   });
 
-  it("pins a row to the top of its project and unpins it again", async () => {
+  it("pins a row to the top of its checkout and unpins it again, from its menu", async () => {
     mount();
     await settle();
-    expect(rowIds().slice(0, 3)).toEqual(["pane:12", "pane:21", "pane:11"]);
+    // The `side` worktree's row nests under its label line, after the primary checkout's rows.
+    expect(rowIds().slice(0, 3)).toEqual(["pane:12", "pane:11", "pane:21"]);
 
-    click(button("pane:11", "Pin"));
+    await chooseFromRowMenu("pane:11", "Pin");
     expect(rowIds().slice(0, 3)).toEqual(["pane:11", "pane:12", "pane:21"]);
     expect(text(row("pane:11"))).toContain("pinned");
-    expect(button("pane:11", "Unpin")).not.toBeNull();
 
-    click(button("pane:11", "Unpin"));
-    expect(rowIds().slice(0, 3)).toEqual(["pane:12", "pane:21", "pane:11"]);
+    await chooseFromRowMenu("pane:11", "Unpin");
+    expect(rowIds().slice(0, 3)).toEqual(["pane:12", "pane:11", "pane:21"]);
     expect(text(row("pane:11"))).not.toContain("pinned");
   });
 
@@ -130,10 +131,10 @@ describe("row buttons", () => {
     await settle();
     expect(text(headers()[0])).toContain("3 sessions");
 
-    click(button("pane:12", "Archive"));
+    await chooseFromRowMenu("pane:12", "Archive");
 
     expect(rowIds()).not.toContain("pane:12");
-    expect(rowIds().slice(0, 2)).toEqual(["pane:21", "pane:11"]);
+    expect(rowIds().slice(0, 2)).toEqual(["pane:11", "pane:21"]);
     expect(text(headers()[0])).toContain("2 sessions");
   });
 
@@ -143,10 +144,9 @@ describe("row buttons", () => {
     mount({ onFocusPane, onSelectTab });
     await settle();
 
-    click(button("pane:21", "Pin"));
-    click(button("pane:11", "Archive"));
-    await activate(button("pane:12", "More"));
-    await pick("Pin");
+    await chooseFromRowMenu("pane:21", "Pin");
+    await chooseFromRowMenu("pane:11", "Archive");
+    await chooseFromRowMenu("pane:12", "Pin");
     expect(onFocusPane).not.toHaveBeenCalled();
     expect(onSelectTab).not.toHaveBeenCalled();
 
@@ -162,7 +162,7 @@ describe("row buttons with the switch off", () => {
     await settle();
 
     expect(host.querySelector("[data-rail-item]")).toBeNull();
-    expect(host.querySelector('button[aria-label^="Pin"]')).toBeNull();
+    expect(host.querySelector('button[aria-label^="More actions"]')).toBeNull();
   });
 });
 

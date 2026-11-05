@@ -61,7 +61,10 @@ rail C and the Command-style Settings.
   folder without git) and the time in state, right-aligned. Hover reveals pin, archive and a
   more menu (Rename, Pin, Mark unread, Copy path, Copy branch, Open in Finder, Archive); the
   same menu opens on right-click. Double-click or F2 renames in place (Esc cancels, empty
-  restores). Nothing uses a native `title` tooltip.
+  restores). Nothing uses a native `title` tooltip. _Amended 2026-11-05 by the UI recipes parity
+  pass (P0, MPR-3): a live row ends bare, with no time in state (only a remembered row carries
+  its age); a needs-you, failed or finished row shows a one-line status message under the
+  title; hover reveals one more menu, which holds Pin and Archive._
 - **LAY-3 Rail controls.**
   - Search is fuzzy over title, branch and project; `/` focuses it and Esc clears it.
   - The Organize menu groups By project (default), By status (Needs you, Unread, Working,

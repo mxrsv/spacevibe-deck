@@ -31,14 +31,14 @@ function Disclosure({
         aria-expanded={open}
         onClick={onToggle}
         className={cn(
-          "flex h-(--row-24) w-full items-center gap-(--space-icon-label) rounded-(--radius-control) px-(--space-pad-row) text-xs leading-(--leading-meta) text-(--text-faint)",
+          "flex h-(--row-24) w-full items-center gap-2 rounded-(--radius-control) px-(--space-pad-row) text-xs leading-(--leading-meta) text-(--text-faint)",
           stateClasses(false),
         )}
       >
         <DeckIcon
           icon={ArrowDown01Icon}
           size={GLYPH_INLINE}
-          class={cn("shrink-0 transition-transform", !open && "-rotate-90")}
+          class={cn("shrink-0 text-(--text-muted) transition-transform", !open && "-rotate-90")}
         />
         <span className="min-w-0 flex-1 truncate text-left">{label}</span>
         <span className="tabular-nums">{count}</span>
@@ -90,11 +90,12 @@ export function HiddenSection({ projects }: { readonly projects: readonly RailPr
         <div
           key={project.key}
           data-rail-item={`hidden:${project.key}`}
-          className="flex h-(--row-24) items-center gap-2 rounded-(--radius-control) px-(--space-pad-row) text-xs text-(--text-faint)"
+          className="flex h-(--row-24) items-center gap-2 rounded-(--radius-control) px-(--space-pad-row) text-sm text-(--text-faint)"
         >
           <span className="min-w-0 flex-1 truncate">{project.name}</span>
           <Chip
             quiet
+            size={20}
             aria-label={`Show ${project.name}`}
             onClick={() => setRailProjectHidden(project.key, false)}
           >

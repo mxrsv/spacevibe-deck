@@ -2836,6 +2836,12 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
                     panes: rememberedPanes.value,
                     onResume: (pane) => void rememberedPress.current?.(pane),
                     onForget: (pane) => void forgetRememberedPane(pane.id),
+                    // The project the launcher that is up is aimed at reads as selected on the rail.
+                    launcherTarget:
+                      !stageFormOpen && stageBarModeNow() !== "none"
+                        ? (agentLaunchPage.request.value?.target.workspacePath ??
+                          residentLauncherPath())
+                        : null,
                   }
                 : undefined
             }

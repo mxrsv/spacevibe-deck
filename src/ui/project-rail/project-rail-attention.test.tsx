@@ -244,7 +244,7 @@ describe("the N need you pill", () => {
 describe("where the pill lives", () => {
   const railPill = () =>
     [...host.querySelectorAll<HTMLElement>("button")].find((button) =>
-      /^\d+ need you$/.test(text(button)),
+      /^\d+ agents? needs? you$/.test(button.getAttribute("aria-label") ?? ""),
     ) ?? null;
 
   it("shows the count and the louder state on the bar, with no words", async () => {
@@ -272,6 +272,25 @@ describe("where the pill lives", () => {
     mount();
     await settle();
 
-    expect(text(railPill())).toBe("1 need you");
+    // The mock's chip (rail.js:149-150): the mark and the count, with the words in its name.
+    expect(text(railPill())).toBe("1");
+    expect(railPill()?.getAttribute("aria-label")).toBe("1 agent needs you");
+    expect(railPill()?.querySelector('[data-state="needs-input"]')).not.toBeNull();
+  });
+
+  it("stops the count at 99+ in the rail's chip", async () => {
+    stage.pillOnStage = false;
+    tabViews.value = Array.from({ length: 100 }, (_, at) =>
+      tab({
+        key: at + 1,
+        workspacePath: `/w/p${at}`,
+        panes: [pane({ paneId: 1000 + at, attention: "requested" })],
+      }),
+    );
+    mount();
+    await settle();
+
+    expect(text(railPill())).toBe("99+");
+    expect(railPill()?.getAttribute("aria-label")).toBe("100 agents need you");
   });
 });

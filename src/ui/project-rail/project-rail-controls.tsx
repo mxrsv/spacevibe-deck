@@ -1,7 +1,7 @@
 import { Search01Icon } from "@hugeicons/core-free-icons";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { DeckIcon, GLYPH_INLINE } from "../controls/deck-icon";
+import { DeckIcon, GLYPH_FEATURE } from "../controls/deck-icon";
 import { Input } from "../controls/input";
 import { Popover, PopoverContent, PopoverTrigger } from "../controls/popover";
 import { railRepositories, focusedCheckout } from "../rail-create";
@@ -81,7 +81,7 @@ export function ProjectRailControls({ attention, ...props }: ProjectRailControls
         ? focused.group.repositoryPath
         : (repositories[0]?.path ?? null);
   return (
-    <div className="ui-preset relative shrink-0 bg-transparent pb-1">
+    <div data-rail-controls="" className="ui-preset relative shrink-0 bg-transparent">
       {/* The form hangs under the whole strip, so a trigger that is only the strip's outline stands in. */}
       <Popover
         open={formOpen}
@@ -113,19 +113,20 @@ export function ProjectRailControls({ attention, ...props }: ProjectRailControls
           />
         </PopoverContent>
       </Popover>
-      {/* RCP-7: the search and controls row is a 36 bar holding 28 controls. */}
-      <div className="flex h-(--control-h-36) items-center gap-(--space-4)">
+      {/* RCP-7: the search and controls row is a 36 bar holding 28 controls, 8 in from each edge. */}
+      <div className="flex h-(--control-h-36) items-center gap-(--space-4) px-(--space-in-lg)">
         <div className="relative min-w-0 flex-1">
           <DeckIcon
             icon={Search01Icon}
-            size={GLYPH_INLINE}
-            class="pointer-events-none absolute top-2 left-2 text-(--text-faint)"
+            size={GLYPH_FEATURE}
+            class="pointer-events-none absolute top-1.5 left-2 text-(--text-faint)"
           />
           <Input
+            size={28}
             data-rail-search=""
             aria-label="Search sessions"
             placeholder="Search"
-            className="h-(--control-h-28) pl-6"
+            className="pl-(--field-icon-pad)"
             value={railViewState.value.query}
             onInput={(event: Event) => setRailQuery((event.target as HTMLInputElement).value)}
             onKeyDown={(event: KeyboardEvent) => {

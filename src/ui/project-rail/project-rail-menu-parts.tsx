@@ -2,6 +2,7 @@ import type { ComponentChildren, JSX } from "preact";
 import { agentLaunchPage } from "../../launcher/agent-launch-page-store";
 import { DeckIcon, type DeckGlyph } from "../controls/deck-icon";
 import { DropdownMenuItem } from "../controls/dropdown-menu";
+import { Kbd } from "../controls/kbd";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../controls/tooltip";
 import { useStageOverlayFlag } from "../worktree-card-menus";
 
@@ -15,6 +16,14 @@ export const REVEAL =
  */
 export const REVEAL_HEADER =
   "pointer-events-none opacity-0 group-hover/item:pointer-events-auto group-hover/item:opacity-100 group-has-[:focus-visible]/item:pointer-events-auto group-has-[:focus-visible]/item:opacity-100 has-[[data-popup-open]]:pointer-events-auto has-[[data-popup-open]]:opacity-100";
+
+/**
+ * What steps aside while a header's actions are shown, on the same three triggers as
+ * `REVEAL_HEADER` (hover, keyboard focus, an open popup): a folded project's count and the
+ * launcher's forward arrow. Each variant here must have its twin there.
+ */
+export const STEP_ASIDE_HEADER =
+  "group-hover/item:invisible group-has-[:focus-visible]/item:invisible group-has-[[data-popup-open]]/item:invisible";
 
 /** An icon button's tooltip: `button` is the trigger element, `children` its glyph. */
 export function Tip({
@@ -34,24 +43,31 @@ export function Tip({
   );
 }
 
-/** A menu item that leads with its icon. */
+/**
+ * A menu item that leads with its icon. The label stays on one line (it truncates before it
+ * wraps), and a `chord` is ONE badge at the end (RCP-13).
+ */
 export function MenuEntry({
   icon,
   onClick,
   disabled,
   variant,
+  chord,
   children,
 }: {
   readonly icon: DeckGlyph;
   readonly onClick: () => void;
   readonly disabled?: boolean;
   readonly variant?: "destructive";
+  /** The shortcut as one label ("⌘O"); null or absent draws none. */
+  readonly chord?: string | null;
   readonly children: ComponentChildren;
 }) {
   return (
     <DropdownMenuItem onClick={onClick} disabled={disabled} variant={variant}>
       <DeckIcon icon={icon} />
-      {children}
+      <span className="min-w-0 truncate">{children}</span>
+      {chord == null ? null : <Kbd className="ml-auto">{chord}</Kbd>}
     </DropdownMenuItem>
   );
 }
