@@ -1,0 +1,107 @@
+import { describe, expect, it } from "vitest";
+import type { AgentOption } from "../lib/agent-catalog";
+import { buildBarResults, isPlausibleBranchName, type BarResultsInput } from "./bar-results";
+import { BAR_SCOPE_ORDER } from "./bar-scopes";
+
+const agent = (id: string, label: string): AgentOption => ({
+  id,
+  label,
+  detail: id,
+  missing: false,
+});
+const base: BarResultsInput = {
+  query: "",
+  scopes: BAR_SCOPE_ORDER,
+  explicitScope: false,
+  agents: [agent("claude", "Claude Code"), agent("codex", "Codex")],
+  commands: {},
+  projects: [
+    { path: "/p/deck", name: "deck", branch: "main", age: null },
+    { path: "/p/api", name: "api-deck", branch: null, age: null },
+  ],
+  currentPath: "/p/deck",
+  worktrees: [
+    {
+      path: "/p/deck",
+      branch: "main",
+      isMain: true,
+      dirtyCount: 0,
+      merged: true,
+      ahead: 0,
+      behind: 0,
+    },
+    {
+      path: "/w/deck-fix",
+      branch: "fix-deck",
+      isMain: false,
+      dirtyCount: 0,
+      merged: false,
+      ahead: 1,
+      behind: 0,
+    },
+  ],
+  branches: [
+    { name: "main", hasWorktree: true },
+    { name: "feat/deck-ui", hasWorktree: false },
+  ],
+  defaultBranch: "main",
+};
+const kinds = (input: Partial<BarResultsInput>) =>
+  buildBarResults({ ...base, ...input }).map((r) => r.kind);
+
+describe("buildBarResults", () => {
+  it("merges all four groups in order when none is on", () => {
+    expect(kinds({ query: "deck" })).toEqual(["project", "worktree", "branch", "create-worktree"]); // api-deck, fix-deck, feat/deck-ui; no agent matches
+  });
+  it("is empty with no query and no icon on", () => {
+    expect(kinds({})).toEqual([]);
+  });
+  it("lists recents for an icon on with no text, capped at 8, without a create row", () => {
+    const branches = Array.from({ length: 12 }, (_, i) => ({ name: `b${i}`, hasWorktree: false }));
+    const rows = buildBarResults({ ...base, scopes: ["branches"], explicitScope: true, branches });
+    expect(rows).toHaveLength(8);
+    expect(rows.every((r) => r.kind === "branch")).toBe(true);
+  });
+  it("offers a create row naming the base, but not for an existing branch or worktree branch", () => {
+    const rows = buildBarResults({ ...base, query: "  new-thing " });
+    expect(rows.at(-1)).toMatchObject({
+      kind: "create-worktree",
+      name: "new-thing",
+      base: "main",
+      label: 'New worktree "new-thing" from main',
+    });
+    expect(kinds({ query: "feat/deck-ui" })).not.toContain("create-worktree");
+    expect(kinds({ query: "fix-deck" })).not.toContain("create-worktree");
+    expect(kinds({ query: "main" })).not.toContain("create-worktree");
+  });
+  it("shows no create row when only agents or projects are on", () => {
+    expect(kinds({ query: "zzz", scopes: ["agents", "projects"] })).toEqual([]);
+  });
+  it("hides branches that already have a worktree and the current project", () => {
+    const rows = buildBarResults({ ...base, query: "main", scopes: ["projects", "branches"] });
+    expect(rows).toEqual([]);
+  });
+});
+
+describe("isPlausibleBranchName", () => {
+  it.each(["fix", "feat/x-1", "a.b", "v1.0"])("accepts %s", (n) =>
+    expect(isPlausibleBranchName(n)).toBe(true),
+  );
+  it.each([
+    "",
+    "a b",
+    "a..b",
+    "-x",
+    "/x",
+    "x/",
+    "x.lock",
+    "a~b",
+    "a^b",
+    "a:b",
+    "a?b",
+    "a*b",
+    "a[b",
+    "a\\b",
+    "x.",
+  ])("rejects %j", (n) => expect(isPlausibleBranchName(n)).toBe(false));
+});
