@@ -380,8 +380,10 @@ The three verbs live in the [create row](../../src/ui/rail-create.tsx) that
 stacked icons at the top of the collapsed column (DL-27.14, DL-27.29). `Agent` opens the Electron
 [agent launch page](../../src/launcher/agent-launch-page.tsx) on the focused checkout (the
 group `AgentRail` marks `active`, else the active tab's workspace; with neither, the Open
-board) and is the only drag source onto a pane. `Worktree` opens a
-[popover form](../../src/ui/rail-worktree-form.tsx) built on `useWorktreeForm`; `Folder`
+board) and is the only drag source onto a pane. With the `stageLauncher`
+switch off, `Worktree` opens a [popover form](../../src/ui/rail-worktree-form.tsx) built on
+`useWorktreeForm`; with it on, the command bar takes over
+([below](#worktrees-in-the-launcher-bar)). `Folder`
 ([`addFolderToRail`](../../src/ui/rail-add-folder.ts)) picks a directory. Both record the new path
 in workspace history and rescan it, which is how the rail prints it without a tab, and neither
 starts anything.
@@ -408,6 +410,37 @@ opens the Open board. The project header carries no create button.
 The native browser is obscured while the page or a rail menu covers its stage.
 [App](../../src/ui/app.tsx) retains the underlying terminal DOM and makes covered stage
 content inert, so opening the launcher neither resizes nor stops a terminal.
+
+## Worktrees in the launcher bar
+
+With `stageLauncher` on, creating, jumping to and removing a worktree all happen in the
+[command bar](../../src/launcher/command-bar.tsx), not in a form. The rail's `Worktree` button
+only [routes](../../src/launcher/stage-launcher-worktree-request.ts) there from
+[`RailCreate`](../../src/ui/rail-create.tsx). The three form copies
+([rail](../../src/ui/rail-worktree-form.tsx),
+[project rail](../../src/ui/project-rail/project-rail-worktree-form.tsx),
+[Open board](../../src/open-board/open-board-worktree-form.tsx)) stay for the switch-off path and
+are deleted only at the owner-approved cut-over, so until then a fix to worktree creation lands in
+all three. Decisions behind the surface: [ledger](../specs/2026-11-06-launcher-bar-worktree-decisions.md).
+
+- **The chip is the run destination, and Enter only sets it.** The scope icons (Agents, Projects,
+  Worktrees, Branches) filter the results; choosing a row, including `New worktree "x" from
+  <base>`, changes the [destination](../../src/launcher/bar-destination.ts) and runs nothing.
+  `Run` (or Enter on an empty field) creates the worktree and then launches the agent in it;
+  `Create only` creates without launching.
+- **Host surface.** `worktree_add` takes `base` and `checkoutExisting`; `worktree_inspect`,
+  `worktree_remove` and `worktree_branches` are new ([facade](../../src/host/worktree-host.ts),
+  [main side](../../electron/git/worktree-manage.ts)).
+- **Removal never passes `--force`** and never deletes the branch: a dirty or unmerged worktree is
+  refused, and the bar's confirm names the uncommitted file count instead of forcing.
+- **A `timed-out` removal is not rolled back or retried.** Git may have left a half-removed
+  directory or registration; the bar [freezes that row](../../src/launcher/bar-worktree-removal.ts)
+  and reloads, and what is left is the owner's to settle (see the worktree trap in
+  [traps](traps.md#data-and-contracts)).
+- **The rail learns a worktree is gone only by a rescan.** It rescans on window focus, so the bar
+  calls [`refreshRepositoryScans`](../../src/repositories/repositories-store.ts) after a removal
+  ([wiring](../../src/launcher/bar-removal-controls.ts)); skipping it leaves a ghost row until the
+  window is refocused.
 
 ## Other surfaces in the column
 
