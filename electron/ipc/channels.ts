@@ -37,6 +37,10 @@ export const CHANNELS = {
   // Create-worktree flow (open board, task 16). Electron-only like the block
   // above: no `#[tauri::command]` counterpart, per the frozen Tauri host.
   worktreeAdd: "worktree_add",
+  // Launcher worktree manager. Electron-only, flat `{ repoPath }` / `{ repoPath, path }`.
+  worktreeInspect: "worktree_inspect",
+  worktreeRemove: "worktree_remove",
+  worktreeBranches: "worktree_branches",
   // Plain workspace creation for the task launcher. Electron-only, flat
   // `{ parent, name }`; the main process validates both before mkdir.
   createDirectory: "create_directory",

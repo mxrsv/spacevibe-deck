@@ -238,6 +238,22 @@ describe("Electron IPC contract", () => {
     }
   });
 
+  it("worktree_inspect, worktree_remove and worktree_branches carry flat payloads on both sides", () => {
+    const expected: Record<string, string[]> = {
+      worktree_inspect: ["repoPath"],
+      worktree_remove: ["repoPath", "path"],
+      worktree_branches: ["repoPath"],
+    };
+    for (const [channel, keys] of Object.entries(expected)) {
+      const sites = callSites.filter((site) => site.channel === channel);
+      expect(sites.length).toBeGreaterThan(0);
+      for (const site of sites) expect(site.keys).toEqual(keys);
+      const registered = handlers.filter((handler) => handler.channel === channel);
+      expect(registered.length).toBeGreaterThan(0);
+      for (const handler of registered) expect(handler.required).toEqual(keys);
+    }
+  });
+
   it("pane_attention_report carries the flat phase-mirror payload on both sides", () => {
     // The in-pane `deck` command's mirror (spec 2026-11-03-agent-orchestration, ORC17),
     // pinned the way `worktree_add` is above. The sender is the window that owns the pane,

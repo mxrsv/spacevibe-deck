@@ -59,3 +59,55 @@ export function addWorktree({
     destPath,
   });
 }
+
+export interface WorktreeStatus {
+  readonly path: string;
+  readonly branch: string | null;
+  readonly isMain: boolean;
+  readonly dirtyCount: number;
+  readonly merged: boolean;
+  readonly ahead: number;
+  readonly behind: number;
+}
+
+export type InspectWorktreesResult =
+  | { readonly ok: true; readonly defaultBranch: string; readonly worktrees: WorktreeStatus[] }
+  | { readonly ok: false; readonly error: string };
+
+export type WorktreeRemoveErrorCode =
+  "dirty" | "not-found" | "is-main" | "locked" | "git-not-found" | "timed-out" | "unknown";
+
+export type RemoveWorktreeResult =
+  { readonly ok: true } | { readonly ok: false; readonly error: WorktreeRemoveErrorCode };
+
+export interface BranchInfo {
+  readonly name: string;
+  readonly hasWorktree: boolean;
+}
+
+export type ListBranchesResult =
+  | { readonly ok: true; readonly defaultBranch: string; readonly branches: BranchInfo[] }
+  | { readonly ok: false; readonly error: string };
+
+export function inspectWorktrees({
+  repoPath,
+}: {
+  repoPath: string;
+}): Promise<InspectWorktreesResult> {
+  return invoke<InspectWorktreesResult>("worktree_inspect", { repoPath });
+}
+
+/** Removal never forces: a dirty worktree comes back as `dirty`. */
+export function removeWorktree({
+  repoPath,
+  path,
+}: {
+  repoPath: string;
+  path: string;
+}): Promise<RemoveWorktreeResult> {
+  return invoke<RemoveWorktreeResult>("worktree_remove", { repoPath, path });
+}
+
+export function listBranches({ repoPath }: { repoPath: string }): Promise<ListBranchesResult> {
+  return invoke<ListBranchesResult>("worktree_branches", { repoPath });
+}

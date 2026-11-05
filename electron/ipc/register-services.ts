@@ -11,6 +11,7 @@ import { detectAgents, dirsExist } from "../agents";
 import { gitBranch } from "../git";
 import { scanRepository } from "../worktrees";
 import { addWorktree } from "../git/worktree";
+import { inspectWorktrees, listBranches, removeWorktree } from "../git/worktree-manage";
 import { createDirectory } from "../fs/create-directory";
 import { readStarState, starRepository } from "../github-star";
 import { resolveResume, validateResumeRequests } from "../resume/resolve";
@@ -48,6 +49,11 @@ export function registerServices(deps: RegisterServicesDeps): void {
   ipcMain.handle(CHANNELS.worktreeAdd, (_event, { repoPath, branch, destPath }) =>
     addWorktree({ repoPath, branch, destPath }),
   );
+  ipcMain.handle(CHANNELS.worktreeInspect, (_event, { repoPath }) => inspectWorktrees(repoPath));
+  ipcMain.handle(CHANNELS.worktreeRemove, (_event, { repoPath, path: target }) =>
+    removeWorktree({ repoPath, path: target }),
+  );
+  ipcMain.handle(CHANNELS.worktreeBranches, (_event, { repoPath }) => listBranches(repoPath));
   ipcMain.handle(CHANNELS.createDirectory, (_event, { parent, name }) =>
     createDirectory({ parent, name }),
   );
