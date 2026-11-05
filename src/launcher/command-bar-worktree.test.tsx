@@ -155,6 +155,8 @@ describe("CommandBar worktree surface", () => {
       repoPath: "/w/deck",
       branch: "feat-new",
       destPath: "/w/deck-worktrees/feat-new",
+      base: "main",
+      checkoutExisting: false,
     });
     expect(p.onPickProject).toHaveBeenCalledWith("/w/deck-worktrees/feat-new");
     expect(p.onRun).toHaveBeenCalledWith(["codex"]);

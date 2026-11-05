@@ -11,6 +11,8 @@ import type { WorktreeAddErrorCode } from "../host/worktree-host";
 const ERROR_COPY: Record<WorktreeAddErrorCode, string> = {
   "not-a-repository": "That folder isn't a git repository",
   "branch-exists": "A branch with that name already exists",
+  "branch-in-use": "That branch is already open in another worktree.",
+  "branch-missing": "That branch no longer exists.",
   "destination-exists": "That destination folder already exists",
   "git-not-found": "git isn't installed, or isn't on PATH",
   "invalid-branch":

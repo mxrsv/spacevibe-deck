@@ -221,7 +221,7 @@ describe("Electron IPC contract", () => {
     );
   });
 
-  it("worktree_add carries the flat { repoPath, branch, destPath } payload on both sides", () => {
+  it("worktree_add carries the flat { repoPath, branch, destPath, base, checkoutExisting } payload on both sides", () => {
     // Task 16's explicit fixture, pinned the same way usage_snapshot pins its
     // zero-payload contract above: proof this generic scanner actually
     // reaches the new channel, not just an assertion that would pass
@@ -229,12 +229,18 @@ describe("Electron IPC contract", () => {
     const sites = callSites.filter((site) => site.channel === "worktree_add");
     expect(sites.length).toBeGreaterThan(0);
     for (const site of sites) {
-      expect(site.keys).toEqual(["repoPath", "branch", "destPath"]);
+      expect(site.keys).toEqual(["repoPath", "branch", "destPath", "base", "checkoutExisting"]);
     }
     const worktreeHandlers = handlers.filter((handler) => handler.channel === "worktree_add");
     expect(worktreeHandlers.length).toBeGreaterThan(0);
     for (const handler of worktreeHandlers) {
-      expect(handler.required).toEqual(["repoPath", "branch", "destPath"]);
+      expect(handler.required).toEqual([
+        "repoPath",
+        "branch",
+        "destPath",
+        "base",
+        "checkoutExisting",
+      ]);
     }
   });
 

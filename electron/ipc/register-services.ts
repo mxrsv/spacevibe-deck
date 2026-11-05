@@ -46,8 +46,10 @@ export function registerServices(deps: RegisterServicesDeps): void {
   // Never rejects: every failure arrives as a `plain` scan, so the rail degrades
   // to the flat folder list Deck already shows rather than raising an error.
   ipcMain.handle(CHANNELS.gitRepository, (_event, { path: repoPath }) => scanRepository(repoPath));
-  ipcMain.handle(CHANNELS.worktreeAdd, (_event, { repoPath, branch, destPath }) =>
-    addWorktree({ repoPath, branch, destPath }),
+  ipcMain.handle(
+    CHANNELS.worktreeAdd,
+    (_event, { repoPath, branch, destPath, base, checkoutExisting }) =>
+      addWorktree({ repoPath, branch, destPath, base, checkoutExisting }),
   );
   ipcMain.handle(CHANNELS.worktreeInspect, (_event, { repoPath }) => inspectWorktrees(repoPath));
   ipcMain.handle(CHANNELS.worktreeRemove, (_event, { repoPath, path: target }) =>

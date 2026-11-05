@@ -81,6 +81,8 @@ export function useBarDestination(args: BarDestinationArgs): BarDestination {
         repoPath: destination.repoPath,
         branch: destination.branch,
         destPath: suggestWorktreeDest(destination.repoPath, destination.branch),
+        base: destination.base,
+        checkoutExisting: destination.checkoutExisting,
       });
     } catch {
       result = { ok: false, error: "unknown" } as const;

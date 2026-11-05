@@ -22,11 +22,17 @@ export interface AddWorktreeArgs {
   readonly repoPath: string;
   readonly branch: string;
   readonly destPath: string;
+  /** Start point for the new branch (a branch name); HEAD when unset. */
+  readonly base?: string | null;
+  /** Attach to the existing local `branch` instead of creating it. */
+  readonly checkoutExisting?: boolean;
 }
 
 export type WorktreeAddErrorCode =
   | "not-a-repository"
   | "branch-exists"
+  | "branch-in-use"
+  | "branch-missing"
   | "destination-exists"
   | "git-not-found"
   | "invalid-branch"
@@ -52,11 +58,15 @@ export function addWorktree({
   repoPath,
   branch,
   destPath,
+  base,
+  checkoutExisting,
 }: AddWorktreeArgs): Promise<AddWorktreeResult> {
   return invoke<AddWorktreeResult>("worktree_add", {
     repoPath,
     branch,
     destPath,
+    base,
+    checkoutExisting,
   });
 }
 
