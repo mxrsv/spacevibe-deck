@@ -25,7 +25,7 @@ stays in the tree for the whole run and lands on `main` with the PR.
 
 - **Work:** one branch for the whole track. Commit each stage below with `git commit -- <paths>` when its checks pass. Push the branch after each stage, and open one draft PR against `main` after stage 0.
 - **Merge:** do not merge. The owner merges after the final eye review (stage 7). This repo's rule: a UI change is not merged before the owner's eye approval.
-- **No Electron, no Playwright:** never launch Electron or drive the app with Playwright; the owner's rule. Gallery state sheets are the visual evidence. Capture them headless if the sandbox has Chromium; otherwise let [`pr-shots.yml`](../../.github/workflows/pr-shots.yml) take them on the PR.
+- **No Electron, no Playwright (round 1 only):** never launch Electron or drive the app with Playwright; the owner's rule. Gallery state sheets are the visual evidence. Capture them headless if the sandbox has Chromium; otherwise let [`pr-shots.yml`](../../.github/workflows/pr-shots.yml) take them on the PR. **Round 2 lifts this** for the parity checks only, under the conditions in [Round 2](#round-2-mock-parity-2026-11-05).
 - **Stop only for:**
   - a fork under `AGENTS.md` Forks that this plan does not name;
   - a red policy suite you cannot attribute;
@@ -68,6 +68,58 @@ above.
 - run `npx tsc --noEmit -p tsconfig.json`.
 
 The full suite and builds are CI's job. A suite red on the clean clone before any change is pre-existing: list it, do not chase it.
+
+## Round 2: mock parity (2026-11-05)
+
+Round 1 changed tokens only; the app still did not look like the mock. Round 2 changes every
+surface's components to match its mock tab in structure, content, look and theme. Requirements
+are the spec's [Mock parity](../specs/2026-11-05-ui-recipes-ratchet.md#mock-parity) (MPR-0 to
+MPR-8, RCP-30a), its Acceptance (AC-7 to AC-17) and its Traceability table; every owner decision is
+in [`DECISIONS.md`](../../src/gallery/layout-mocks/ui-recipes/DECISIONS.md) (Q1 to Q31, P0 to P19);
+the 51 measured differences are in
+[`parity-deltas.json`](../../src/gallery/layout-mocks/ui-recipes/parity-deltas.json).
+
+**Operating contract, round 2.**
+- **Checkout:** worktree `.claude/worktrees/ui-recipes-r2` on `claude/ui-recipes-full` (PR #98). The
+  primary checkout stays on `main` and the owner's Deck Dev on port 1420 is never touched.
+- **Order:** the owner's order below, one commit per surface with `git commit -- <paths>`. It overrides
+  RCP-31's order, so the themes land seventh: WIN-10, LAU-02 and OVE-06's teal close at stage R2-7.
+- **Subagents:** Sonnet writes the code, one brief per surface; a subagent owns its surface's files,
+  never commits and never launches Electron. Shared files (`DESIGN-LANGUAGE.md`,
+  `scripts/ui-composition-debt.txt`, `CHANGELOG.md`, `src/styles.css`, shared blocks) are edited by
+  the coordinator at commit time, so a surface's commit never carries another surface's hunks.
+- **Parity check (AC-7), required before each surface's commit:** the owner authorizes the real app
+  with an **isolated userData**, following the `test-deck-app` skill:
+  - static renderer build, never port 1420;
+  - stub agents, never real Claude or Codex;
+  - `~/.codex/hooks.json` backed up first; at the end only the hook groups the runs added are removed
+    (they name `parity-r2`), proved with a diff;
+  - the owner's real userData is never touched.
+
+  Each surface is captured composed in graphite and Deck Light at 1280×800 (900 wide for the launcher
+  and the stage) beside its mock tab, computed styles are diffed (U7), and
+  `~/scratch/spacevibe-deck/parity-r2/index.html` marks each delta id closed, accepted (the spec's
+  reason) or open (the reason). A new difference the diff finds is open, never self-accepted.
+- **Hard stops, that surface only:** a fork under `AGENTS.md` (PTY ownership, process
+  classification, window coordinator, tab materialization, layout/close/quit coordination, bundle,
+  dependency, signing, updater, version, CI/workflow files); flipping a release switch (P19); a choice
+  neither the ledger nor the spec decides. Calling an existing store action is not a fork.
+- **Records:** each commit logs decision ID → file under Progress, so the PR's traceability is not
+  rebuilt from memory.
+
+| Stage | Surface | Requirements | Deltas it closes | Acceptance |
+| --- | --- | --- | --- | --- |
+| R2-1 | Window frame and launcher | MPR-1, MPR-2 | WIN-01, WIN-02, LAU-01, LAU-03 to LAU-07, LAU-10, LAU-11 | AC-8, AC-9 |
+| R2-2 | Rail | MPR-3 | RAI-01 to RAI-04, LAU-08, WIN-09 (open until a real agent) | AC-10 |
+| R2-3 | Stage: tab strip, pane header, toolbar, overflow menu, browser toolbar | MPR-4 | WIN-03 to WIN-06, STA-01 to STA-04, STA-06, LAU-09 | AC-11 |
+| R2-4 | Dock | MPR-5 | WIN-07, WIN-08, DOC-01 to DOC-06, DOC-08, DOC-09 | AC-12 |
+| R2-5 | Overlays: menus, tooltips, modals, forms, notices | MPR-6, MPR-8 | OVE-01, OVE-03 to OVE-06, RAI-05, NOT-01 | AC-13, AC-15 |
+| R2-6 | Command Settings | MPR-7 | SET-01 to SET-06 | AC-14 |
+| R2-7 | Themes (P10) | RCP-30a | WIN-10, LAU-02, the teal of OVE-06 | AC-9 |
+| R2-8 | The `recipe-*` gallery sections, composed | RCP-32 | none | AC-2, AC-3 |
+
+Then `npm run lint`, `npm test`, `npm run build`, `npm run electron:build`, `review-change` on the
+round-2 range (high and medium findings fixed), a push to `claude/ui-recipes-full` and the PR body.
 
 ## Progress
 
