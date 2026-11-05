@@ -46,7 +46,7 @@ export function RowRemoveConfirm({
         ref={confirmButton}
         onClick={onConfirm}
       >
-        {confirm.severity === "strong" ? "Remove anyway" : "Remove"} <Kbd>↵</Kbd>
+        {confirm.attempt ? "Try remove" : "Remove"} <Kbd>↵</Kbd>
       </Button>
       <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel}>
         Cancel <Kbd>Esc</Kbd>

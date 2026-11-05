@@ -40,7 +40,7 @@ export interface StageLauncherBarProps {
   readonly openInNewWorktree?: boolean;
   onOpenedInNewWorktree?(): void;
   onRun(agentIds: readonly string[]): void;
-  onPickProject(path: string): void;
+  onPickProject(path: string): boolean | void;
   onOpenFolder(): void;
   onNewWorktree?(): void;
   onClone(): void;

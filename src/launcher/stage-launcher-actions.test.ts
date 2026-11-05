@@ -27,7 +27,9 @@ function harness(over: Partial<StageLauncherActionDeps> = {}) {
     runMany: vi.fn(),
     shownPaths: () => ["/repo"],
     rememberOnRail: vi.fn((path: string) => calls.push(`remember:${path}`)),
-    aim: vi.fn((path: string) => calls.push(`aim:${path}`)),
+    aim: vi.fn((path: string) => {
+      calls.push(`aim:${path}`);
+    }),
     addFolder: async () => null,
     recentHead: () => undefined,
     barMode: () => "resident",

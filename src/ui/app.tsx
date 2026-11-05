@@ -1627,10 +1627,11 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
   }
 
   /** Aim the bar at a project: the open request's target, else the resident bar's own choice. */
-  function aimStageLauncher(path: string): void {
+  function aimStageLauncher(path: string): boolean {
     ensureRepositoriesScanned([path]);
-    if (agentLaunchPage.request.value !== null) agentLaunchPage.retarget(path);
-    else stageLauncherChoice.value = path;
+    if (agentLaunchPage.request.value !== null) return agentLaunchPage.retarget(path);
+    stageLauncherChoice.value = path;
+    return true;
   }
 
   function openAgentLaunchPage(requested: string | null): void {
@@ -1863,8 +1864,8 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
     stageActions.run(agentIds, {});
   }
 
-  function pickStageLauncherProject(path: string): void {
-    stageActions.pickProject(path);
+  function pickStageLauncherProject(path: string): boolean | void {
+    return stageActions.pickProject(path);
   }
 
   function openFolderFromStageLauncher(): Promise<void> {

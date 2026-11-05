@@ -20,14 +20,17 @@ const wt = (path: string, branch: string, over: Record<string, unknown> = {}) =>
   dirtyCount: 0,
   merged: true,
   ahead: 0,
-  behind: 0,
+  behind: 1,
   ...over,
 });
 
-const MAIN = wt("/w/deck", "main", { isMain: true });
+const MAIN = wt("/w/deck", "main", { isMain: true, behind: 0 });
 const DONE_A = wt("/w/wt/done-a", "done-a");
 const DONE_B = wt("/w/wt/done-b", "done-b");
 const WIP = wt("/w/wt/wip", "wip", { dirtyCount: 3, merged: false, ahead: 2 });
+// Same commit as main: reads as merged, but a bulk run must never take it.
+const FRESH = wt("/w/wt/fresh", "fresh", { behind: 0 });
+const UNREADABLE = wt("/w/wt/unreadable", "unreadable", { merged: false, unknown: true });
 const LATE = wt("/w/wt/late", "late", { merged: false });
 
 type RemoveResult = { ok: true } | { ok: false; error: WorktreeRemoveErrorCode };
@@ -107,8 +110,12 @@ describe("worktree row status marks (LW-6)", () => {
       [...(row(label)?.querySelectorAll<HTMLElement>(".command-bar__mark") ?? [])].map(
         (el) => `${el.getAttribute("aria-label")}|${el.textContent}`,
       );
-    expect(marks("wip")).toEqual(["3 uncommitted files|3", "2 commits ahead|2"]);
-    expect(marks("done-a")).toEqual(["Merged into main|"]);
+    expect(marks("wip")).toEqual([
+      "3 uncommitted files|3",
+      "2 commits ahead|2",
+      "1 commit behind|1",
+    ]);
+    expect(marks("done-a")).toEqual(["Merged into main|", "1 commit behind|1"]);
     expect(marks("main")).toEqual([]);
     await view.unmount();
   });
@@ -123,12 +130,74 @@ describe("removing one worktree (LW-6, L10)", () => {
     expect(confirmGroup()?.textContent).toContain("Remove done-a?");
     expect(confirmGroup()?.textContent).not.toContain("anyway");
     expect(h.removeSpy).not.toHaveBeenCalled();
-    await press(buttonByText("Remove") as HTMLElement, { key: "Enter" });
     await click(buttonByText("Remove") as HTMLElement);
     expect(h.removeSpy).toHaveBeenCalledTimes(1);
     expect(h.removeSpy).toHaveBeenCalledWith("/w/deck", "/w/wt/done-a");
     // The lists are read again after a success.
     expect(h.inspect.mock.calls.length).toBeGreaterThan(1);
+    await view.unmount();
+  });
+
+  it("keyboard: the confirm button holds focus and the bar leaves its Enter alone, so one native press removes once", async () => {
+    const h = host([MAIN, DONE_A]);
+    const view = await mount(<CommandBar {...props(h.value)} />);
+    await highlight("done-a");
+    await press(filter(), { key: "Backspace" });
+    const button = buttonByText("Remove") as HTMLElement;
+    expect(document.activeElement).toBe(button);
+    // jsdom does not turn Enter on a button into a click: the keydown must stay unhandled
+    // (not prevented) so a browser's own activation is the single press, then click() stands in.
+    const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    await act(async () => {
+      button.dispatchEvent(enter);
+    });
+    expect(enter.defaultPrevented).toBe(false);
+    expect(h.removeSpy).not.toHaveBeenCalled();
+    await click(button);
+    expect(h.removeSpy).toHaveBeenCalledTimes(1);
+    await view.unmount();
+  });
+
+  it("a rejecting host shows the unknown error, then Escape and a new attempt both work", async () => {
+    let calls = 0;
+    const h = host([MAIN, DONE_A], async () => {
+      calls += 1;
+      if (calls === 1) throw new Error("ipc down");
+      return { ok: true };
+    });
+    const view = await mount(<CommandBar {...props(h.value)} />);
+    await highlight("done-a");
+    await press(filter(), { key: "Backspace" });
+    await click(buttonByText("Remove") as HTMLElement);
+    expect(notes()).toContain("Could not remove it");
+    expect(confirmGroup()).toBeNull();
+    await press(filter(), { key: "Backspace" });
+    expect(confirmGroup()).not.toBeNull();
+    await press(buttonByText("Remove") as HTMLElement, { key: "Escape" });
+    expect(confirmGroup()).toBeNull();
+    await press(filter(), { key: "Backspace" });
+    await click(buttonByText("Remove") as HTMLElement);
+    expect(h.removeSpy).toHaveBeenCalledTimes(2);
+    await view.unmount();
+  });
+
+  it("a row whose status could not be read asks for Try remove and says why", async () => {
+    const h = host([MAIN, UNREADABLE]);
+    const view = await mount(<CommandBar {...props(h.value)} />);
+    await highlight("unreadable");
+    await press(filter(), { key: "Backspace" });
+    expect(confirmGroup()?.textContent).toContain("Status could not be read.");
+    expect(buttonByText("Try remove")).toBeDefined();
+    await view.unmount();
+  });
+
+  it("a fresh worktree at main's commit is removable one by one with a simple confirm", async () => {
+    const h = host([MAIN, FRESH]);
+    const view = await mount(<CommandBar {...props(h.value)} />);
+    await highlight("fresh");
+    await press(filter(), { key: "Backspace" });
+    expect(confirmGroup()?.getAttribute("data-severity")).toBe("simple");
+    expect(buttonByText("Remove")).toBeDefined();
     await view.unmount();
   });
 
@@ -144,14 +213,15 @@ describe("removing one worktree (LW-6, L10)", () => {
     await view.unmount();
   });
 
-  it("names the uncommitted count and offers Remove anyway; a dirty refusal leaves the row", async () => {
+  it("names the uncommitted count and offers Try remove; a dirty refusal leaves the row", async () => {
     const h = host([MAIN, WIP], async () => ({ ok: false, error: "dirty" }));
     const view = await mount(<CommandBar {...props(h.value)} />);
     await highlight("wip");
     await press(filter(), { key: "Backspace" });
-    expect(confirmGroup()?.textContent).toContain("3 uncommitted files will be lost");
+    expect(confirmGroup()?.textContent).toContain("Git will refuse while 3 files are uncommitted.");
     expect(confirmGroup()?.textContent).toContain("Not merged into main");
-    await click(buttonByText("Remove anyway") as HTMLElement);
+    expect(buttonByText("Remove anyway")).toBeUndefined();
+    await click(buttonByText("Try remove") as HTMLElement);
     expect(h.removeSpy).toHaveBeenCalledWith("/w/deck", "/w/wt/wip");
     expect(confirmGroup()).toBeNull();
     expect(row("wip")).toBeDefined();
@@ -217,6 +287,43 @@ describe("Clean up merged (LW-6)", () => {
     await view.unmount();
   });
 
+  it("leaves out unreadable rows and a fresh worktree at main's commit", async () => {
+    const h = host([MAIN, DONE_A, FRESH, UNREADABLE]);
+    const view = await mount(<CommandBar {...props(h.value)} />);
+    await click(worktreesScope());
+    await click(row("Clean up 1 merged") as HTMLElement);
+    expect(
+      [...document.querySelectorAll(".command-bar__bulk-list li")].map((li) => li.textContent),
+    ).toEqual(["done-a"]);
+    await view.unmount();
+  });
+
+  it("leaves the aimed checkout out of the bulk list and never removes it", async () => {
+    const h = host([MAIN, DONE_A, DONE_B]);
+    const view = await mount(<CommandBar {...props(h.value, { currentPath: "/w/wt/done-b" })} />);
+    await click(worktreesScope());
+    await click(row("Clean up 1 merged") as HTMLElement);
+    expect(
+      [...document.querySelectorAll(".command-bar__bulk-list li")].map((li) => li.textContent),
+    ).toEqual(["done-a"]);
+    await click(buttonByText("Remove 1") as HTMLElement);
+    expect(h.removeSpy.mock.calls.map((c) => c[1])).toEqual(["/w/wt/done-a"]);
+    await view.unmount();
+  });
+
+  it("reports a partial run: first removed, second fails, nothing after", async () => {
+    const h = host([MAIN, DONE_A, DONE_B], async (path) =>
+      path.endsWith("done-b") ? { ok: false, error: "locked" } : { ok: true },
+    );
+    const view = await mount(<CommandBar {...props(h.value)} />);
+    await click(worktreesScope());
+    await click(row("Clean up 2 merged") as HTMLElement);
+    await click(buttonByText("Remove 2") as HTMLElement);
+    expect(h.removeSpy).toHaveBeenCalledTimes(2);
+    expect(notes().some((n) => n.startsWith("Removed 1 of 2. Stopped at done-b"))).toBe(true);
+    await view.unmount();
+  });
+
   it("is absent when nothing qualifies", async () => {
     const h = host([MAIN, WIP, LATE]);
     const view = await mount(<CommandBar {...props(h.value)} />);
@@ -274,9 +381,10 @@ describe("removal from the chip menu (LW-6)", () => {
     await click(document.querySelector(".command-bar__project") as HTMLElement);
     expect(checkout("wip").querySelector('[aria-label="3 uncommitted files"]')).not.toBeNull();
     await press(checkout("wip"), { key: "Backspace" });
-    expect(confirmGroup()?.textContent).toContain("3 uncommitted files will be lost");
+    expect(confirmGroup()?.textContent).toContain("Git will refuse while 3 files are uncommitted.");
+    expect(buttonByText("Remove anyway")).toBeUndefined();
     expect(h.removeSpy).not.toHaveBeenCalled();
-    await click(buttonByText("Remove anyway") as HTMLElement);
+    await click(buttonByText("Try remove") as HTMLElement);
     expect(h.removeSpy).toHaveBeenCalledExactlyOnceWith("/w/deck", "/w/wt/wip");
     await view.unmount();
   });

@@ -166,6 +166,42 @@ describe("CommandBar worktree surface", () => {
     await view.unmount();
   });
 
+  it("a not-aimed worktree is not launched: create runs, onRun does not, the message shows", async () => {
+    const onPickProject = vi.fn(() => false);
+    const p = props({ onPickProject });
+    const view = await mount(<CommandBar {...p} />);
+    await click(scope("Worktrees"));
+    await type("feat-new");
+    await press(filter(), { key: "Enter" });
+    await click(runButton());
+    await settle();
+    expect(p.worktreeHost.create).toHaveBeenCalledOnce();
+    expect(p.onRun).not.toHaveBeenCalled();
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+      "Worktree created, but the bar could not aim at it. Pick it from the project menu.",
+    );
+    await view.unmount();
+  });
+
+  it("choosing an existing branch row then Run attaches to it: checkoutExisting, no base", async () => {
+    const p = props();
+    const view = await mount(<CommandBar {...p} />);
+    await click(scope("Branches"));
+    await type("old-idea");
+    expect(kinds()).toEqual(["branch"]);
+    await press(filter(), { key: "Enter" });
+    await click(runButton());
+    await settle();
+    expect(p.worktreeHost.create).toHaveBeenCalledWith({
+      repoPath: "/w/deck",
+      branch: "old-idea",
+      destPath: "/w/deck-worktrees/old-idea",
+      base: null,
+      checkoutExisting: true,
+    });
+    await view.unmount();
+  });
+
   it("Create only creates and never launches", async () => {
     const p = props();
     const view = await mount(<CommandBar {...p} />);

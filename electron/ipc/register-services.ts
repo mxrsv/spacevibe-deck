@@ -49,7 +49,13 @@ export function registerServices(deps: RegisterServicesDeps): void {
   ipcMain.handle(
     CHANNELS.worktreeAdd,
     (_event, { repoPath, branch, destPath, base, checkoutExisting }) =>
-      addWorktree({ repoPath, branch, destPath, base, checkoutExisting }),
+      addWorktree({
+        repoPath,
+        branch,
+        destPath,
+        base,
+        checkoutExisting: checkoutExisting === true,
+      }),
   );
   ipcMain.handle(CHANNELS.worktreeInspect, (_event, { repoPath }) => inspectWorktrees(repoPath));
   ipcMain.handle(CHANNELS.worktreeRemove, (_event, { repoPath, path: target }) =>

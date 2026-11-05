@@ -17,6 +17,7 @@ export interface BarWorktreeStatus {
   readonly merged: boolean;
   readonly ahead: number;
   readonly behind: number;
+  readonly unknown?: boolean;
 }
 
 /** L7: an icon on with nothing typed lists this many recent items per scope. */
@@ -156,6 +157,7 @@ export function buildBarResults(input: BarResultsInput): readonly BarRow[] {
           merged: w.merged,
           ahead: w.ahead,
           behind: w.behind,
+          unknown: w.unknown,
         },
       });
     }

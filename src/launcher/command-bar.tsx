@@ -69,7 +69,8 @@ export interface CommandBarProps {
   readonly openFolderKeys?: readonly string[];
   /** Run these agents, left to right, each on its default launch command. */
   readonly onRun: (agentIds: readonly string[]) => void;
-  readonly onPickProject: (path: string) => void;
+  /** Returns false when the bar could not be aimed at the path. */
+  readonly onPickProject: (path: string) => boolean | void;
   readonly onOpenFolder: () => void;
   /** Told when the menu's New worktree… is pressed; the bar enters the mode by itself too. */
   readonly onNewWorktree?: () => void;

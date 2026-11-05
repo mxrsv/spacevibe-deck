@@ -30,16 +30,20 @@ export function removalBlockReason(row: CleanupWorktree, activePath: string | nu
   return null;
 }
 
-/** What a strong confirm names: the file count, and/or the branch it is not merged into. */
+/**
+ * What a strong confirm names. Git never removes a dirty checkout, so a dirty row says that git
+ * will refuse; an unmerged but clean row is removed (its commits stay on the branch).
+ */
 export function confirmDetail(row: CleanupWorktree, defaultBranch: string): string | null {
+  if (row.unknown === true) return "Status could not be read.";
   const parts: string[] = [];
   if (row.dirtyCount > 0) {
     parts.push(
-      `${row.dirtyCount} uncommitted ${row.dirtyCount === 1 ? "file" : "files"} will be lost`,
+      `Git will refuse while ${row.dirtyCount} ${row.dirtyCount === 1 ? "file is" : "files are"} uncommitted.`,
     );
   }
   if (!row.merged) parts.push(`Not merged into ${defaultBranch}`);
-  return parts.length === 0 ? null : parts.join(" · ");
+  return parts.length === 0 ? null : parts.join(" ");
 }
 
 export interface BulkOutcome {
@@ -158,19 +162,21 @@ export function useBarWorktreeRemoval(args: BarWorktreeRemovalArgs): BarWorktree
     if (path === null || flying.current) return;
     flying.current = true;
     setBusy(path);
-    void call(path).then((result) => {
-      flying.current = false;
-      setBusy(null);
-      setConfirming(null);
-      if (result.ok) {
-        args.reload();
-        args.onRemoved?.();
-        return;
-      }
-      say(path, removeErrorMessage(result.error));
-      if (result.error === "timed-out") setFrozen((now) => new Set(now).add(path));
-      if (result.error === "timed-out" || result.error === "not-found") args.reload();
-    });
+    void call(path)
+      .catch((): { ok: false; error: WorktreeRemoveErrorCode } => ({ ok: false, error: "unknown" }))
+      .then((result) => {
+        flying.current = false;
+        setBusy(null);
+        setConfirming(null);
+        if (result.ok) {
+          args.reload();
+          args.onRemoved?.();
+          return;
+        }
+        say(path, removeErrorMessage(result.error));
+        if (result.error === "timed-out") setFrozen((now) => new Set(now).add(path));
+        if (result.error === "timed-out" || result.error === "not-found") args.reload();
+      });
   }
 
   function confirmBulk(): void {

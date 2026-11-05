@@ -78,6 +78,8 @@ export interface WorktreeStatus {
   readonly merged: boolean;
   readonly ahead: number;
   readonly behind: number;
+  /** True when a status probe failed or timed out; the other fields are placeholders. */
+  readonly unknown?: boolean;
 }
 
 export type InspectWorktreesResult =

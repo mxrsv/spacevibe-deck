@@ -10,13 +10,16 @@ import {
 import type { CleanupWorktree } from "./bar-cleanup";
 import type { BarWorktreeHost } from "./use-bar-worktrees";
 
+const AIM_FAILED_COPY =
+  "Worktree created, but the bar could not aim at it. Pick it from the project menu.";
+
 export interface BarDestinationArgs {
   readonly host: BarWorktreeHost;
   readonly currentPath: string | null;
   readonly currentBranch: string | null;
   readonly worktrees: readonly CleanupWorktree[];
   /** Aims the bar at a project and puts it on the rail when the rail lacks it. */
-  readonly onPickProject: (path: string) => void;
+  readonly onPickProject: (path: string) => boolean | void;
   readonly onRun: (agentIds: readonly string[]) => void;
   readonly reload: () => void;
 }
@@ -48,6 +51,8 @@ export function useBarDestination(args: BarDestinationArgs): BarDestination {
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const last = useRef<{ mode: RunMode; ids: readonly string[] } | null>(null);
+  // A worktree that was created but could not be aimed at: Retry re-aims, never creates twice.
+  const created = useRef<string | null>(null);
 
   const destination: Destination =
     chosen !== null && chosen.key === currentPath
@@ -73,36 +78,46 @@ export function useBarDestination(args: BarDestinationArgs): BarDestination {
     }
     if (!plan.steps.includes("create-worktree") || creating) return;
     last.current = { mode, ids: agentIds };
-    setCreating(true);
+    let path = created.current;
     setCreateError(null);
-    let result;
-    try {
-      result = await host.create({
-        repoPath: destination.repoPath,
-        branch: destination.branch,
-        destPath: suggestWorktreeDest(destination.repoPath, destination.branch),
-        base: destination.base,
-        checkoutExisting: destination.checkoutExisting,
-      });
-    } catch {
-      result = { ok: false, error: "unknown" } as const;
+    if (path === null) {
+      setCreating(true);
+      let result;
+      try {
+        result = await host.create({
+          repoPath: destination.repoPath,
+          branch: destination.branch,
+          destPath: suggestWorktreeDest(destination.repoPath, destination.branch),
+          base: destination.base,
+          checkoutExisting: destination.checkoutExisting,
+        });
+      } catch {
+        result = { ok: false, error: "unknown" } as const;
+      }
+      setCreating(false);
+      if (!result.ok) {
+        setCreateError(worktreeErrorCopy(result.error));
+        return;
+      }
+      path = result.path;
+      created.current = path;
+      args.reload();
     }
-    setCreating(false);
-    if (!result.ok) {
-      setCreateError(worktreeErrorCopy(result.error));
+    // The new checkout joins the rail and becomes the target before the agents start in it.
+    if (args.onPickProject(path) === false) {
+      setCreateError(AIM_FAILED_COPY);
       return;
     }
+    created.current = null;
     last.current = null;
-    args.reload();
-    // The new checkout joins the rail and becomes the target before the agents start in it.
-    args.onPickProject(result.path);
-    setChosen({ key: currentPath, destination: { kind: "existing", path: result.path } });
+    setChosen({ key: currentPath, destination: { kind: "existing", path } });
     if (plan.steps.includes("launch")) args.onRun(agentIds);
   }
 
   return {
     destination,
     setDestination: (next) => {
+      created.current = null;
       setCreateError(null);
       setChosen({ key: currentPath, destination: next });
     },

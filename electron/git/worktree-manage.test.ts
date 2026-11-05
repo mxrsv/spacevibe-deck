@@ -85,7 +85,9 @@ describe("inspectWorktrees", () => {
     expect(result.worktrees.find((w) => w.branch === "gone")).toMatchObject({
       dirtyCount: 0,
       merged: false,
+      unknown: true,
     });
+    expect(result.worktrees.find((w) => w.branch === "ok")?.unknown).toBeUndefined();
   });
 
   it("falls back to master when main does not exist", async () => {

@@ -25,6 +25,8 @@ export interface WorktreeStatus {
   readonly merged: boolean;
   readonly ahead: number;
   readonly behind: number;
+  /** True when a probe failed or timed out: the other fields are placeholders, not facts. */
+  readonly unknown?: boolean;
 }
 
 export type WorktreeInspectResult =
@@ -123,17 +125,23 @@ async function inspectOne(
   isMain: boolean,
   compareRef: string,
 ): Promise<WorktreeStatus> {
-  // One failing probe degrades that worktree to a clean, unmerged, 0/0 row
-  // instead of failing the call: a vanished directory must not hide the others.
+  // A failing probe marks the row `unknown` instead of failing the call: a vanished directory
+  // must not hide the others, and must never read as clean either.
   const status = await git(entry.path, ["status", "--porcelain"], GIT_PROBE_TIMEOUT_MS);
   const dirtyCount = status.error ? 0 : status.stdout.split("\n").filter((l) => l !== "").length;
-  const merged = isMain
-    ? false
-    : await ok(
+  // `--is-ancestor` exits 1 for "not an ancestor"; any other failure is a failed probe.
+  const ancestry = isMain
+    ? null
+    : await git(
         entry.path,
         ["merge-base", "--is-ancestor", "HEAD", compareRef],
         GIT_PROBE_TIMEOUT_MS,
       );
+  const mergeProbeFailed =
+    ancestry !== null &&
+    ancestry.error !== null &&
+    (ancestry.error.killed || ancestry.error.code !== 1);
+  const merged = ancestry !== null && ancestry.error === null;
   const counts = await git(
     entry.path,
     ["rev-list", "--left-right", "--count", `${compareRef}...HEAD`],
@@ -145,15 +153,17 @@ async function inspectOne(
         .trim()
         .split(/\s+/)
         .map((n) => Number.parseInt(n, 10) || 0);
-  return {
+  const base = {
     path: entry.path,
     branch: entry.branch,
     isMain,
-    dirtyCount,
-    merged,
     ahead: ahead ?? 0,
     behind: behind ?? 0,
   };
+  if (status.error || mergeProbeFailed) {
+    return { ...base, dirtyCount: 0, merged: false, ahead: 0, behind: 0, unknown: true };
+  }
+  return { ...base, dirtyCount, merged };
 }
 
 export async function inspectWorktrees(repoPath: string): Promise<WorktreeInspectResult> {

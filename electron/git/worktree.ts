@@ -122,7 +122,9 @@ function runGit(
       (error, stdout, stderr) => {
         if (error && !quiet) {
           console.error(
-            `worktree_add failed: git -C ${repoPath} ${args.join(" ")} →`,
+            "worktree_add failed: git -C %s %s ->",
+            repoPath,
+            args.join(" "),
             stderr || error.message,
             { code: error.code, killed: error.killed, signal: error.signal },
           );
@@ -184,6 +186,12 @@ async function inspectInterrupted({
     : "timed-out";
 }
 
+/** A base is a branch name the caller picked: no revision syntax (`~ ^ @ :`), globs or `..`. */
+const BAD_BASE_CHARS = /[~^@:\\?*[\s]/;
+
+const validBaseName = (value: unknown): value is string =>
+  validRefName(value) && !BAD_BASE_CHARS.test(value) && !value.includes("..");
+
 const validRefName = (value: unknown): value is string =>
   typeof value === "string" &&
   value.trim() !== "" &&
@@ -219,14 +227,20 @@ export async function addWorktree(params: WorktreeAddParams): Promise<WorktreeAd
   ) {
     return { ok: false, error: "invalid-path" };
   }
-  const { base, checkoutExisting = false } = params;
+  const { base } = params;
+  // Strictly `true`: IPC payloads are untyped, and the string "false" is truthy.
+  const checkoutExisting = params.checkoutExisting === true;
   const hasBase = base !== undefined && base !== null;
-  if (!validRefName(branch) || (hasBase && !validRefName(base))) {
+  if (!validRefName(branch) || (hasBase && !validBaseName(base))) {
     return { ok: false, error: "invalid-branch" };
   }
   try {
     let args = ["worktree", "add", destPath, "-b", branch];
     if (checkoutExisting) {
+      // Only a real local branch: a SHA, tag, `HEAD~3` or `origin/x` would detach HEAD.
+      if (!(await refExists(repoPath, `refs/heads/${branch}`))) {
+        return { ok: false, error: "branch-missing" };
+      }
       args = ["worktree", "add", destPath, branch];
     } else if (hasBase) {
       const start = await resolveBase(repoPath, base);

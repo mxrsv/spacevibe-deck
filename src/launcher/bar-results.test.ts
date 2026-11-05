@@ -117,7 +117,7 @@ describe("worktree rows: status and bulk clean-up (LW-6)", () => {
       ahead: 0,
       behind: 0,
     },
-    { path: "/w/a", branch: "a", isMain: false, dirtyCount: 0, merged: true, ahead: 0, behind: 0 },
+    { path: "/w/a", branch: "a", isMain: false, dirtyCount: 0, merged: true, ahead: 0, behind: 2 },
     { path: "/w/b", branch: "b", isMain: false, dirtyCount: 2, merged: true, ahead: 1, behind: 3 },
   ];
   const input = { ...base, scopes: ["worktrees"] as const, explicitScope: true, worktrees };

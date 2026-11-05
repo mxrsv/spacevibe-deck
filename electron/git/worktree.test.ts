@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import { lstat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -386,6 +387,53 @@ describe("addWorktree with real Git", () => {
         }),
       ).toEqual({ ok: false, error: "branch-missing" });
       expect(await git("branch", "--list", "ghost")).toBe("");
+    });
+
+    it("rejects a base with revision syntax, globs or whitespace", async () => {
+      for (const base of [
+        "main~1",
+        "main^",
+        "HEAD@{1}",
+        "a:b",
+        "a\\b",
+        "a?",
+        "a*",
+        "a[0]",
+        "a b",
+        "a..b",
+      ]) {
+        expect(
+          await addWorktree({ repoPath, branch: "feat", destPath: path.join(scratch, "rb"), base }),
+        ).toEqual({ ok: false, error: "invalid-branch" });
+      }
+      expect(await git("branch", "--list", "feat")).toBe("");
+    });
+
+    it("never takes a SHA, tag or revision as the existing branch", async () => {
+      const sha = (await git("rev-parse", "HEAD")).trim();
+      await git("tag", "v1");
+      for (const branch of [sha, "v1", "HEAD", "HEAD~0"]) {
+        const destPath = path.join(scratch, `rev-${branch.slice(0, 4)}`);
+        expect(await addWorktree({ repoPath, branch, destPath, checkoutExisting: true })).toEqual({
+          ok: false,
+          error: "branch-missing",
+        });
+        expect(existsSync(destPath)).toBe(false);
+      }
+      expect((await git("worktree", "list", "--porcelain")).match(/^worktree /gm)).toHaveLength(1);
+    });
+
+    it('treats the string "false" as not attaching: it creates a new branch', async () => {
+      const destPath = path.join(scratch, "stringly");
+      expect(
+        await addWorktree({
+          repoPath,
+          branch: "fresh",
+          destPath,
+          checkoutExisting: "false" as unknown as boolean,
+        }),
+      ).toEqual({ ok: true, path: destPath });
+      expect(await git("branch", "--list", "fresh")).toContain("fresh");
     });
 
     it("keeps the default path: a new branch from HEAD", async () => {

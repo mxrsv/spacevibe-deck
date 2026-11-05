@@ -33,8 +33,8 @@ export interface StageLauncherActionDeps {
   /** Paths of the projects the rail lists now. */
   shownPaths(): readonly string[];
   rememberOnRail(path: string): void;
-  /** Aim the bar (or the open request) at a project. */
-  aim(path: string): void;
+  /** Aim the bar (or the open request) at a project. False when the bar could not be aimed (a launch is pending, or no target to move). */
+  aim(path: string): boolean | void;
   /** The rail's Folder verb: a notice to print, or null. */
   addFolder(): Promise<string | null>;
   recentHead(): RecentHead | undefined;
@@ -60,7 +60,8 @@ export interface StageLauncherActions {
     agentIds: readonly string[],
     overrides: Readonly<Record<string, LaunchCommandOverride>>,
   ): void;
-  pickProject(path: string): void;
+  /** False when the bar could not be aimed at `path` (a launch is pending, or no target). */
+  pickProject(path: string): boolean | void;
   openFolder(): Promise<void>;
   showAt(path: string): void;
   leaveForm(path: string | null): void;
@@ -93,7 +94,7 @@ export function createStageLauncherActions(deps: StageLauncherActionDeps): Stage
     pickProject(path) {
       deps.setNotice(null);
       if (!deps.shownPaths().includes(path)) deps.rememberOnRail(path);
-      deps.aim(path);
+      return deps.aim(path);
     },
 
     // A cancelled picker leaves the head untouched; an added or re-added folder becomes the
@@ -146,8 +147,7 @@ export function createStageLauncherActions(deps: StageLauncherActionDeps): Stage
     // A press on a project header while a bar is up aims it; false when none is up.
     retarget(path) {
       if (deps.barMode() === "none") return false;
-      deps.aim(path);
-      return true;
+      return deps.aim(path) !== false;
     },
   };
 }
