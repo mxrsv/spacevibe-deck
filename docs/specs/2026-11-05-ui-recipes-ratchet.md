@@ -91,7 +91,7 @@ every check.
   - **Icon box:** 28, 24 or 20 square (`--icon-box-28`, `--icon-box-24`, `--icon-box-20`), radius
     4, 4 or 3, no fill until hover, holding a glyph of 16, 14 or 12 (`--icon-16`, `--icon-14`,
     `--icon-12`). The 20 box offers a 24 hit area.
-  - **Where each box goes (owner, 2026-11-06).** A button over a list row (the hover actions of
+  - **Where each box goes (owner, 2026-11-06; DL-20.9, DL-21.10).** A button over a list row (the hover actions of
     RCP-19) is the 20 box with a 12 glyph. A toolbar button beside a field (New, Organize) is the
     24 box with a 14 glyph. Both are `ghost`: a framed or filled button there is a drift from
     MPR-3, and its box shows only on hover or keyboard focus.
@@ -250,7 +250,7 @@ every check.
   never shows through. The cluster draws no box of its own: its left edge fades in over 12, and
   only the button under the pointer paints a wash (RCP-4). The pointer on the cluster is off the
   row's hit target, so the row's wash is gone and the ground drops to the bare surface with it.
-  - **One More button per row** (owner, 2026-11-06). A live row, a remembered row and a project
+  - **One More button per row** (owner, 2026-11-06; DL-21.11). A live row, a remembered row and a project
     header lay a `⋯` over the end, plus the header's `+`. Pin, Archive, Resume, Copy and Forget are
     entries of its menu, never buttons of their own, and the same menu opens from a right-click.
   - A right-click focuses the row it lands on before the menu opens, so an unfocused row behaves
@@ -269,7 +269,7 @@ every check.
   - **Update action:** one 28 box capped at 200 (`--update-max-w`): available (primary),
     downloading (a framed status with a meter and %, not pressable), ready (primary).
 - **RCP-21 Floating surfaces.**
-  - **Menu:** 4 inset, 28 items 2 apart (owner, 2026-11-06), 12px text and a 14 glyph
+  - **Menu:** 4 inset, 28 items 2 apart (owner, 2026-11-06; DL-20.9, DL-3.8), 12px text and a 14 glyph
     (`MENU_ROW_SIZE`, one constant for the menu and the select); a long list scrolls inside
     itself, about 6.5 rows tall. Its popup, the select's list, a popover and a modal share
     `--popover-bg`: the rail's surface lifted 5% toward the tone on a dark theme, white on a

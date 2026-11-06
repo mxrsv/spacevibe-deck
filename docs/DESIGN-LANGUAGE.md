@@ -229,6 +229,11 @@ only the pre-JS fallbacks.
   enabled toggle, a selected segment, a step icon, hover and the focus ring sit on the
   neutral `--text-*` / `--tone` / `--hair-*` ladders, overriding `--green` and `--accent`.
   `--red` on a destructive action stays.
+- **DL-3.8** A floating surface (menu, select list, popover, modal) sits on `--popover-bg`, the
+  rail's surface lifted 5% toward `--tone` on a dark theme and white on a light one, never on the
+  rail's own colour. Why: on the rail's colour a menu reads as part of the rail (owner,
+  2026-11-06). The tooltip keeps `--tooltip-bg`. Enforced by the `deriveRecipeTokens` test; a
+  state sheet shows it on a light and a dark theme.
 
 ## 4. Typography
 
@@ -365,8 +370,8 @@ only the pre-JS fallbacks.
   border-width or layer scale: the z-index order is behavioural (Settings under the modal scrim
   depends on 40 > 35), not a token.
 - **DL-20.6** Rows and bars have heights, not picks (RCP-7). A row is 24 in a dense list (Changes,
-  the file tree, a card head, a section label, breadcrumbs), 32 for a menu item, a pane header
-  or a one-line row, and 44 for a two-line row outside the project rail (`--row-24`, `--row-32`,
+  the file tree, a card head, a section label, breadcrumbs), 28 for a menu or select item, 32 for
+  a pane header or a one-line row, and 44 for a two-line row outside the project rail (`--row-24`, `--row-32`,
   `--row-44`); a setting row is at least 44. The project rail's agent rows, live and remembered,
   are two lines on a 32 row (SR-1, RH-11) under a 28 workspace header (`--row-28`). A bar is 36 (a toolbar, search row or footer), 34 in the frame row (`--frame-h`) and
   40 as a view header band. Controls are 28, 32, 36 and 40 (`--control-h-28` to
@@ -382,6 +387,12 @@ only the pre-JS fallbacks.
   it, as a CSS or a JSX comment, and the change that adds one says so in its PR (RCP-27). The
   ratchet's ledger, [`ui-composition-debt.txt`](../scripts/ui-composition-debt.txt), counts what
   predates it per file and rule; a count only falls.
+- **DL-20.9** A row of a floating list is 28 high with `--type-meta` text and a 14 glyph, one
+  constant, `MENU_ROW_SIZE` in [`recipe-classes.ts`](../src/ui/blocks/recipe-classes.ts), read by
+  the menu and the select alike. A button over a list row is the 20 box with a 12 glyph; a
+  toolbar button beside a field is the 24 box with a 14 glyph (RCP-4). Why: the menu's 14px text
+  and 16 glyphs outsized the 11px rows it acts on (owner, 2026-11-06). A second copy of these
+  sizes fails review; the heights are on DL-20.6's gate.
 
 ## 21. Interaction states
 
@@ -429,6 +440,16 @@ only the pre-JS fallbacks.
   (`--state-dragover-bg`) and needs-you (`--state-needs-you-bg`) sit under it. A state
   background reads one of these tokens or clears to `transparent`;
   [`composition-rules.test.ts`](../src/styles/composition-rules.test.ts) fails any other.
+- **DL-21.10** A ghost icon button has no fill, frame or border at rest. Its box is the 6% wash
+  of DL-21.2, shown only under the pointer or keyboard focus, and only on the button the pointer
+  is on: a cluster of buttons draws no box of its own, and the row beneath shows no wash while
+  the pointer is on the cluster. Why: a framed or doubled box next to a field or over a row read
+  as clutter (owner, 2026-11-06). Doc only; the gallery's rail sheet shows the states.
+- **DL-21.11** A list row's hover actions are one `⋯` button. Every other action (pin, archive,
+  resume, copy, forget) is an entry of its menu, and a right-click opens the same menu after
+  focusing the row, so an unfocused row behaves as a focused one. Why: a row of three icons
+  taught nothing a menu does not (owner, 2026-11-06). Enforced by the behaviour tests in
+  `project-rail-actions.test.tsx` and `remembered-rows.test.tsx`.
 
 ## 9. Agent checklist (anti-drift)
 
@@ -443,7 +464,10 @@ Before shipping a chrome UI change, check the invariants; patterns are not on th
 4. Text fields go through `CommitInput`, multi-line ones through `CommitTextarea`
    (DL-6.3, DL-13.5): a store value bound straight into an input inside a surface that does
    not unmount wipes what the user types.
-5. Eye-review on a rendered screenshot before calling it done — a green build proves
+5. A floating list's rows are `MENU_ROW_SIZE` and its surface is `--popover-bg`; a row's hover
+   actions are one `⋯` button over a ghost box that shows only on hover (DL-3.8, DL-20.9,
+   DL-21.10, DL-21.11).
+6. Eye-review on a rendered screenshot before calling it done — a green build proves
    nothing about design.
 
 ## 10. Known invariant gaps
