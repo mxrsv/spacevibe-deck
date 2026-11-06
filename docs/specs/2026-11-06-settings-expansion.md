@@ -1,6 +1,6 @@
 # Settings expansion
 
-Status: draft for the owner's review of the traceability table. Decisions: [decision ledger](2026-11-06-settings-expansion-decisions.md) (`SE-n`).
+Status: approved by the owner on 2026-11-06 ("ok viết plan"); slice 1 plan in `docs/plans/2026-11-06-settings-expansion.md` (local). Decisions: [decision ledger](2026-11-06-settings-expansion-decisions.md) (`SE-n`).
 
 ## Problem
 
@@ -15,7 +15,7 @@ Slices run as a queue in the order of SR-12; the first slice not `Done` is the n
 - **SR-1 Repo config file.** Deck reads `.deck/config.json` at a repo's root (committed, shared) and `.deck/config.local.json` (per machine; Deck adds it to `.deck/.gitignore` when it creates the folder). A key in the local file overrides the shared one. Unknown keys are kept on write. A malformed file shows its parse error on the Projects page and runs nothing. (SE-2, SE-3, SE-6)
 - **SR-2 Slice-1 keys.** `setup` (array of shell commands), `sharedFiles` (array of repo-relative paths or globs), `branchPrefix` (string). (SE-7)
 - **SR-3 Setup on worktree create.** When Deck creates a worktree for a repo whose config has `setup`: it copies `sharedFiles` into the worktree, then runs `setup` in a visible pane in the worktree, with env vars for the root path, worktree name and worktree path. An agent requested with the worktree starts only after `setup` exits 0. On a non-zero exit the worktree is kept, the rail row shows a failed state, and a Re-run setup action is offered on the row's menu. (SE-7, SE-15)
-- **SR-4 Branch prefix.** The branch name Deck proposes for a new worktree starts with `branchPrefix`. (SE-7)
+- **SR-4 Branch prefix.** The branch name Deck proposes for a new worktree starts with `branchPrefix`. Deck proposes none today, so "proposes" means the two places a new branch name is filled in: the create-worktree forms' branch field (prefilled with the prefix) and the launcher bar's "New worktree" row (prefix prepended to the typed name). (SE-7)
 - **SR-5 Trust prompt.** Before a repo's `setup` runs for the first time, and whenever its content hash changes, Deck shows the exact commands and the repo path with Allow and Deny. Allow is remembered per repo + hash; Deny skips setup for that worktree (the worktree is still created) and offers Re-run. (SE-16)
 - **SR-6 Projects page.** Settings gets a **Projects** page listing the repos Deck knows (the rail's projects). Choosing one shows its config as editable fields for the SR-2 keys; edits write `.deck/config.json` directly. A value coming from `config.local.json` is labelled as overridden on this machine. A rail repo row's menu has **Project settings…**, which opens this page on that repo. Settings search finds the page and its fields. (SE-4, SE-14)
 - **SR-7 Reference-app config (optional).** If cheap, when a repo has no `.deck/config.json`, Deck reads a reference app's setup-script file read-only as the `setup` source, shown on the Projects page as imported; it never writes that file and it passes through SR-5 like any other script. Dropping this requirement is allowed and is reported in the slice's handoff. (SE-6)
@@ -32,7 +32,7 @@ Slices run as a queue in the order of SR-12; the first slice not `Done` is the n
 
 - **SR-13 Trust storage and hashing (slice 1).** Trust records live in Deck's userData, never in the repo, so a repo cannot pre-approve itself. The hash covers exactly the bytes that run: the file is read once, hashed, and that copy runs. A script changed by `git pull` asks again. (SE-16, SE-20)
 - **SR-14 sharedFiles confinement (slice 1).** Each entry, after resolving symlinks, must lie inside the repo root; absolute paths, `..` escapes and symlinks pointing out are refused and listed as errors. A copied file that the worktree's git does not ignore shows a warning. (SE-20)
-- **SR-15 Branch prefix validation (slice 1).** The prefix plus name must pass `git check-ref-format --branch`; a prefix starting with `-` is refused. Git is called with an argv array and `--` before the ref. (SE-20)
+- **SR-15 Branch prefix validation (slice 1).** The prefix plus name must pass `git check-ref-format --branch` (that command rejects `--`, exit 129, so its output must equal its input instead); a prefix starting with `-` is refused. Git is always called with an argv array, never a shell, and `git worktree add` gets `--` before its path. (SE-20)
 - **SR-16 Same gate for imports (slice 1).** SR-7's imported scripts go through SR-5 and SR-13 unchanged. (SE-20)
 - **SR-17 Install and hooks (slice 3).** Install/Update runs only a pinned command defined in Deck's code (never from the repo or the network), shown before it runs. Hook posts never honour proxy variables. (SE-20)
 - **SR-18 Resume and permissions (slice 5).** With `Resume`, a session whose launch profile skips the agent's permission prompts is not resumed silently: Deck asks for that session. (SE-20)
