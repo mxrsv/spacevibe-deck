@@ -63,7 +63,7 @@ one glyph means two things, and one chip menu holds four jobs.
   tooltip reads `Type a branch name`. The field's accessible name follows the placeholder.
   (LUX-5)
 - **LBX-9 Results overlay.** The result list sits over the chips and destination line instead of
-  pushing them down, is at most about 6.5 rows tall, and scrolls inside itself. Floating, it is a
+  pushing them down, is at most about 10.5 rows tall (LUX-20), and scrolls inside itself. Floating, it is a
   floating list under today's invariants: the popover ground (DL-3.8) and 28-high `MENU_ROW_SIZE`
   rows with meta text and a 14 glyph (DL-20.9). (LUX-9a)
 - **LBX-10 No `+` in the bar.** The bar's `Create only` button goes; the chip menu's `Create only`
@@ -118,6 +118,7 @@ one glyph means two things, and one chip menu holds four jobs.
 | LUX-17 | "làm theo các rec của bạn đi" (3a) | LBX-16 | AC-15 |
 | LUX-18 | "làm theo các rec của bạn đi" (build S4) | LBX-14 to LBX-16, Forks | AC-14, AC-15, AC-17 |
 | LUX-19 | "làm theo các rec của bạn đi" (hold the push) | Slices | AC-16 |
+| LUX-20 | "cần cho height của dropdown xuống lớn hơn đi" | LBX-9, LCH-5 | AC-5, AC-9 |
 
 ## Acceptance
 
@@ -131,7 +132,7 @@ one glyph means two things, and one chip menu holds four jobs.
 | AC-6 | Test: over a live space opened by ⌘T, the line shows Beside and New space; ↵ runs beside, ⌘↵ and a press on New space then ↵ run in a new space; reopening starts at Beside again; the tab strip's `+` opens it at New space. |
 | AC-7 | Test: ↵ on a "not installed" row opens Settings on the Agents page; the chips row still has no chip for that agent. |
 | AC-8 | Test: the field's placeholder and accessible name read `Search agents, projects, branches`; after the rail's `Worktree` entry they read `New branch name` and the disabled `Run` tooltip reads `Type a branch name`. |
-| AC-9 | The result list is positioned over the chips (not in their flow) and limited to about 6.5 rows with its own scroll; checked in the owner walk. |
+| AC-9 | The result list is positioned over the chips (not in their flow) and limited to about 10.5 rows with its own scroll; checked in the owner walk. |
 | AC-10 | Test: no `Create only` button inside the bar while a new worktree is the destination, and the chip menu still lists `Create only`; the scope icons are disabled while pending. |
 | AC-11 | Test: first run renders no chip. |
 | AC-12 | LCH-4, LCH-5, LCH-7, LCH-8, LW-4, LW-5, LW-6 and the double-click ledger read as amended here, with no second account. |

@@ -70,7 +70,7 @@ The owner's CLI corpus (measured 2026-08-16) shows why that common case matters:
   - **Project chip:** shows the project's avatar, name and branch.
   - **Project menu, contents:**
     - a search field that takes focus on open, whose placeholder counts the projects;
-    - every workspace in history in recency order, in a list about 6.5 rows tall that scrolls
+    - every workspace in history in recency order, in a list about 10.5 rows tall (LUX-20) that scrolls
       inside itself;
     - a 1px separator;
     - **Open folder…** (⌘O) and **New worktree…**, fixed below the list.
