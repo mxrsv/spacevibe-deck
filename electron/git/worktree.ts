@@ -238,13 +238,14 @@ export async function addWorktree(params: WorktreeAddParams): Promise<WorktreeAd
     return { ok: false, error: "invalid-branch" };
   }
   try {
-    let args = ["worktree", "add", destPath, "-b", branch];
+    // `--` ends options before the path, so a destination can never read as a flag.
+    let args = ["worktree", "add", "-b", branch, "--", destPath];
     if (checkoutExisting) {
       // Only a real local branch: a SHA, tag, `HEAD~3` or `origin/x` would detach HEAD.
       if (!(await refExists(repoPath, `refs/heads/${branch}`))) {
         return { ok: false, error: "branch-missing" };
       }
-      args = ["worktree", "add", destPath, branch];
+      args = ["worktree", "add", "--", destPath, branch];
     } else if (hasBase) {
       const start = await resolveBase(repoPath, base);
       if (start === null) return { ok: false, error: "invalid-branch" };

@@ -44,7 +44,7 @@ describe("addWorktree", () => {
     expect(result).toEqual({ ok: true, path: "/repo-worktrees/feature-x" });
   });
 
-  it("runs `git -C <repoPath> worktree add <destPath> -b <branch>`", async () => {
+  it("runs `git -C <repoPath> worktree add -b <branch> -- <destPath>`", async () => {
     mockNextRun(null);
     await addWorktree({
       repoPath: "/repo",
@@ -53,10 +53,32 @@ describe("addWorktree", () => {
     });
     expect(execFileMock).toHaveBeenCalledWith(
       "git",
-      ["-C", "/repo", "worktree", "add", "/repo-worktrees/feature-x", "-b", "feature/x"],
+      ["-C", "/repo", "worktree", "add", "-b", "feature/x", "--", "/repo-worktrees/feature-x"],
       expect.any(Object),
       expect.any(Function),
     );
+  });
+
+  it("ends options with `--` right before the destination in every shape", async () => {
+    const addArgs = (): string[] => {
+      const call = execFileMock.mock.calls.find(([, args]) => (args as string[]).includes("add"));
+      return ((call?.[1] ?? []) as string[]).slice(2);
+    };
+    const succeedAll = () =>
+      execFileMock.mockImplementation(((...args: unknown[]) => {
+        (args[args.length - 1] as (e: null, o: string, s: string) => void)(null, "", "");
+        return {} as ReturnType<typeof execFile>;
+      }) as typeof execFile);
+    const dest = "/repo-worktrees/-odd";
+    succeedAll();
+    await addWorktree({ repoPath: "/repo", branch: "b", destPath: dest });
+    expect(addArgs()).toEqual(["worktree", "add", "-b", "b", "--", dest]);
+    execFileMock.mockClear();
+    await addWorktree({ repoPath: "/repo", branch: "b", destPath: dest, base: "main" });
+    expect(addArgs().slice(0, 6)).toEqual(["worktree", "add", "-b", "b", "--", dest]);
+    execFileMock.mockClear();
+    await addWorktree({ repoPath: "/repo", branch: "b", destPath: dest, checkoutExisting: true });
+    expect(addArgs()).toEqual(["worktree", "add", "--", dest, "b"]);
   });
 
   it("classifies 'not a git repository' as not-a-repository", async () => {
