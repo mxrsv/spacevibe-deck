@@ -26,18 +26,19 @@ function StateAge({ changedAt }: { readonly changedAt: number }) {
 
 /**
  * The two-line rail row (SR-1, RCP-7): 32 high, no status mark (SR-3), the agent's 16 logo box
- * holding a 12 glyph, then the title over the meta line 8 after the box, so the text starts where
- * the workspace name does. Shared with the remembered variant (`remembered-row.tsx`).
+ * holding a 12 glyph, then the title over the meta line 8 after the box. The logo starts where the
+ * workspace name does (`--rail-agent-indent`, owner 2026-11-07), so an agent reads as inside its
+ * workspace. Shared with the remembered variant (`remembered-row.tsx`).
  */
 export const ROW_LAYOUT =
-  "flex h-(--row-32) w-full min-w-0 items-center gap-2 rounded-(--radius-control) px-(--space-pad-row) text-left";
+  "flex h-(--row-32) w-full min-w-0 items-center gap-2 rounded-(--radius-control) pr-(--space-pad-row) pl-(--rail-agent-indent) text-left";
 /** The agent's logo in a 16 box. */
 export const ROW_LOGO = "flex size-(--icon-16) shrink-0 items-center justify-center";
 /** The title over the meta line. */
 export const ROW_MAIN = "flex min-w-0 flex-1 flex-col";
 /** The 11px title (RH-12); weight and ink are the row's. */
 export const ROW_TITLE = "truncate text-(length:--type-rail-title) leading-(--leading-rail-line)";
-/** The 10px meta line under the title; a row sets its ink (RH-21). */
+/** The 11px meta line under the title; a row sets its ink (RH-21). */
 export const ROW_META =
   "flex min-w-0 items-center gap-(--space-icon-label) text-(length:--type-rail-meta) leading-(--leading-rail-line) text-(--text-faint)";
 
