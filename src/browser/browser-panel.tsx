@@ -19,7 +19,6 @@
 const ADDRESS_NOTICE = "That is not an address Deck can open.";
 import {
   AlertCircleIcon,
-  ArrowLeft02Icon,
   ArrowRight02Icon,
   Cancel01Icon,
   CursorPointer01Icon,
@@ -34,6 +33,7 @@ import { shortcutLabel } from "../lib/shortcut-label";
 import { getDesktopEnvironment } from "../lib/platform";
 import { defaultBrowserClient, type BrowserClient } from "./browser-client";
 import { browserNotice, browserState } from "./browser-store";
+import { BACK_GLYPH } from "../ui/blocks/back-glyph";
 
 interface BrowserPanelProps {
   /** Closes the browser TAB — the chip leaves the strip, the page is kept. */
@@ -153,7 +153,7 @@ export function BrowserPanel({
           aria-label="Go back"
           onClick={() => fire(client.back())}
         >
-          <DeckIcon icon={ArrowLeft02Icon} size={GLYPH_FEATURE} />
+          <DeckIcon icon={BACK_GLYPH} size={GLYPH_FEATURE} />
         </Button>
         <Button
           variant="ghost"

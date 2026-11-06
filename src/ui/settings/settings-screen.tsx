@@ -1,6 +1,5 @@
-import { CaretLeft } from "@phosphor-icons/react";
 import { useEffect, useRef } from "preact/hooks";
-import { DeckIcon, ROW_ICON } from "../controls/deck-icon";
+import { DeckIcon, GLYPH_ROW } from "../controls/deck-icon";
 import { GithubStarButton } from "../controls/github-star-button";
 import { activeCategory } from "./active-category-store";
 import { categoryTabId, SECTION_PANEL_ID, SETTINGS_CATEGORIES } from "./settings-categories";
@@ -10,6 +9,7 @@ import { SettingsNav } from "./settings-nav";
 import { trapTab } from "../focus-trap";
 import { initSettings, settingsLoadState } from "../../settings/settings-store";
 import { LoadError } from "../controls/load-error";
+import { BACK_GLYPH } from "../blocks/back-glyph";
 
 interface SettingsScreenProps {
   open: boolean;
@@ -127,7 +127,7 @@ export function SettingsScreen({ open, onClose }: SettingsScreenProps) {
           title="Back to Deck (Esc)"
           onClick={onClose}
         >
-          <DeckIcon icon={CaretLeft} size={ROW_ICON} />
+          <DeckIcon icon={BACK_GLYPH} size={GLYPH_ROW} />
           Back
         </button>
         {/* The decorative `~/deck/settings` path stood here until 2026-08-19

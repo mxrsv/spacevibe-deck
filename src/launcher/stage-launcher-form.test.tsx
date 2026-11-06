@@ -110,6 +110,30 @@ describe("StageLauncherForm", () => {
     expect(onLeave).toHaveBeenCalledExactlyOnceWith(null);
   });
 
+  // Owner, 2026-11-07: every modal hides on a press outside it.
+  it("leaves on a press outside the card, but not on one inside it", () => {
+    const { onLeave } = mount("clone");
+    const pressAt = (target: Element): void => {
+      act(() => {
+        target.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      });
+    };
+
+    pressAt(host.querySelector(".nt-create-workspace input") ?? host.querySelector("input")!);
+    expect(onLeave).not.toHaveBeenCalled();
+    // The ground around the card, and anything outside the form, both count as outside.
+    pressAt(host.querySelector(".nt-board__content")!);
+    expect(onLeave).toHaveBeenCalledExactlyOnceWith(null);
+    pressAt(document.body);
+    expect(onLeave).toHaveBeenCalledTimes(2);
+  });
+
+  it("labels the folder field Folder name, with no identifier leaked into it", () => {
+    mount("clone");
+    expect(host.textContent).toContain("Folder name");
+    expect(host.textContent).not.toMatch(/[A-Za-z]+\d+Icon/);
+  });
+
   it("starts the worktree form on the repository the bar is aimed at, even one history lacks", () => {
     mount("worktree", "/live/repo");
 

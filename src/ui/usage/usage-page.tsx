@@ -1,7 +1,7 @@
-import { ArrowLeft01Icon } from "@hugeicons/core-free-icons";
 import { useEffect, useRef } from "preact/hooks";
 import { DeckIcon, GLYPH_ROW } from "../controls/deck-icon";
 import { UsageBody } from "./usage-body";
+import { BACK_GLYPH } from "../blocks/back-glyph";
 
 interface UsagePageProps {
   readonly open: boolean;
@@ -67,7 +67,7 @@ export function UsagePage({ open, onClose }: UsagePageProps) {
             title="Back (Esc)"
             onClick={onClose}
           >
-            <DeckIcon icon={ArrowLeft01Icon} size={GLYPH_ROW} />
+            <DeckIcon icon={BACK_GLYPH} size={GLYPH_ROW} />
             Back
           </button>
           <h2 class="usage-screen__title">Usage</h2>

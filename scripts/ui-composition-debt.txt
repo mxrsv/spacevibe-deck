@@ -38,7 +38,6 @@ src/ui/settings/sections/privacy-section.tsx phosphor 1
 src/ui/settings/sections/reset-section.tsx phosphor 1
 src/ui/settings/sections/shortcuts-section.tsx phosphor 1
 src/ui/settings/sections/terminal-section.tsx phosphor 1
-src/ui/settings/settings-screen.tsx phosphor 1
 src/ui/settings/theme-gallery.tsx phosphor 1
 src/ui/sidebar-actions.tsx phosphor 1
 src/ui/workspace-icon.tsx phosphor 1

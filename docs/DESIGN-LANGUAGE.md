@@ -738,6 +738,11 @@ Phosphor stays in surfaces not yet cut over and goes when the last one is.
   `--chrome-2` tile, with the tooltip carrying the name, never an authored mark. Sizing is in CSS,
   which DL-14.3 allows because it governs authored `<svg>`.
   Why: `app.getFileIcon` returns the generic document icon for every `.app` bundle.
+- **DL-14.8** Every Back control draws [`BACK_GLYPH`](../src/ui/blocks/back-glyph.ts), the left
+  arrow with a shaft, never a chevron or a caret. A chevron keeps its meanings of scrolling and
+  stepping to the previous item. Why: Back was drawn three ways, and a chevron read as "previous"
+  rather than "go back" (owner, 2026-11-07). Enforced by
+  [`back-glyph.test.ts`](../scripts/back-glyph.test.ts).
 
 ## 15. Read-only data tables
 
@@ -1560,7 +1565,10 @@ a preset, draft a layout. Anything longer-lived is a full-window screen (§11) o
   arrows), a named field when driven by typing.
 - **DL-29.3** Escape closes. A click on the scrim also closes, except where the modal holds work
   that exists nowhere else yet: today `PresetEditor` and its unsaved split tree. `Modal` turns
-  the exits off per modal with `dismissOnScrim` and `dismissOnEscape`.
+  the exits off per modal with `dismissOnScrim` and `dismissOnEscape`. A card raised in the stage
+  in the launcher's place (Clone, Create workspace, New worktree, Resume a session) follows the
+  same rule: a press outside the card leaves it, as Esc and Back do (owner, 2026-11-07: every
+  modal hides on a press outside).
 - **DL-29.4** Scrim dismissal reads the pointer press, not the click. Why: a drag that starts
   inside the panel and releases outside makes the browser fire `click` on the scrim.
 - **DL-29.5** The scrim is the `--scrim-bg` colour wash plus a blur, an exception to DL-1.3's

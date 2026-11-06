@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { Alert02Icon, ArrowLeft01Icon } from "@hugeicons/core-free-icons";
+import { Alert02Icon } from "@hugeicons/core-free-icons";
 import type { AgentOption } from "../lib/agent-catalog";
 import type { LaunchCommandChoices } from "../lib/launch-command";
 import { tildify } from "../lib/process-info";
@@ -10,6 +10,7 @@ import { AgentLaunchContext, type AgentLaunchContextProps } from "./agent-launch
 import { LaunchCommandPreview } from "./launch-command-preview";
 import { DeckIcon, GLYPH_ROW } from "../ui/controls/deck-icon";
 import "./agent-launch-page.css";
+import { BACK_GLYPH } from "../ui/blocks/back-glyph";
 
 export interface AgentLaunchPageProps {
   readonly target: AgentLaunchTarget;
@@ -85,7 +86,7 @@ export function AgentLaunchPage(props: AgentLaunchPageProps) {
     >
       <div class="agent-launch-page__inner">
         <button class="sbtn sbtn--lead agent-launch-page__back" onClick={props.onBack}>
-          <DeckIcon icon={ArrowLeft01Icon} size={GLYPH_ROW} /> Back <kbd>Esc</kbd>
+          <DeckIcon icon={BACK_GLYPH} size={GLYPH_ROW} /> Back <kbd>Esc</kbd>
         </button>
         <AgentLaunchContext {...props.contextRow} />
         {props.error ? (

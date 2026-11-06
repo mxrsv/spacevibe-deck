@@ -1,5 +1,4 @@
-import { ArrowLeft01Icon } from "@hugeicons/core-free-icons";
-import { useEffect } from "preact/hooks";
+import { useEffect, useRef } from "preact/hooks";
 import { open } from "../host/dialog-host";
 import { createWorkspace } from "../host/workspace-create-host";
 import { getDesktopEnvironment } from "../lib/platform";
@@ -18,6 +17,7 @@ import { rememberOnRail } from "../ui/rail-add-folder";
 import { SessionsBody } from "../ui/sessions/sessions-body";
 import type { StageForm } from "./stage-launcher-form-store";
 import { StageLauncherSlot } from "./stage-launcher-slot";
+import { BACK_GLYPH } from "../ui/blocks/back-glyph";
 
 export interface StageLauncherFormProps {
   readonly form: StageForm;
@@ -29,6 +29,21 @@ export interface StageLauncherFormProps {
 }
 
 const pickParent = (): Promise<string | null> => open({ directory: true, multiple: false });
+
+/** The ground around a form's card: a press here is a press outside the card. */
+const FORM_GROUND = ".stage-launcher-form, .nt-board, .nt-board__content";
+/** A form's own popups render in portals outside it; a press in one still belongs to the form. */
+const FORM_POPUPS = [
+  "dialog-content",
+  "dropdown-menu-content",
+  "dropdown-menu-sub-content",
+  "popover-content",
+  "select-content",
+  "sheet-content",
+  "tooltip-content",
+]
+  .map((slot) => `[data-slot="${slot}"]`)
+  .join(", ");
 
 /** The worktree form with the state the Open board keeps for it, aimed at the bar's repository. */
 function StageWorktreeForm({
@@ -89,7 +104,7 @@ function StageSessions({
     <div class="stage-launcher-form__sessions">
       <header class="stage-launcher-form__head">
         <Button variant="ghost" size="icon" aria-label="Back" onClick={() => onLeave(null)}>
-          <DeckIcon icon={ArrowLeft01Icon} />
+          <DeckIcon icon={BACK_GLYPH} />
         </Button>
         <h1>Resume a session</h1>
       </header>
@@ -117,11 +132,26 @@ export function StageLauncherForm({
   onResumeSession,
 }: StageLauncherFormProps) {
   const { homeDir } = getDesktopEnvironment();
+  const root = useRef<HTMLDivElement>(null);
+  // A press outside the form's card leaves it, as Esc and Back do (owner, 2026-11-07: every modal
+  // hides on a press outside). A form keeps its own progress either way: a clone in flight runs
+  // on in the background, so leaving loses only what was typed and not sent.
+  useEffect(() => {
+    const leaveOnOutsidePress = (event: PointerEvent): void => {
+      const target = event.target;
+      if (!(target instanceof Element) || target.closest(FORM_POPUPS) !== null) return;
+      const onCard = root.current?.contains(target) === true && !target.matches(FORM_GROUND);
+      if (!onCard) onLeave(null);
+    };
+    document.addEventListener("pointerdown", leaveOnOutsidePress, true);
+    return () => document.removeEventListener("pointerdown", leaveOnOutsidePress, true);
+  }, [onLeave]);
   return (
     <StageLauncherSlot>
       {/* The covered stage's native browser view must hide, and Esc must reach the form. */}
       <StageCover />
       <div
+        ref={root}
         class="stage-launcher-form"
         data-stage-form={form.kind}
         onKeyDown={(event: KeyboardEvent) => {

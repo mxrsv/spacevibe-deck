@@ -1,11 +1,7 @@
-import {
-  ArrowLeft01Icon,
-  ArrowUp02Icon,
-  Cancel01Icon,
-  Folder01Icon,
-} from "@hugeicons/core-free-icons";
+import { ArrowUp02Icon, Cancel01Icon, Folder01Icon } from "@hugeicons/core-free-icons";
 import { useSignal } from "@preact/signals";
 import { DeckIcon, GLYPH_ROW } from "../ui/controls/deck-icon";
+import { BACK_GLYPH } from "../ui/blocks/back-glyph";
 
 export interface CreateWorkspaceFormProps {
   readonly initialParent: string;
@@ -36,7 +32,7 @@ function FormHeader({ onBack, onClose }: Pick<CreateWorkspaceFormProps, "onBack"
   return (
     <header class="nt-quick-launch__head">
       <button type="button" class="nt-icon-action" aria-label="Back" onClick={onBack}>
-        <DeckIcon icon={ArrowLeft01Icon} size={GLYPH_ROW} />
+        <DeckIcon icon={BACK_GLYPH} size={GLYPH_ROW} />
       </button>
       <div>
         <span>Workspace</span>
@@ -114,7 +110,7 @@ export function CreateWorkspaceForm(props: CreateWorkspaceFormProps) {
           </button>
         </label>
         <label>
-          <span>Folder01Icon name</span>
+          <span>Folder name</span>
           <input
             type="text"
             aria-label="Folder name"

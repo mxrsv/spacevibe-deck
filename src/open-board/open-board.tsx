@@ -28,6 +28,8 @@ import { getCloneController } from "./clone-session";
 import { useCloneBoard } from "./use-clone-board";
 import { available as cloneAvailable } from "../host/clone-host";
 import { OpenBoardWorktreeForm } from "./open-board-worktree-form";
+import { BACK_GLYPH } from "../ui/blocks/back-glyph";
+import { DeckIcon, GLYPH_ROW } from "../ui/controls/deck-icon";
 import { available as worktreeHostAvailable } from "../host/worktree-host";
 import {
   available as workspaceCreateAvailable,
@@ -733,6 +735,7 @@ export function OpenBoard({
         <div class="board-sessions">
           <div class="board-sessions__head">
             <button type="button" class="board-back" onClick={goHome}>
+              <DeckIcon icon={BACK_GLYPH} size={GLYPH_ROW} />
               Back
             </button>
             <h1>Resume a session</h1>

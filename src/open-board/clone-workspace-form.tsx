@@ -1,15 +1,11 @@
-import {
-  ArrowLeft01Icon,
-  ArrowUp02Icon,
-  Cancel01Icon,
-  Folder01Icon,
-} from "@hugeicons/core-free-icons";
+import { ArrowUp02Icon, Cancel01Icon, Folder01Icon } from "@hugeicons/core-free-icons";
 import { useSignal } from "@preact/signals";
 import { useEffect, useRef } from "preact/hooks";
 import { isTerminalPhase, type ClonePhase, type CloneError } from "../lib/clone-contract";
 import { parseGithubRepository } from "../lib/github-repository";
 import { DeckIcon, GLYPH_ROW } from "../ui/controls/deck-icon";
 import type { CloneController, CloneControllerState } from "./clone-controller-types";
+import { BACK_GLYPH } from "../ui/blocks/back-glyph";
 
 export interface CloneWorkspaceFormProps {
   readonly controller: CloneController;
@@ -132,7 +128,7 @@ function FormHeader({ onBack, onClose }: Pick<CloneWorkspaceFormProps, "onBack" 
   return (
     <header class="nt-quick-launch__head">
       <button type="button" class="nt-icon-action" aria-label="Back" onClick={onBack}>
-        <DeckIcon icon={ArrowLeft01Icon} size={GLYPH_ROW} />
+        <DeckIcon icon={BACK_GLYPH} size={GLYPH_ROW} />
       </button>
       <div>
         <span>Workspace</span>
@@ -244,7 +240,7 @@ export function CloneWorkspaceForm(props: CloneWorkspaceFormProps) {
           </button>
         </label>
         <label>
-          <span>Folder01Icon name</span>
+          <span>Folder name</span>
           <input
             type="text"
             aria-label="Folder name"
