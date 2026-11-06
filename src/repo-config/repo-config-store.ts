@@ -20,6 +20,8 @@ export async function loadRepoConfig(repoPath: string): Promise<RepoConfigSnapsh
   if (!repoConfigEnabled()) return null;
   try {
     const config = await readRepoConfig(repoPath);
+    // A host that answers nothing readable leaves the cache as it was.
+    if (typeof config !== "object" || config === null) return null;
     setRepoConfig(repoPath, config);
     hookFocusRefresh();
     return config;

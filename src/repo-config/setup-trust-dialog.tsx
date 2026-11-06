@@ -8,7 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../ui/controls/dialog";
-import { answerSetupTrust, pendingSetupTrust } from "./setup-trust-request";
+import { answerSetupTrust, pendingSetupTrust, type SetupTrustRequest } from "./setup-trust-request";
 
 const SOURCE_TAG = {
   shared: "from .deck/config.json",
@@ -33,25 +33,38 @@ export function SetupTrustDialog() {
     >
       <DialogContent showCloseButton={false}>
         {entry !== null && (
-          <>
-            <DialogHeader>
-              <DialogTitle>Run this repo&apos;s setup?</DialogTitle>
-              <DialogDescription>
-                {entry.request.root} · {SOURCE_TAG[entry.request.source]}
-              </DialogDescription>
-            </DialogHeader>
-            <pre data-testid="setup-trust-commands" className="setup-trust__commands">
-              {entry.request.commands.join("\n")}
-            </pre>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => answerSetupTrust(false)}>
-                Deny
-              </Button>
-              <Button onClick={() => answerSetupTrust(true)}>Allow</Button>
-            </DialogFooter>
-          </>
+          <SetupTrustContent request={entry.request} onAnswer={answerSetupTrust} />
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** The question itself, without the modal around it (the gallery draws it on its own). */
+export function SetupTrustContent({
+  request,
+  onAnswer,
+}: {
+  readonly request: SetupTrustRequest;
+  readonly onAnswer: (allow: boolean) => void;
+}) {
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>Run this repo&apos;s setup?</DialogTitle>
+        <DialogDescription>
+          {request.root} · {SOURCE_TAG[request.source]}
+        </DialogDescription>
+      </DialogHeader>
+      <pre data-testid="setup-trust-commands" className="setup-trust__commands">
+        {request.commands.join("\n")}
+      </pre>
+      <DialogFooter>
+        <Button variant="outline" onClick={() => onAnswer(false)}>
+          Deny
+        </Button>
+        <Button onClick={() => onAnswer(true)}>Allow</Button>
+      </DialogFooter>
+    </>
   );
 }

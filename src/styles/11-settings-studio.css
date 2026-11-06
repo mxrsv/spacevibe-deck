@@ -49,6 +49,10 @@
   font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
   font-size: var(--text-code);
 }
+/* A Projects field that cannot be edited here: overridden locally, or its file is malformed. */
+.projects-locked {
+  opacity: 0.6;
+}
 /* The Projects page's repository picker: one button per repository on the rail. */
 .projects-repos {
   display: flex;

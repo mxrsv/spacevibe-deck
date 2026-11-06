@@ -54,6 +54,8 @@ function main(): void {
   void initializeDesktopEnvironmentFromBackend(async () => ({
     platform: "macos",
     homeDir: SEED_STATUS.home,
+    // The gallery draws the owner's dev build, where every unfinished region is on.
+    isDevelopment: true,
   }));
 
   // In-memory sync so a settings change in a specimen stays local. Without it

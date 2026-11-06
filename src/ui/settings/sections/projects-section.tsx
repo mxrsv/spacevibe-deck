@@ -1,3 +1,4 @@
+import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { writeRepoConfig, type RepoConfigKey } from "../../../host/repo-config-host";
 import { getDesktopEnvironment } from "../../../lib/platform";
@@ -34,10 +35,16 @@ const lines = (text: string): string[] =>
  * and writes only the key that was edited. A key set in `config.local.json` shows here and
  * cannot be edited here.
  */
+/** The settings section: the repository follows the picker. */
 export function ProjectsSection() {
+  return <ProjectsPage />;
+}
+
+/** The page itself; `repo` pins one repository (the gallery draws several states side by side). */
+export function ProjectsPage({ repo: fixed }: { readonly repo?: string }) {
   const roots = repoRoots();
   const chosen = selectedProject.value;
-  const repo = chosen !== null && roots.includes(chosen) ? chosen : (roots[0] ?? null);
+  const repo = fixed ?? (chosen !== null && roots.includes(chosen) ? chosen : (roots[0] ?? null));
   const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -62,6 +69,12 @@ export function ProjectsSection() {
     }
   };
   const locked = (key: RepoConfigKey): boolean => broken || origin[key] === "local";
+  /** A locked field is shown dimmed and cannot take focus; main refuses the write regardless. */
+  const lockable = (key: RepoConfigKey, control: ComponentChildren) => (
+    <div className={locked(key) ? "projects-locked" : undefined} inert={locked(key)}>
+      {control}
+    </div>
+  );
   const badge = (key: RepoConfigKey) =>
     origin[key] === "local" ? <Badge variant="outline">{OVERRIDE_LABEL}</Badge> : undefined;
 
@@ -85,7 +98,10 @@ export function ProjectsSection() {
       )}
       {config?.errors.map((error) => (
         <p role="alert" key={`${error.source}:${error.message}`} className="cfg-row__desc">
-          {error.source === "local" ? "config.local.json" : "config.json"}: {error.message}
+          {/* File-level messages already name their file; key-level ones do not. */}
+          {error.message.startsWith("config")
+            ? error.message
+            : `${error.source === "local" ? "config.local.json" : "config.json"}: ${error.message}`}
         </p>
       ))}
       {saveError !== null && (
@@ -98,39 +114,48 @@ export function ProjectsSection() {
         desc={windows ? "Setup runs on macOS and Linux" : "One command per line. Runs with sh"}
         note={badge("setup")}
       >
-        <CommitTextarea
-          value={(effective?.setup ?? []).join("\n")}
-          placeholder="npm ci"
-          ariaLabel="Setup commands"
-          onCommit={(text) => {
-            if (!locked("setup")) void save("setup", lines(text));
-          }}
-        />
+        {lockable(
+          "setup",
+          <CommitTextarea
+            value={(effective?.setup ?? []).join("\n")}
+            placeholder="npm ci"
+            ariaLabel="Setup commands"
+            onCommit={(text) => {
+              if (!locked("setup")) void save("setup", lines(text));
+            }}
+          />,
+        )}
       </ConfigRow>
       <ConfigRow
         label="Shared files"
         desc="One path or pattern per line"
         note={badge("sharedFiles")}
       >
-        <CommitTextarea
-          value={(effective?.sharedFiles ?? []).join("\n")}
-          placeholder=".env*"
-          ariaLabel="Shared files"
-          onCommit={(text) => {
-            if (!locked("sharedFiles")) void save("sharedFiles", lines(text));
-          }}
-        />
+        {lockable(
+          "sharedFiles",
+          <CommitTextarea
+            value={(effective?.sharedFiles ?? []).join("\n")}
+            placeholder=".env*"
+            ariaLabel="Shared files"
+            onCommit={(text) => {
+              if (!locked("sharedFiles")) void save("sharedFiles", lines(text));
+            }}
+          />,
+        )}
       </ConfigRow>
       <ConfigRow label="Branch prefix" note={badge("branchPrefix")}>
-        <CommitInput
-          value={effective?.branchPrefix ?? ""}
-          placeholder="feat/"
-          ariaLabel="Branch prefix"
-          allowEmpty
-          onCommit={(text) => {
-            if (!locked("branchPrefix")) void save("branchPrefix", text);
-          }}
-        />
+        {lockable(
+          "branchPrefix",
+          <CommitInput
+            value={effective?.branchPrefix ?? ""}
+            placeholder="feat/"
+            ariaLabel="Branch prefix"
+            allowEmpty
+            onCommit={(text) => {
+              if (!locked("branchPrefix")) void save("branchPrefix", text);
+            }}
+          />,
+        )}
       </ConfigRow>
     </div>
   );

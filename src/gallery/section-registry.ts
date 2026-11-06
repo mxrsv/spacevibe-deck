@@ -76,6 +76,9 @@ const RecipeSettingsSection = lazy(() =>
 const RailHierarchySection = lazy(() =>
   import("./sections/rail-hierarchy-section").then((m) => m.RailHierarchySection),
 );
+const RepoConfigSection = lazy(() =>
+  import("./sections/repo-config-section").then((m) => m.RepoConfigSection),
+);
 const ControlStatesSection = lazy(() =>
   import("./sections/control-states-section").then((m) => m.ControlStatesSection),
 );
@@ -154,4 +157,5 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { id: "explorer-changes", label: "explorer changes", Section: ExplorerChangesSection },
   { id: "usage-page", label: "usage page", Section: UsagePageSection },
   { id: "launcher", label: "stage launcher", Section: LauncherSection, scopedThemes: true },
+  { id: "repo-config", label: "repo config", Section: RepoConfigSection, scopedThemes: true },
 ];
