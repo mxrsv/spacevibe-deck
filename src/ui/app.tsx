@@ -3,6 +3,7 @@ import { AgentLaunchPage } from "../launcher/agent-launch-page";
 import { installStageLauncherCloseGuard } from "../launcher/stage-launcher-close-guard";
 import { launcherWorktreeRequest } from "../launcher/stage-launcher-worktree-request";
 import { stageLauncherEnabled } from "../launcher/stage-launcher-enabled";
+import { RepoConfigShell } from "../repo-config/repo-config-shell";
 import { StageLauncherBar } from "../launcher/stage-launcher-bar";
 import { StageLauncherForm } from "../launcher/stage-launcher-form";
 import {
@@ -3399,6 +3400,9 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
           <AttentionSwitcher />
           <UsagePage open={usageOpen.value} onClose={closeUsage} />
           <SettingsSurface open={settingsOpen.value} onClose={closePanel} />
+          <RepoConfigShell
+            materialize={(intent) => tabsRef.current?.materialize(intent) ?? Promise.resolve(false)}
+          />
         </main>
       }
       // Off by default since 2026-08-16 (`showStatusBar`): the row is pure

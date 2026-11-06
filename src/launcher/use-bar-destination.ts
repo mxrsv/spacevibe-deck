@@ -9,7 +9,13 @@ import {
 } from "./bar-destination";
 import type { CleanupWorktree } from "./bar-cleanup";
 import type { BarWorktreeHost } from "./use-bar-worktrees";
+import { runWorktreeSetup, type WorktreeSetupResult } from "../repo-config/worktree-setup";
 
+const SETUP_FAILED_COPY = "Setup failed. See the setup tab.";
+const SETUP_DENIED_COPY =
+  "Setup was not allowed. The worktree is ready; re-run setup from the rail.";
+const SETUP_INVALID_COPY = "Setup was skipped:";
+const SETUP_AIM_MOVED_COPY = "Setup finished; the agent was not started.";
 const AIM_FAILED_COPY =
   "Worktree created, but the bar could not aim at it. Pick it from the project menu.";
 
@@ -22,6 +28,12 @@ export interface BarDestinationArgs {
   readonly onPickProject: (path: string) => boolean | void;
   readonly onRun: (agentIds: readonly string[]) => void;
   readonly reload: () => void;
+  /** Test seam; production runs the repo's setup (`repoConfig` switch). */
+  readonly setup?: (input: {
+    repoPath: string;
+    worktreePath: string;
+    copyShared: boolean;
+  }) => Promise<WorktreeSetupResult>;
 }
 
 export interface BarDestination {
@@ -129,9 +141,34 @@ export function useBarDestination(args: BarDestinationArgs): BarDestination {
       setCreateError(AIM_FAILED_COPY);
       return;
     }
+    // Setup runs in its own tab before any agent starts. The aim may follow that tab onto the
+    // new checkout, so it is re-checked against the new path afterwards, not against `startedFor`.
+    const outcome = await (args.setup ?? runWorktreeSetup)({
+      repoPath: destination.repoPath,
+      worktreePath: path,
+      copyShared: true,
+    });
     created.current = null;
     last.current = null;
     setChosen({ key: currentPath, destination: { kind: "existing", path } });
+    const setupRan = outcome.kind === "ok";
+    if (outcome.kind === "failed") {
+      setCreateError(SETUP_FAILED_COPY);
+      return;
+    }
+    if (outcome.kind === "denied") {
+      setCreateError(SETUP_DENIED_COPY);
+      return;
+    }
+    if (outcome.kind === "invalid") {
+      setCreateError(`${SETUP_INVALID_COPY} ${outcome.message}`);
+      return;
+    }
+    // Still on the starting project means the pick has not rendered yet: nobody moved away.
+    if (setupRan && aimed.current !== path && aimed.current !== startedFor) {
+      setCreateError(SETUP_AIM_MOVED_COPY);
+      return;
+    }
     if (plan.steps.includes("launch")) args.onRun(agentIds);
   }
 

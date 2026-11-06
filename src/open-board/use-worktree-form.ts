@@ -7,6 +7,7 @@ import { useSignal } from "@preact/signals";
 import { open } from "../host/dialog-host";
 import { addWorktree, type WorktreeAddErrorCode } from "../host/worktree-host";
 import { suggestWorktreeDest } from "../lib/worktree-path";
+import { runWorktreeSetup } from "../repo-config/worktree-setup";
 
 export interface WorktreeFormState {
   readonly repoPath: string;
@@ -117,6 +118,11 @@ export function useWorktreeForm(): UseWorktreeForm {
       return;
     }
     onSuccess(result.path);
+    // The forms start no agent, so there is nothing to hold: setup runs beside the form. Awaiting
+    // it would keep the form in `creating` through the trust prompt and the whole run.
+    void runWorktreeSetup({ repoPath: repo, worktreePath: result.path, copyShared: true }).catch(
+      (cause: unknown) => console.warn("Worktree setup failed to start:", cause),
+    );
   }
 
   return {
