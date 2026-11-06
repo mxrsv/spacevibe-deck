@@ -530,7 +530,7 @@ export function createTerminalManager(
     options: PaneCreationOptions = {},
   ): Promise<void> {
     if (disposed || options.canCommit?.() === false) throw new Error("Launch cancelled");
-    const pane = await life.spawnPane(cwd);
+    const pane = await life.spawnPane(cwd, options.setupRun);
     if (disposed || options.canCommit?.() === false) {
       life.discardPane(pane);
       throw new Error("Launch cancelled");
@@ -551,7 +551,7 @@ export function createTerminalManager(
     try {
       for (let i = 0; i < total; i += 1) {
         if (disposed || options.canCommit?.() === false) throw new Error("Launch cancelled");
-        spawned.push(await life.spawnPane(cwds[i] ?? null));
+        spawned.push(await life.spawnPane(cwds[i] ?? null, i === 0 ? options.setupRun : undefined));
         if (disposed || options.canCommit?.() === false) throw new Error("Launch cancelled");
       }
     } catch (err) {

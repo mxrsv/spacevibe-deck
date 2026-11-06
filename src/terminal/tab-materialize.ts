@@ -151,6 +151,12 @@ export interface MaterializeIntent {
    */
   readonly panePrompts?: readonly (string | null)[];
   readonly chrome?: MaterializeChrome;
+  /**
+   * A repo-setup run token for the one leaf: main spawns its setup script instead of a shell.
+   * Never journaled, never counted as an agent launch, and not adapter-augmented (the install
+   * override is the same kind of non-agent pane).
+   */
+  readonly setupRun?: string;
   /** Workspace the new tab belongs to; absent = a tab with no workspace. */
   readonly workspacePath?: string;
   /**

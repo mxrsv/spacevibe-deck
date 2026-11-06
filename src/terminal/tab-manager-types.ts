@@ -40,6 +40,8 @@ export interface TabEntry {
    * nothing about, so it cannot come from a counter only tabs advance.
    */
   readonly openedAt: number;
+  /** A repo-setup tab: kept out of the session journal. */
+  readonly setup?: true;
   /**
    * The directory picked on Open, fixed for the tab's life — one per tab, but
    * several tabs may share one workspace. Never re-derived from a pane's live

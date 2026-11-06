@@ -73,6 +73,7 @@ import { createCloneService } from "./git/clone";
 import { registerDevServers } from "./ipc/register-dev-servers";
 import { registerChanges } from "./ipc/register-changes";
 import { registerRepoConfig } from "./ipc/register-repo-config";
+import { resolveSetupPane } from "./repo-setup/setup-pane";
 import { registerAgentSignals } from "./ipc/register-agent-signals";
 import { createHookServer } from "./agent-hooks/hook-server";
 import { createClaudeIntegration } from "./agent-hooks/claude-integration";
@@ -480,9 +481,20 @@ function focusedLabel(): string | null {
 const menuState = createMenuState({ registry, emitTo, focused: focusedLabel });
 
 // ------------------------------------------------------------------ PTY
-ipcMain.handle(CHANNELS.spawnShell, (event, payload: unknown) =>
-  pty.spawn(labelOf(event), validateSpawnOptions(payload)),
-);
+ipcMain.handle(CHANNELS.spawnShell, async (event, payload: unknown) => {
+  const options = validateSpawnOptions(payload);
+  const label = labelOf(event);
+  if (options.setupRun === undefined) return pty.spawn(label, options);
+  // Only reachable once `repoConfig` is on: no run exists to take before that.
+  const setup = await resolveSetupPane(options.setupRun, {
+    service: repoConfig.setupService(),
+    announce: (outcome) => {
+      for (const windowLabel of windows.keys())
+        emitTo(windowLabel, EVENTS.repoSetupFinished, outcome);
+    },
+  });
+  return pty.spawn(label, options, setup);
+});
 ipcMain.handle(CHANNELS.writePty, (event, { id, data }) => pty.write(labelOf(event), id, data));
 ipcMain.handle(CHANNELS.resizePty, (event, payload: unknown) => {
   const { id, cols, rows } = validateResizeOptions(payload);
@@ -574,7 +586,7 @@ registerControl({
 // Disposed at `will-quit` inside, never at the cancelable `before-quit`.
 registerDevServers();
 registerChanges();
-registerRepoConfig();
+const repoConfig = registerRepoConfig();
 
 // --------------------------------------------------------- Themes folder
 registerThemes();

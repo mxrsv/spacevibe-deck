@@ -207,6 +207,22 @@ describe("validateSpawnOptions", () => {
     expect(validateSpawnOptions({ cols: 80, rows: 24, cwd: TEST_ROOT }).cwd).toBe(TEST_ROOT);
   });
 
+  it("carries a setupRun token and rejects one that is not a short string", () => {
+    expect(validateSpawnOptions({ cols: 80, rows: 24, cwd: null, setupRun: "abc" }).setupRun).toBe(
+      "abc",
+    );
+    expect(validateSpawnOptions({ cols: 80, rows: 24, cwd: null, setupRun: undefined })).toEqual({
+      cols: 80,
+      rows: 24,
+      cwd: null,
+    });
+    for (const setupRun of [42, "", "x".repeat(129), null]) {
+      expect(() => validateSpawnOptions({ cols: 80, rows: 24, cwd: null, setupRun })).toThrow(
+        "setupRun",
+      );
+    }
+  });
+
   it.each([
     [{ cols: 80, rows: 24 }, "cwd"],
     [{ cols: 80, rows: 24, cwd: undefined }, "cwd"],

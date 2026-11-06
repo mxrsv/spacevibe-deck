@@ -12,11 +12,20 @@ import { app } from "electron";
 import type { AgentShellPaths } from "../agent-shell/shell-bootstrap";
 import * as macos from "../platform/macos";
 import * as windows from "../platform/windows";
+import type { SetupLaunch } from "../repo-setup/setup-pane";
+
+type ShellLaunchLike = {
+  readonly executable: string;
+  readonly args: readonly string[];
+  readonly env?: Readonly<Record<string, string>>;
+};
 
 export interface SpawnOptions {
   readonly cols: number;
   readonly rows: number;
   readonly cwd: string | null;
+  /** A repo-setup run token main issued; main chooses the argv, never the renderer. */
+  readonly setupRun?: string;
 }
 
 export interface ResizeOptions {
@@ -45,13 +54,19 @@ export function validateSpawnOptions(payload: unknown): SpawnOptions {
   if (typeof payload !== "object" || payload === null) {
     throw new TypeError("Invalid spawn_shell payload.");
   }
-  const { cols, rows, cwd } = payload as Record<string, unknown>;
+  const { cols, rows, cwd, setupRun } = payload as Record<string, unknown>;
   const validCols = validateDimension(cols, "cols", "spawn_shell");
   const validRows = validateDimension(rows, "rows", "spawn_shell");
   if (typeof cwd !== "string" && cwd !== null) {
     throw new TypeError("Invalid spawn_shell cwd.");
   }
-  return { cols: validCols, rows: validRows, cwd };
+  if (
+    setupRun !== undefined &&
+    (typeof setupRun !== "string" || setupRun.length === 0 || setupRun.length > 128)
+  ) {
+    throw new TypeError("Invalid spawn_shell setupRun.");
+  }
+  return { cols: validCols, rows: validRows, cwd, ...(setupRun === undefined ? {} : { setupRun }) };
 }
 
 /** Validate resize IPC before native geometry conversion. */
@@ -195,15 +210,20 @@ export interface SpawnedShell {
  * sequence that straddles a read boundary intact rather than turning both
  * halves into U+FFFD.
  */
-export function spawnShell(options: SpawnOptions, pane?: PaneEnv): SpawnedShell {
+export function spawnShell(
+  options: SpawnOptions,
+  pane?: PaneEnv,
+  setup?: SetupLaunch,
+): SpawnedShell {
   const startedAt = performance.now();
-  const launch =
-    process.platform === "win32"
+  const launch: ShellLaunchLike =
+    setup ??
+    (process.platform === "win32"
       ? windows.shellLaunch()
-      : macos.shellLaunch(pane?.agentShell ?? null);
+      : macos.shellLaunch(pane?.agentShell ?? null));
   const shellResolvedAt = performance.now();
   const home = platform().userHome();
-  const cwd = resolveSpawnCwd(options.cwd, home);
+  const cwd = resolveSpawnCwd(setup?.cwd ?? options.cwd, home);
   const cwdResolvedAt = performance.now();
   const session = pty.spawn(launch.executable, [...launch.args], {
     name: "xterm-256color",

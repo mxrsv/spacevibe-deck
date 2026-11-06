@@ -813,7 +813,7 @@ export function createTabManager(
     layout: SerializedNode | null,
     cwds: readonly (string | null)[] = [],
     workspacePath: string | null = null,
-    options: Pick<MaterializeIntent, "canCommit" | "focusOnInit"> = {},
+    options: Pick<MaterializeIntent, "canCommit" | "focusOnInit" | "setupRun"> = {},
   ): Promise<TabEntry | null> {
     if (options.canCommit?.() === false) return null;
     const container = document.createElement("div");
@@ -826,11 +826,13 @@ export function createTabManager(
         await manager.initFresh(cwds[0] ?? null, {
           canCommit: options.canCommit,
           focus: options.focusOnInit,
+          setupRun: options.setupRun,
         });
       } else {
         await manager.initFromLayout(layout, cwds, {
           canCommit: options.canCommit,
           focus: options.focusOnInit,
+          setupRun: options.setupRun,
         });
       }
     } catch (err) {
@@ -859,6 +861,7 @@ export function createTabManager(
       // The only place a tab's workspace is ever set — normalize here so every
       // entry point (Open, reopen, live preset) agrees on one spelling.
       workspacePath: workspacePath === null ? null : normalizeWorkspacePath(workspacePath),
+      ...(options.setupRun === undefined ? {} : { setup: true as const }),
     };
     tabs.push(entry);
     nextKey += 1;
@@ -2051,7 +2054,8 @@ export function createTabManager(
   function captureSession(): readonly SessionTab[] {
     return tabs.flatMap((entry) => {
       const layout = entry.manager.serializeLayout();
-      if (layout === null) {
+      // A setup tab replays an installer, not work: it never reaches the journal.
+      if (layout === null || entry.setup === true) {
         return [];
       }
       const override = overrides.get(entry.key);

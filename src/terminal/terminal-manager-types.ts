@@ -97,6 +97,8 @@ export interface PaneCreationOptions {
   readonly focus?: boolean;
   readonly canCommit?: () => boolean;
   readonly cwd?: string;
+  /** A repo-setup run token for the FIRST pane only; every later pane is an ordinary shell. */
+  readonly setupRun?: string;
 }
 
 /** One tab's worth of terminals: a split tree of panes sharing a container. */

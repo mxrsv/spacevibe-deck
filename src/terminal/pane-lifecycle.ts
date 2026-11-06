@@ -21,7 +21,7 @@ export type CreatePaneFn = (
 export interface PaneLifecycle {
   readonly panes: Map<number, Pane>;
   readonly exited: Set<number>;
-  spawnPane(cwd?: string | null): Promise<Pane>;
+  spawnPane(cwd?: string | null, setupRun?: string): Promise<Pane>;
   discardPane(pane: Pane): void;
   adoptPane(payload: AdoptionPayload): Pane;
   /** Forget a pane without killing its PTY — the move's source side. */
@@ -179,11 +179,12 @@ export function createPaneLifecycle(deps: {
     },
   };
 
-  async function spawnPane(cwd: string | null = null): Promise<Pane> {
+  async function spawnPane(cwd: string | null = null, setupRun?: string): Promise<Pane> {
     const id = await deps.pty.spawnShell({
       cols: INITIAL_COLS,
       rows: INITIAL_ROWS,
       cwd,
+      ...(setupRun === undefined ? {} : { setupRun }),
     });
     const pane = makePane(id, deps.getSettings(), paneEvents);
     panes.set(id, pane);

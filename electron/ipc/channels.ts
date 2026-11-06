@@ -254,6 +254,8 @@ export const EVENTS = {
   notificationActivated: "notification:activated",
   ptyOutput: "pty:output",
   ptyExit: "pty:exit",
+  // Setup of a new worktree ended: `{ worktreePath, state: "ok" | "failed", exitCode? }`.
+  repoSetupFinished: "repo-setup:finished",
   ptyPromptReady: "pty:prompt-ready",
   menuAction: "menu:action",
   menuMovePaneToWindow: "menu:move-pane-to-window",
