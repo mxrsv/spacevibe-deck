@@ -284,6 +284,9 @@
   --row-24: 24px;
   --row-28: 28px;
   --row-32: 32px;
+  /* The project rail's two-line agent row: its 30 of text gets 3 above and below, so the hover
+     and selected frame does not sit on the lines (owner, 2026-11-07; RH-11). */
+  --row-36: 36px;
   --row-40: 40px;
   --row-44: 44px;
 

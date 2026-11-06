@@ -378,7 +378,8 @@ only the pre-JS fallbacks.
   the file tree, a card head, a section label, breadcrumbs), 28 for a menu or select item, 32 for
   a pane header or a one-line row, and 44 for a two-line row outside the project rail (`--row-24`, `--row-32`,
   `--row-44`); a setting row is at least 44. The project rail's agent rows, live and remembered,
-  are two lines on a 32 row (SR-1, RH-11) under a 28 workspace header (`--row-28`). A bar is 36 (a toolbar, search row or footer), 34 in the frame row (`--frame-h`) and
+  are two lines on a 36 row (`--row-36`, SR-1, RH-11; 32 until the owner asked for more room
+  inside the hover frame on 2026-11-07) under a 28 workspace header (`--row-28`). A bar is 36 (a toolbar, search row or footer), 34 in the frame row (`--frame-h`) and
   40 as a view header band. Controls are 28, 32, 36 and 40 (`--control-h-28` to
   `--control-h-40`), chips 24 and 20, a badge 20, icon boxes 28, 24 and 20 holding a 16, 14 or 12
   glyph. A height from 12 to 48px outside 20/24/28/32/36/40/44 fails
