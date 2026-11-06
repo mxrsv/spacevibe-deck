@@ -29,6 +29,7 @@ import {
   type ReportedIssue,
   type ShortcutConflictIssue,
 } from "./command-hits";
+import { matchesProjectsPage, PROJECTS_AREA_ID } from "./project-search";
 import { isMarkedChanged } from "./settings-changes";
 import { SETTINGS_REGISTRY } from "./settings-registry";
 import { agentChanged, SETTING_CONTROLS } from "./settings-rows";
@@ -187,6 +188,10 @@ export function searchHits(
     hits.push(...sources.areas.filter((area) => area.id === "shortcuts").map(areaHit));
   }
   hits.push(...sources.areas.filter((area) => hasAll(words, area.label)).map(areaHit));
+  // The Projects page's fields are per-repo config, not settings keys: they find the area.
+  if (matchesProjectsPage(words)) {
+    hits.push(...sources.areas.filter((area) => area.id === PROJECTS_AREA_ID).map(areaHit));
+  }
 
   const unique = [...new Map(hits.map((hit) => [hit.id, hit])).values()];
   // Inside an area, an entry to an area is noise.

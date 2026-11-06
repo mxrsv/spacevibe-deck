@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // The category list imports every section, and the sections reach the terminal and its xterm
 // addons; this suite needs only each area's id and label, so it gets a list of just those.
-vi.mock("../settings/settings-categories", () => ({
-  SETTINGS_CATEGORIES: [
+vi.mock("../settings/settings-categories", () => {
+  const list = [
     ["appearance", "Appearance"],
     ["browser", "Browser"],
     ["terminal", "Terminal"],
@@ -14,8 +14,9 @@ vi.mock("../settings/settings-categories", () => ({
     ["about", "About"],
     ["privacy", "Privacy"],
     ["reset", "Reset"],
-  ].map(([id, label]) => ({ id, label })),
-}));
+  ].map(([id, label]) => ({ id, label }));
+  return { SETTINGS_CATEGORIES: list, visibleSettingsCategories: () => list };
+});
 vi.mock("../../host/store-host", () => ({ Store: { load: vi.fn() } }));
 
 import {

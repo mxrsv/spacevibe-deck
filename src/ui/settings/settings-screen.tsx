@@ -2,7 +2,7 @@ import { useEffect, useRef } from "preact/hooks";
 import { DeckIcon, GLYPH_ROW } from "../controls/deck-icon";
 import { GithubStarButton } from "../controls/github-star-button";
 import { activeCategory } from "./active-category-store";
-import { categoryTabId, SECTION_PANEL_ID, SETTINGS_CATEGORIES } from "./settings-categories";
+import { categoryTabId, SECTION_PANEL_ID, visibleSettingsCategories } from "./settings-categories";
 import { SETTINGS_PAGES, type SettingsPage } from "../../settings/settings-registry";
 import { PageResetBar } from "./page-reset-bar";
 import { SettingsNav } from "./settings-nav";
@@ -98,8 +98,8 @@ export function SettingsScreen({ open, onClose }: SettingsScreenProps) {
   // an unknown id can only come from a stale signal, and a blank screen is a
   // worse answer than the default one.
   const active =
-    SETTINGS_CATEGORIES.find((category) => category.id === activeCategory.value) ??
-    SETTINGS_CATEGORIES[0];
+    visibleSettingsCategories().find((category) => category.id === activeCategory.value) ??
+    visibleSettingsCategories()[0];
   const Section = active.Section;
   const studio = active.id === "appearance" || active.id === "agents";
   const loading = settingsLoadState.value.status === "loading";

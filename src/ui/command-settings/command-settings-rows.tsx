@@ -7,7 +7,7 @@ import { Button } from "../controls/button";
 import { DeckIcon, GLYPH_ROW } from "../controls/deck-icon";
 import { LogoRow } from "../controls/logo-row";
 import { PageResetBar } from "../settings/page-reset-bar";
-import { SETTINGS_CATEGORIES } from "../settings/settings-categories";
+import { visibleSettingsCategories } from "../settings/settings-categories";
 import { SettingsGroup } from "../settings/settings-group";
 import { ThemeGallery } from "../settings/theme-gallery";
 import { AboutRows } from "./command-settings-about";
@@ -177,7 +177,7 @@ function LegacyBox({
 
 /** An area's own Settings section, mounted as is. */
 export function SectionMount({ area }: { readonly area: CommandAreaId }) {
-  const category = SETTINGS_CATEGORIES.find((entry) => entry.id === area);
+  const category = visibleSettingsCategories().find((entry) => entry.id === area);
   if (category === undefined) {
     return null;
   }
@@ -210,7 +210,7 @@ export function PieceMount({
           {isSettingsPage(area) ? (
             <PageResetBar
               page={area}
-              label={SETTINGS_CATEGORIES.find((entry) => entry.id === area)?.label ?? area}
+              label={visibleSettingsCategories().find((entry) => entry.id === area)?.label ?? area}
             />
           ) : null}
         </li>
@@ -245,5 +245,7 @@ export function PieceMount({
       return <UsageRow />;
     case "privacy":
       return <PrivacyRow open />;
+    case "projects":
+      return <SectionMount area="projects" />;
   }
 }

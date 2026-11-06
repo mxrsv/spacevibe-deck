@@ -2,7 +2,7 @@ import { useEffect, useRef } from "preact/hooks";
 import { searchSettings } from "../../settings/settings-search";
 import { activeCategory } from "./active-category-store";
 import { settingsQuery, settingsTarget } from "./settings-focus-store";
-import { categoryTabId, SECTION_PANEL_ID, SETTINGS_CATEGORIES } from "./settings-categories";
+import { categoryTabId, SECTION_PANEL_ID, visibleSettingsCategories } from "./settings-categories";
 
 /**
  * The settings rail: one vertical list of category tabs, and nothing else.
@@ -37,7 +37,7 @@ export function SettingsNav() {
     if (query.trim() === "" || pages.size === 0 || pages.has(activeCategory.value as never)) {
       return;
     }
-    const first = SETTINGS_CATEGORIES.find((category) => pages.has(category.id as never));
+    const first = visibleSettingsCategories().find((category) => pages.has(category.id as never));
     if (first) {
       activeCategory.value = first.id;
     }
@@ -45,7 +45,7 @@ export function SettingsNav() {
 
   const selectCategory = (index: number): void => {
     settingsTarget.value = null;
-    activeCategory.value = SETTINGS_CATEGORIES[index].id;
+    activeCategory.value = visibleSettingsCategories()[index].id;
     itemRefs.current[index]?.focus();
   };
 
@@ -59,8 +59,8 @@ export function SettingsNav() {
       return;
     }
     event.preventDefault();
-    const length = SETTINGS_CATEGORIES.length;
-    const currentIndex = SETTINGS_CATEGORIES.findIndex(
+    const length = visibleSettingsCategories().length;
+    const currentIndex = visibleSettingsCategories().findIndex(
       (category) => category.id === activeCategory.value,
     );
     const from = currentIndex === -1 ? 0 : currentIndex;
@@ -102,7 +102,7 @@ export function SettingsNav() {
         aria-orientation="vertical"
         onKeyDown={handleKeyDown}
       >
-        {SETTINGS_CATEGORIES.map((category, index) => {
+        {visibleSettingsCategories().map((category, index) => {
           const isActive = category.id === activeCategory.value;
           return (
             <button

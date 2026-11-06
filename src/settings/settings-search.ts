@@ -1,3 +1,5 @@
+import { repoConfigEnabled } from "../repo-config/repo-config-enabled";
+import { matchesProjectsPage, PROJECTS_AREA_ID } from "./project-search";
 import { SETTINGS_REGISTRY, type SettingsPage } from "./settings-registry";
 import type { Settings } from "./settings-schema";
 
@@ -5,7 +7,7 @@ export interface SettingsSearchResult {
   /** Keys whose row matches; empty for a blank query (nothing is filtered). */
   readonly keys: ReadonlySet<keyof Settings>;
   /** Match count per page, only pages with at least one match. */
-  readonly pages: ReadonlyMap<SettingsPage, number>;
+  readonly pages: ReadonlyMap<SettingsPage | typeof PROJECTS_AREA_ID, number>;
 }
 
 const NO_MATCHES: SettingsSearchResult = { keys: new Set(), pages: new Map() };
@@ -20,7 +22,7 @@ export function searchSettings(query: string): SettingsSearchResult {
     return NO_MATCHES;
   }
   const keys = new Set<keyof Settings>();
-  const pages = new Map<SettingsPage, number>();
+  const pages = new Map<SettingsPage | typeof PROJECTS_AREA_ID, number>();
   for (const [key, entry] of Object.entries(SETTINGS_REGISTRY) as [
     keyof Settings,
     (typeof SETTINGS_REGISTRY)[keyof Settings],
@@ -34,5 +36,7 @@ export function searchSettings(query: string): SettingsSearchResult {
       pages.set(entry.page, (pages.get(entry.page) ?? 0) + 1);
     }
   }
+  // The Projects page holds per-repo config, not `Settings` keys; it counts as one match.
+  if (repoConfigEnabled() && matchesProjectsPage(words)) pages.set(PROJECTS_AREA_ID, 1);
   return { keys, pages };
 }

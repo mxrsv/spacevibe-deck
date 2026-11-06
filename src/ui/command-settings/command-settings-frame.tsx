@@ -8,7 +8,7 @@ import { Input } from "../controls/input";
 import { Kbd } from "../controls/kbd";
 import { ToggleGroup, ToggleGroupItem } from "../controls/toggle-group";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../controls/tooltip";
-import { SETTINGS_CATEGORIES } from "../settings/settings-categories";
+import { visibleSettingsCategories } from "../settings/settings-categories";
 import { chooseArea } from "./command-settings-actions";
 import { commandQuery } from "./command-settings-state";
 
@@ -75,7 +75,7 @@ export function AreaChips({
         onChoose();
       }}
     >
-      {SETTINGS_CATEGORIES.map((area) => (
+      {visibleSettingsCategories().map((area) => (
         <Tooltip key={area.id}>
           {/* The trigger's own data-slot would replace the item's, and the item's is what styles and tests find. */}
           <TooltipTrigger

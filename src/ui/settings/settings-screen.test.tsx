@@ -35,7 +35,7 @@ vi.mock("../../chrome/events", async (importOriginal) => {
 import { createMemorySettingsSync } from "../../settings/settings-sync";
 import { SettingsScreen } from "./settings-screen";
 import { activeCategory } from "./active-category-store";
-import { SETTINGS_CATEGORIES } from "./settings-categories";
+import { visibleSettingsCategories } from "./settings-categories";
 import { DEFAULT_SETTINGS } from "../../settings/settings-schema";
 import { configureSettingsSync, settings, settingsLoadState } from "../../settings/settings-store";
 
@@ -296,9 +296,9 @@ describe("SettingsScreen — the interaction foundation", () => {
     });
 
     const tabs = [...host.querySelectorAll<HTMLElement>('[role="tab"]')];
-    expect(tabs.length).toBe(SETTINGS_CATEGORIES.length);
+    expect(tabs.length).toBe(visibleSettingsCategories().length);
     for (const [index, tab] of tabs.entries()) {
-      const label = SETTINGS_CATEGORIES[index].label;
+      const label = visibleSettingsCategories()[index].label;
       expect(tab.textContent?.trim()).toBe(label);
       expect(tab.getAttribute("title")).toBe(label);
       expect(tab.getAttribute("aria-label")).toBeNull();
@@ -488,7 +488,7 @@ describe("SettingsScreen — every setting survived the move", () => {
     });
 
     const tabs = host.querySelectorAll<HTMLButtonElement>('[role="tab"]');
-    expect(tabs.length).toBe(SETTINGS_CATEGORIES.length);
+    expect(tabs.length).toBe(visibleSettingsCategories().length);
 
     const visited: string[] = [];
     for (const tab of tabs) {
@@ -497,7 +497,7 @@ describe("SettingsScreen — every setting survived the move", () => {
       });
       visited.push(activeCategory.value);
     }
-    expect(visited).toEqual(SETTINGS_CATEGORIES.map((c) => c.id));
+    expect(visited).toEqual(visibleSettingsCategories().map((c) => c.id));
   });
 
   /** A row walk cannot see this: the theme cards were never `cfg-row` labels. */
@@ -533,7 +533,7 @@ describe("SettingsScreen — every setting survived the move", () => {
       act(() => {
         tab.click();
       });
-      const category = SETTINGS_CATEGORIES.find((item) => item.id === activeCategory.value);
+      const category = visibleSettingsCategories().find((item) => item.id === activeCategory.value);
       expect(host.querySelector(".settings-screen__title")?.textContent).toBe(category?.label);
       expect(host.querySelector(".settings-screen__lede")?.textContent).toBe(category?.description);
     }

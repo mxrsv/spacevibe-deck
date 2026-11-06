@@ -10,7 +10,7 @@ import type { Settings } from "./settings-schema";
  */
 
 /** The registry's pages plus the three areas that hold no key; equal to `CategoryId` (tested). */
-export type CommandAreaId = SettingsPage | "about" | "privacy" | "reset";
+export type CommandAreaId = SettingsPage | "about" | "privacy" | "reset" | "projects";
 
 export interface CommandArea {
   readonly id: CommandAreaId;

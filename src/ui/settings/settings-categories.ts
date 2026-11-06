@@ -10,6 +10,8 @@ import { PrivacySection } from "./sections/privacy-section";
 import { ShortcutsSection } from "./sections/shortcuts-section";
 import { AboutSection } from "./sections/about-section";
 import { ResetSection } from "./sections/reset-section";
+import { ProjectsSection } from "./sections/projects-section";
+import { repoConfigEnabled } from "../../repo-config/repo-config-enabled";
 
 /**
  * The one section panel the rail swaps content into. A single stable id (not
@@ -90,6 +92,13 @@ export const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
     Section: LinksEditorSection,
   },
   {
+    id: "projects",
+    label: "Projects",
+    description:
+      "Set up each repository: what runs in a new worktree, which files it shares, and how branches are named.",
+    Section: ProjectsSection,
+  },
+  {
     id: "shortcuts",
     label: "Shortcuts",
     description: "Review and record the keys used for common actions.",
@@ -122,3 +131,13 @@ export const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
     Section: ResetSection,
   },
 ];
+
+/**
+ * The categories the surfaces list. `projects` belongs to the `repoConfig` switch and is absent
+ * while it is off; read at render time, never into a constant (release-switch convention).
+ */
+export function visibleSettingsCategories(): readonly SettingsCategory[] {
+  return repoConfigEnabled()
+    ? SETTINGS_CATEGORIES
+    : SETTINGS_CATEGORIES.filter((category) => category.id !== "projects");
+}

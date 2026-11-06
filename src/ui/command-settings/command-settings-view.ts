@@ -18,7 +18,7 @@ import type { Settings } from "../../settings/settings-schema";
 import { settings } from "../../settings/settings-store";
 import { getTheme } from "../../settings/themes";
 import type { ActionId } from "../../terminal/action-registry";
-import { SETTINGS_CATEGORIES } from "../settings/settings-categories";
+import { visibleSettingsCategories } from "../settings/settings-categories";
 import { reportedIssues } from "./command-settings-issues";
 import { shortcutGroups } from "../settings/shortcut-groups";
 
@@ -26,7 +26,7 @@ import { shortcutGroups } from "../settings/shortcut-groups";
 export function commandSources(): CommandSources {
   return {
     settings: settings.value,
-    areas: SETTINGS_CATEGORIES.map(({ id, label }) => ({ id, label })),
+    areas: visibleSettingsCategories().map(({ id, label }) => ({ id, label })),
     shortcuts: shortcutGroups(),
     platform: getDesktopEnvironment().platform,
     reported: reportedIssues(settings.value),
@@ -44,7 +44,8 @@ export type LegacyPiece =
   | "usage"
   | "resets"
   | "about"
-  | "privacy";
+  | "privacy"
+  | "projects";
 
 /** The list as drawn: the model's items, plus the legacy pieces an area view mounts in place. */
 export type ListItem =
@@ -77,6 +78,9 @@ function areaItems(area: CommandAreaId, sources: CommandSources): readonly ListI
   }
   if (area === "privacy") {
     return [piece("privacy")];
+  }
+  if (area === "projects") {
+    return [piece("projects")];
   }
   // The theme is edited by its cards, not by a row.
   const rows = buildCommandItems("", area, sources).filter(

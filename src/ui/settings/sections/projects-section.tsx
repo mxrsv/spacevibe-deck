@@ -1,0 +1,137 @@
+import { useEffect, useState } from "preact/hooks";
+import { writeRepoConfig, type RepoConfigKey } from "../../../host/repo-config-host";
+import { getDesktopEnvironment } from "../../../lib/platform";
+import { repositoryScans } from "../../../repositories/repositories-store";
+import { loadRepoConfig, repoConfigs, setRepoConfig } from "../../../repo-config/repo-config-store";
+import { Badge } from "../../controls/badge";
+import { Button } from "../../controls/button";
+import { CommitInput } from "../../controls/commit-input";
+import { CommitTextarea } from "../../controls/commit-textarea";
+import { ConfigRow } from "../../controls/config-row";
+import { selectedProject } from "../settings-focus-store";
+
+const OVERRIDE_LABEL = "Overridden on this machine";
+
+/** The repositories the rail knows, one entry per root. */
+function repoRoots(): readonly string[] {
+  const roots = new Set<string>();
+  for (const scan of repositoryScans.value.values()) {
+    if (scan.kind === "repository") roots.add(scan.root);
+  }
+  return [...roots];
+}
+
+const baseName = (path: string): string => path.split("/").filter(Boolean).pop() ?? path;
+const lines = (text: string): string[] =>
+  text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+
+/**
+ * Per-repo `.deck/config.json`: what runs in a new worktree, which files it shares, and how
+ * branches are named. The page reads the file when it opens and when the window regains focus,
+ * and writes only the key that was edited. A key set in `config.local.json` shows here and
+ * cannot be edited here.
+ */
+export function ProjectsSection() {
+  const roots = repoRoots();
+  const chosen = selectedProject.value;
+  const repo = chosen !== null && roots.includes(chosen) ? chosen : (roots[0] ?? null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (repo !== null) void loadRepoConfig(repo);
+  }, [repo]);
+
+  if (repo === null) {
+    return <p className="cfg-row__desc">Add a repository to the rail to configure it.</p>;
+  }
+  const config = repoConfigs.value[repo];
+  const broken = config !== undefined && config.effective === null;
+  const effective = config?.effective ?? null;
+  const origin = config?.origin ?? {};
+  const windows = getDesktopEnvironment().platform === "windows";
+
+  const save = async (key: RepoConfigKey, value: string[] | string): Promise<void> => {
+    setSaveError(null);
+    try {
+      setRepoConfig(repo, await writeRepoConfig(repo, { [key]: value }));
+    } catch (cause) {
+      setSaveError(cause instanceof Error ? cause.message : "Not saved");
+    }
+  };
+  const locked = (key: RepoConfigKey): boolean => broken || origin[key] === "local";
+  const badge = (key: RepoConfigKey) =>
+    origin[key] === "local" ? <Badge variant="outline">{OVERRIDE_LABEL}</Badge> : undefined;
+
+  return (
+    <div className="settings-group__body" data-testid="projects-page">
+      {roots.length > 1 && (
+        <div role="group" aria-label="Repository" className="flex flex-wrap gap-1">
+          {roots.map((root) => (
+            <Button
+              key={root}
+              size="sm"
+              variant={root === repo ? "secondary" : "ghost"}
+              aria-pressed={root === repo}
+              title={root}
+              onClick={() => (selectedProject.value = root)}
+            >
+              {baseName(root)}
+            </Button>
+          ))}
+        </div>
+      )}
+      {config?.errors.map((error) => (
+        <p role="alert" key={`${error.source}:${error.message}`} className="cfg-row__desc">
+          {error.source === "local" ? "config.local.json" : "config.json"}: {error.message}
+        </p>
+      ))}
+      {saveError !== null && (
+        <p role="alert" className="cfg-row__desc">
+          {saveError}
+        </p>
+      )}
+      <ConfigRow
+        label="Setup"
+        desc={windows ? "Setup runs on macOS and Linux" : "One command per line. Runs with sh"}
+        note={badge("setup")}
+      >
+        <CommitTextarea
+          value={(effective?.setup ?? []).join("\n")}
+          placeholder="npm ci"
+          ariaLabel="Setup commands"
+          onCommit={(text) => {
+            if (!locked("setup")) void save("setup", lines(text));
+          }}
+        />
+      </ConfigRow>
+      <ConfigRow
+        label="Shared files"
+        desc="One path or pattern per line"
+        note={badge("sharedFiles")}
+      >
+        <CommitTextarea
+          value={(effective?.sharedFiles ?? []).join("\n")}
+          placeholder=".env*"
+          ariaLabel="Shared files"
+          onCommit={(text) => {
+            if (!locked("sharedFiles")) void save("sharedFiles", lines(text));
+          }}
+        />
+      </ConfigRow>
+      <ConfigRow label="Branch prefix" note={badge("branchPrefix")}>
+        <CommitInput
+          value={effective?.branchPrefix ?? ""}
+          placeholder="feat/"
+          ariaLabel="Branch prefix"
+          allowEmpty
+          onCommit={(text) => {
+            if (!locked("branchPrefix")) void save("branchPrefix", text);
+          }}
+        />
+      </ConfigRow>
+    </div>
+  );
+}

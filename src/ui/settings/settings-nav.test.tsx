@@ -22,7 +22,7 @@ vi.mock("../../host/dialog-host", () => ({
 import { SettingsNav } from "./settings-nav";
 import { activeCategory } from "./active-category-store";
 import { settingsQuery } from "./settings-focus-store";
-import { SETTINGS_CATEGORIES } from "./settings-categories";
+import { visibleSettingsCategories } from "./settings-categories";
 
 describe("SettingsNav", () => {
   let host: HTMLDivElement;
@@ -55,9 +55,9 @@ describe("SettingsNav", () => {
   it("renders every registered category as a tab, in registry order", () => {
     mount();
     const tabs = getTabs();
-    expect(tabs).toHaveLength(SETTINGS_CATEGORIES.length);
+    expect(tabs).toHaveLength(visibleSettingsCategories().length);
     expect(tabs.map((tab) => tab.textContent)).toEqual(
-      SETTINGS_CATEGORIES.map((category) => category.label),
+      visibleSettingsCategories().map((category) => category.label),
     );
   });
 
@@ -65,7 +65,7 @@ describe("SettingsNav", () => {
     mount();
     const tabs = getTabs();
 
-    SETTINGS_CATEGORIES.forEach((category, index) => {
+    visibleSettingsCategories().forEach((category, index) => {
       act(() => {
         tabs[index].dispatchEvent(new MouseEvent("click", { bubbles: true }));
       });
@@ -79,7 +79,7 @@ describe("SettingsNav", () => {
     const tabs = getTabs();
 
     tabs.forEach((tab, index) => {
-      const shouldBeActive = SETTINGS_CATEGORIES[index].id === "terminal";
+      const shouldBeActive = visibleSettingsCategories()[index].id === "terminal";
       expect(tab.classList.contains("is-active")).toBe(shouldBeActive);
       expect(tab.getAttribute("aria-selected")).toBe(String(shouldBeActive));
     });
@@ -128,7 +128,7 @@ describe("SettingsNav", () => {
 
     expect(host.querySelectorAll(".cfg-btn--danger")).toHaveLength(0);
     expect(host.querySelector(".settings-nav__foot")).toBeNull();
-    expect(getTabs()).toHaveLength(SETTINGS_CATEGORIES.length);
+    expect(getTabs()).toHaveLength(visibleSettingsCategories().length);
     // Every focusable thing in the rail IS a tab.
     expect(host.querySelectorAll("button")).toHaveLength(getTabs().length);
   });
