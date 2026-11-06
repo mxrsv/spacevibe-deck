@@ -24,6 +24,8 @@ export const RELEASE_SWITCHES = Object.freeze({
   agentControl: { enabled: false, createdOn: "2026-11-03" },
   /** The launcher in the stage replaces the Open board as the start surface (spec 2026-11-04-launcher-in-stage). */
   stageLauncher: { enabled: false, createdOn: "2026-11-04" },
+  /** Per-repo `.deck/config.json`: setup on worktree create, shared files, branch prefix, Projects page (spec 2026-11-06-settings-expansion). */
+  repoConfig: { enabled: false, createdOn: "2026-11-06" },
 } satisfies ReleaseSwitchDefinitions);
 export type ReleaseSwitchId = keyof typeof RELEASE_SWITCHES;
 
