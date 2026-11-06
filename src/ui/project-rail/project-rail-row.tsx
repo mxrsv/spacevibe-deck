@@ -17,6 +17,7 @@ import { isRailItemFocused, statusLabel } from "./project-rail-model";
 import { ProjectRailRenameField } from "./project-rail-rename-field";
 import { ProjectRailRowActions } from "./project-rail-row-actions";
 import { railNow } from "./project-rail-state";
+import { SetupFailedMark } from "../../repo-config/setup-failed-mark";
 
 /** Time in the current state. Its own component so a clock tick wakes this text and no row. */
 function StateAge({ changedAt }: { readonly changedAt: number }) {
@@ -201,6 +202,7 @@ export function ProjectRailRow({
                 <span className={cn("min-w-0 truncate", working && "rail-thinking")}>
                   {item.checkout.labelled ? item.branch : FOLDER_ONLY}
                 </span>
+                <SetupFailedMark path={item.checkout.path} />
                 <span className="ml-auto flex shrink-0 items-center gap-1 text-(--text-faint)">
                   {pinned ? <DeckIcon icon={Pin02Icon} size={GLYPH_INLINE} /> : null}
                   {working ? (

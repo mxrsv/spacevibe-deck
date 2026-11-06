@@ -52,6 +52,9 @@ import {
   workday,
 } from "./project-rail-test-kit";
 
+// These suites pin the menus the rail shipped with; repo config's rows have their own suite.
+vi.mock("../../repo-config/repo-config-enabled", () => ({ repoConfigEnabled: () => false }));
+
 installRailHarness();
 
 beforeEach(() => {

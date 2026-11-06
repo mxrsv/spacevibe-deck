@@ -4,6 +4,7 @@ import {
   Delete02Icon,
   MoreHorizontalIcon,
   PlusSignIcon,
+  SlidersHorizontalIcon,
   ViewOffIcon,
 } from "@hugeicons/core-free-icons";
 import { useRef } from "preact/hooks";
@@ -109,6 +110,11 @@ export function ProjectRailHeaderActions({
             Move down
           </MenuEntry>
           <DropdownMenuGap />
+          {commands.projectSettings === undefined ? null : (
+            <MenuEntry icon={SlidersHorizontalIcon} onClick={commands.projectSettings}>
+              Project settings…
+            </MenuEntry>
+          )}
           <MenuEntry icon={ViewOffIcon} onClick={commands.hide}>
             Hide
           </MenuEntry>

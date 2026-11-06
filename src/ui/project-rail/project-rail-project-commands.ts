@@ -4,7 +4,9 @@
  * wrote (through its own `pinAt`), the session mark that hides a project, and the two host
  * callbacks the shipped header's ✕ called. Nothing here decides how tabs close (R4).
  */
+import { repoConfigEnabled } from "../../repo-config/repo-config-enabled";
 import { repositoryScans } from "../../repositories/repositories-store";
+import { openProjectSettings } from "../settings/settings-focus-store";
 import { settings, updateSettings } from "../../settings/settings-store";
 import type { RailStreamGroup } from "../agent-rail-model";
 import { pinAt, sameRailOrder } from "../rail-order";
@@ -34,6 +36,8 @@ export interface ProjectCommands {
   moveUp(): void;
   moveDown(): void;
   hide(): void;
+  /** Opens Settings on the Projects page for this repository; absent for a folder git does not know. */
+  projectSettings?(): void;
   /** Absent where nothing wires the host callback: omitted rather than inert, as the shipped header. */
   readonly removal?: ProjectRemoval;
 }
@@ -64,6 +68,13 @@ function moveProject(
   if (!sameRailOrder(next, current)) {
     updateSettings({ railOrder: next });
   }
+}
+
+/** "Project settings…" for a repository, or nothing while `repoConfig` is off or git does not know it. */
+function projectSettingsFor(repo: string | null): (() => void) | undefined {
+  if (repo === null || !repoConfigEnabled()) return undefined;
+  if (repositoryScans.value.get(repo)?.kind !== "repository") return undefined;
+  return () => openProjectSettings(repo);
 }
 
 /** One project's commands for each shown group, by project key. */
@@ -104,6 +115,7 @@ export function projectCommandsFor(
           moveUp: () => moveProject(stream, keys, group.key, -1),
           moveDown: () => moveProject(stream, keys, group.key, 1),
           hide: () => setRailProjectHidden(group.key, true),
+          projectSettings: projectSettingsFor(home?.repositoryPath ?? null),
           removal,
         } satisfies ProjectCommands,
       ];

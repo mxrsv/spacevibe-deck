@@ -6,6 +6,7 @@ import { X } from "@phosphor-icons/react";
 import { displayAgent, stateWord, subjectOf, subjectWhere } from "./agent-rail-card-model";
 import type { RailCardPane, RailState, RailWorktreeGroup } from "./agent-rail-model";
 import type { SignalConfidence } from "../terminal/agent-attention";
+import { SetupFailedMark } from "../repo-config/setup-failed-mark";
 
 /**
  * The session row of a rail checkout and the marks it draws.
@@ -256,6 +257,7 @@ export function CardAgentRow({
       <span class="asr-card__status" aria-hidden="true">
         <CardLoad />
       </span>
+      <SetupFailedMark path={group.path} />
       {/* DL-27.21, kept: every agent row closes its own pane — the same
           `asr-row__actions` / `asr-row__action--close` vocabulary the old tab
           row and its leaves both used, not a card-local reinvention of it. */}

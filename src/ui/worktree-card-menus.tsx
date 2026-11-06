@@ -6,11 +6,14 @@ import {
   Gear,
   GitFork,
   Info,
+  ArrowClockwise,
   Plus,
+  SlidersHorizontal,
   SquareHalf,
   TerminalWindow,
 } from "@phosphor-icons/react";
 import { stageLauncherEnabled } from "../launcher/stage-launcher-enabled";
+import { setupMenuActions, type SetupMenuActions } from "../repo-config/setup-menu-actions";
 import { AgentGlyph } from "./controls/agent-glyph";
 import { CHROME_ICON, DeckIcon } from "./controls/deck-icon";
 import { subjectWhere, type MenuSubject } from "./agent-rail-card-model";
@@ -400,6 +403,9 @@ const ACTION_GLYPHS = {
   board: FolderPlus,
   // The stage launcher's single `New agent…` row.
   agent: Plus,
+  // Repo config (`repoConfig`): re-run a worktree's setup, open the repository's Projects page.
+  rerun: ArrowClockwise,
+  project: SlidersHorizontal,
 } as const;
 
 /**
@@ -473,6 +479,7 @@ export function actionGroups(
   actions: CardActions,
   subject: MenuSubject,
   placement: MenuPlacement = "anchored",
+  repo: SetupMenuActions = setupMenuActions(subject),
 ): readonly (readonly MenuRow[])[] {
   const agents = agentRows(actions, subject);
   const openShell = actions.onOpenShell;
@@ -502,6 +509,27 @@ export function actionGroups(
       },
     },
   ];
+  const { rerun, settings: openSettings } = repo;
+  if (rerun !== undefined) {
+    work.push({
+      kind: "action",
+      id: "rerun-setup",
+      title: "Re-run setup",
+      detail: "Run this repo's setup again",
+      glyph: "rerun",
+      run: rerun,
+    });
+  }
+  if (openSettings !== undefined) {
+    work.push({
+      kind: "action",
+      id: "project-settings",
+      title: "Project settings…",
+      detail: "Setup, shared files, branch prefix",
+      glyph: "project",
+      run: openSettings,
+    });
+  }
   const os: ActionRow[] = [];
   const openFolder = actions.onOpenFolder;
   if (openFolder !== undefined) {

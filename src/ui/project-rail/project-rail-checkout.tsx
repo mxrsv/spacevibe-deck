@@ -5,7 +5,9 @@ import {
   GitBranchIcon,
   GitForkIcon,
   MoreHorizontalIcon,
+  Refresh01Icon,
   Settings02Icon,
+  SlidersHorizontalIcon,
   SquareSplitHorizontalIcon,
 } from "@hugeicons/core-free-icons";
 import { Fragment } from "preact";
@@ -31,6 +33,7 @@ import { actionGroups, type CardActions } from "../worktree-card-menus";
 import type { CheckoutActionGroups } from "./project-rail-commands";
 import { focusStop, recoverRailFocus } from "./project-rail-focus";
 import { RailPopupGuard, REVEAL, Tip } from "./project-rail-menu-parts";
+import { SetupFailedMark } from "../../repo-config/setup-failed-mark";
 
 /** The shipped menu's non-agent rows, drawn with the rail's own glyphs. */
 const ROW_ICONS: Readonly<Record<string, DeckGlyph>> = {
@@ -38,6 +41,8 @@ const ROW_ICONS: Readonly<Record<string, DeckGlyph>> = {
   split: SquareSplitHorizontalIcon,
   finder: FolderOpenIcon,
   "agents-settings": Settings02Icon,
+  "rerun-setup": Refresh01Icon,
+  "project-settings": SlidersHorizontalIcon,
 };
 
 /**
@@ -143,6 +148,7 @@ export function ProjectRailCheckout({
       >
         <DeckIcon icon={GlyphIcon} size={GLYPH_INLINE} class="shrink-0" />
         <span className="min-w-0 truncate">{line.name}</span>
+        <SetupFailedMark path={checkout.path} />
         {/* The tag is a word for assistive technology only: the glyph says it to the eye. */}
         {line.tag === null ? null : <span className="sr-only">{line.tag}</span>}
       </button>
