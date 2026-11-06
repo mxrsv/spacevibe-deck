@@ -201,7 +201,7 @@ only the pre-JS fallbacks.
 - **DL-3.3** Structure comes from spacing and background steps, not from color or shadow; the
   floating elevation of DL-1.3 is the one shadow, and it marks a layer, not a structure. A
   line between two large regions appears only when they would otherwise merge, and none between
-  rows, groups or section headers (CMP-14). Legacy stylesheets follow the same rule now (CMP-19);
+  rows or section headers (CMP-14); the groups inside a menu are the owner's 2026-11-06 exception and take one `--menu-sep` line (RCP-12). Legacy stylesheets follow the same rule now (CMP-19);
   a horizontal line stays only where the structure would be unreadable without it, and the
   surfaces CMP-20 names keep their `--hair` hairlines (§15, DL-19.2) until deleted.
 - **DL-3.4** `--text-primary` carries keys and values; `--text-muted` carries secondary

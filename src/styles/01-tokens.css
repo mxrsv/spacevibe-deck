@@ -306,7 +306,7 @@
   /* Per-theme fallbacks: `deriveRecipeTokens` publishes the live values. */
   --tab-active-focus-bg: color-mix(in srgb, var(--tab-active-bg) 90%, var(--fg));
   --chrome-3: color-mix(in srgb, var(--chrome-2) 94.5%, var(--tone));
-  --popover-bg: var(--sidebar-bg);
+  --popover-bg: color-mix(in srgb, var(--tone) 5%, var(--sidebar-bg));
   --card-bg: var(--chrome-1);
   --well-bg: color-mix(in srgb, var(--bg) 75%, black);
   --selection-bg: #40454c;

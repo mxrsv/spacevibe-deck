@@ -189,6 +189,8 @@ const DARK_CHROME_3_STEP = 0.055;
 const LIGHT_CHROME_3_STEP = 0.035;
 /** `--well-bg` on a dark theme: the terminal and editor well, one step below the stage. */
 const DARK_WELL_STEP = 0.25;
+/** `--popover-bg` on a dark theme: the rail's surface lifted toward the tone, so a floating layer reads apart from it. */
+const DARK_POPOVER_STEP = 0.05;
 /** DL-21.1: selected with keyboard focus is the selection wash mixed this far toward the text. */
 const FOCUS_SELECTED_STEP = 0.1;
 
@@ -237,7 +239,7 @@ export function deriveRecipeTokens(theme: RecipeSource): Readonly<Record<string,
       dark ? DARK_CHROME_3_STEP : LIGHT_CHROME_3_STEP,
     ),
     // Not `--chrome-2` on dark: hover (6%) must stay under selected inside a menu.
-    "--popover-bg": dark ? ui["sidebar-bg"] : "#ffffff",
+    "--popover-bg": dark ? mixHex(ui["sidebar-bg"], chrome.tone, DARK_POPOVER_STEP) : "#ffffff",
     "--card-bg": dark ? ui["chrome-1"] : ui.bg,
     "--well-bg": dark ? mixHex(ui.bg, "#000000", DARK_WELL_STEP) : "#ffffff",
     "--selection-bg": theme.terminal.selectionBackground,

@@ -244,8 +244,8 @@ const DropdownMenuSeparator = withRef(function DropdownMenuSeparator({
 });
 
 /**
- * RCP-12: groups in a menu separate by an 8 gap, not a line. The line (`DropdownMenuSeparator`)
- * stays only between a list that scrolls and the fixed actions under it.
+ * RCP-12: groups in a menu separate by one 1px line (`--menu-sep`), full-bleed. A group that is
+ * absent (a conditional entry) leaves its line at an edge or beside another line, so those hide.
  */
 const DropdownMenuGap = withRef(function DropdownMenuGap({
   className,
@@ -254,7 +254,10 @@ const DropdownMenuGap = withRef(function DropdownMenuGap({
   return (
     <MenuPrimitive.Separator
       data-slot="dropdown-menu-gap"
-      className={cn("h-2 shrink-0", className)}
+      className={cn(
+        "-mx-1 my-1 h-(--seam-w) shrink-0 bg-(--menu-sep) first:hidden last:hidden [[data-slot=dropdown-menu-gap]+&]:hidden",
+        className,
+      )}
       {...props}
     />
   );

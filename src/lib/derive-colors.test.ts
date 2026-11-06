@@ -205,7 +205,7 @@ describe("deriveRecipeTokens", () => {
   it("yields the mock's grounds and focus wash for graphite and Deck Light (RCP-2)", () => {
     const dark = deriveRecipeTokens(graphite);
     expect(dark["--tab-active-focus-bg"]).toBe("#4b4e51");
-    expect(dark["--popover-bg"]).toBe(graphite.ui["sidebar-bg"]);
+    expect(dark["--popover-bg"]).not.toBe(graphite.ui["sidebar-bg"]);
     expect(dark["--card-bg"]).toBe(graphite.ui["chrome-1"]);
     expect(dark["--selection-bg"]).toBe(graphite.terminal.selectionBackground);
     const light = deriveRecipeTokens(DECK_LIGHT_THEME);

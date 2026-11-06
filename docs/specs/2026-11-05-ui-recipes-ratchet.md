@@ -183,11 +183,12 @@ every check.
   - **Limits:** static, never transitioned or animated; floating elements only. The rail, stage
     and dock, and any repeated row or cell, get none.
   - **Preset popups** wear these tokens in place of the preset's `shadow-md` and `ring-1`.
-- **RCP-12 Lines.** No divider lines (CMP-14). Groups separate by spacing: 8 between groups in a
-  menu, 8 between groups in a bar. The rail row, checkout, dock file and profile menus drop their
-  separators for that gap. Two lines stay:
-  - a menu's 1px separator (`--menu-sep`) between a list that scrolls and the fixed actions under
-    it;
+- **RCP-12 Lines.** No divider lines between rows or sections (CMP-14). The owner's 2026-11-06
+  decision, from the rail row menu: groups inside a menu separate by one 1px `--menu-sep` line,
+  full-bleed, in place of the 8 gap; a line never leads, trails or doubles. Groups in a bar still
+  separate by 8. Lines that stay:
+  - a menu's 1px separator (`--menu-sep`) between its groups, and between a list that scrolls and
+    the fixed actions under it;
   - a floating panel's frame (RCP-11).
 
   A panel footer separates by its resting wash, not a line, and a framed control's
