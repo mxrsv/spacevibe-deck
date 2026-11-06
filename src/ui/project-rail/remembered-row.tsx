@@ -3,9 +3,10 @@ import {
   Copy01Icon,
   Folder01Icon,
   GitBranchIcon,
+  MoreHorizontalIcon,
   Rotate01Icon,
 } from "@hugeicons/core-free-icons";
-import { useRef, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 import { cn } from "@/lib/cn";
 import type { RememberedPane } from "../../lib/session-schema";
 import { formatShortAge } from "../agent-rail-model";
@@ -13,7 +14,12 @@ import { AgentGlyph } from "../controls/agent-glyph";
 import { Button } from "../controls/button";
 import { rowActionsGround, stateClasses } from "../blocks/recipe-classes";
 import { DeckIcon, GLYPH_INLINE } from "../controls/deck-icon";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuGap } from "../controls/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGap,
+  DropdownMenuTrigger,
+} from "../controls/dropdown-menu";
 import { focusStop } from "./project-rail-focus";
 import { copyText } from "./project-rail-commands";
 import { MenuEntry, RailPopupGuard, REVEAL, Tip } from "./project-rail-menu-parts";
@@ -42,17 +48,16 @@ export interface RememberedRailRowProps {
 /**
  * A remembered agent pane (launcher spec LCH-2, RCP-18): the live row's box, quiet, so it follows
  * the live row's layout (SR-1). The logo at half opacity, the title muted, no needs-you tint and
- * no status ink. Hover or focus swaps the age for a resume mark inside the fixed end cell and lays
- * the forget ✕ before it. Not in the Tab order (the arrow keys walk the list); a press resumes.
+ * no status ink. Hover lays the one More button over the age; Resume, Copy and Forget live in its
+ * menu, also opened by a right-click. Not in the Tab order (the arrow keys walk the list); a press
+ * resumes.
  */
 export function RememberedRailRow({ row, onResume, onForget }: RememberedRailRowProps) {
   const { pane, title, branch, folderOnly } = row;
   const id = `remembered:${pane.id}`;
   const [menuOpen, setMenuOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
   return (
     <div
-      ref={root}
       data-rail-item={id}
       data-remembered
       className="group/item relative"
@@ -94,41 +99,33 @@ export function RememberedRailRow({ row, onResume, onForget }: RememberedRailRow
             ) : null}
           </span>
         </span>
-        {/* The fixed end cell: the age and the resume mark swap in one grid cell, so nothing
-            moves (RCP-18). */}
-        <span className="grid w-(--row-end-w) shrink-0 items-center justify-items-end text-(length:--type-rail-meta) leading-(--leading-rail-line) text-(--text-faint)">
-          <span className="[grid-area:1/1] group-hover/item:invisible group-focus-within/item:invisible">
-            <SavedAge savedAt={pane.savedAt} />
-          </span>
-          <span
-            data-resume-mark
-            className="invisible flex size-5 items-center justify-center rounded-sm text-(--text-primary) [grid-area:1/1] group-hover/item:visible group-focus-within/item:visible hover:bg-(--state-hover-bg)"
-          >
-            {/* Rotate01 turns clockwise; resume reads as going back, so mirror it. */}
-            <DeckIcon icon={Rotate01Icon} size={GLYPH_INLINE} class="-scale-x-100" />
-          </span>
+        <span className="w-(--row-end-w) shrink-0 text-right text-(length:--type-rail-meta) leading-(--leading-rail-line) text-(--text-faint)">
+          <SavedAge savedAt={pane.savedAt} />
         </span>
         <span className="sr-only">Resume this conversation</span>
       </button>
-      {/* RCP-19: on a remembered row the actions sit before the age cell. */}
-      <div className={cn(rowActionsGround(false), "right-(--row-end-w) rounded-none", REVEAL)}>
-        <Tip
-          label="Forget"
-          button={
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              tabIndex={-1}
-              aria-label={`Forget ${title}`}
-              onClick={() => onForget(pane)}
-            />
-          }
-        >
-          <DeckIcon icon={Cancel01Icon} />
-        </Tip>
-      </div>
+      {/* RCP-19: the one More button; Resume, Copy and Forget live in its menu. */}
       <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
-        <DropdownMenuContent align="end" anchor={root}>
+        <div className={cn(rowActionsGround(false), REVEAL)}>
+          <Tip
+            label="More"
+            button={
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    tabIndex={-1}
+                    aria-label={`More actions for ${title}`}
+                  />
+                }
+              />
+            }
+          >
+            <DeckIcon icon={MoreHorizontalIcon} />
+          </Tip>
+        </div>
+        <DropdownMenuContent align="end">
           <RailPopupGuard />
           <MenuEntry icon={Rotate01Icon} onClick={() => onResume(pane)}>
             Resume

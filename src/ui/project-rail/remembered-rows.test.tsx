@@ -176,20 +176,18 @@ describe("remembered rows on the project rail", () => {
     expect(notes?.querySelector("[data-remembered]")?.textContent).toContain("folder only");
   });
 
-  it("swaps the age for a resume mark on hover or focus, and lays a forget button beside it", async () => {
+  it("keeps the age and lays one More button over it, with no resume mark or forget button", async () => {
     mount({ remembered: { panes: [LAST_TOKEN], onResume: vi.fn(), onForget: vi.fn() } });
     await settle();
 
     const { element } = rememberedRows()[0];
-    const age = [...element.querySelectorAll("span")]
-      .filter((span) => span.textContent === "5m")
-      .at(-1);
-    const mark = element.querySelector("[data-resume-mark]");
-    // One grid cell holds both, so the swap moves nothing (RCP-18).
-    expect(age?.className).toContain("group-hover/item:invisible");
-    expect(mark?.className).toContain("group-hover/item:visible");
-    expect(age?.parentElement).toBe(mark?.parentElement);
-    expect(element.querySelector('button[aria-label="Forget token refresh"]')).not.toBeNull();
+    expect(text(element)).toContain("5m");
+    expect(element.querySelector("[data-resume-mark]")).toBeNull();
+    expect(element.querySelector('button[aria-label^="Forget"]')).toBeNull();
+    expect(element.querySelectorAll("button")).toHaveLength(2);
+    expect(
+      element.querySelector('button[aria-label="More actions for token refresh"]'),
+    ).not.toBeNull();
   });
 
   it("is dimmed for the arrow keys and not a Tab stop", async () => {
@@ -278,12 +276,13 @@ describe("pressing and forgetting a remembered row", () => {
   const rowFor = (pane: RememberedPane) =>
     host.querySelector<HTMLElement>(`[data-rail-row="remembered:${pane.id}"]`);
 
-  it("forgets the entry from the store with the ✕", async () => {
+  it("forgets the entry from the store with the menu's Forget", async () => {
     const { data } = await seedStore([LAST_TOKEN, NOTES_CODEX]);
     mount({ remembered: rail() });
     await settle();
 
-    click(host.querySelector('button[aria-label="Forget token refresh"]'));
+    await openMenuByRightClick(`remembered:${LAST_TOKEN.id}`);
+    await pick("Forget");
     await settle();
 
     expect(rememberedPanes.value.map((pane) => pane.id)).toEqual([NOTES_CODEX.id]);

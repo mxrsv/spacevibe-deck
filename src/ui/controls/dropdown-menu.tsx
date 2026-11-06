@@ -37,13 +37,12 @@ const DropdownMenuContent = withRef(function DropdownMenuContent({
   alignOffset = 0,
   side = "bottom",
   sideOffset = 4,
-  anchor,
   className,
   ...props
 }: Omit<MenuPrimitive.Popup.Props, "ref"> &
   Pick<
     Omit<MenuPrimitive.Positioner.Props, "ref">,
-    "align" | "alignOffset" | "side" | "sideOffset" | "anchor"
+    "align" | "alignOffset" | "side" | "sideOffset"
   >) {
   return (
     <MenuPrimitive.Portal>
@@ -53,7 +52,6 @@ const DropdownMenuContent = withRef(function DropdownMenuContent({
         alignOffset={alignOffset}
         side={side}
         sideOffset={sideOffset}
-        anchor={anchor}
       >
         <MenuPrimitive.Popup
           data-slot="dropdown-menu-content"
