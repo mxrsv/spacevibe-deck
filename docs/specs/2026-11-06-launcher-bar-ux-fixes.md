@@ -96,8 +96,9 @@ one glyph means two things, and one chip menu holds four jobs.
 - **LBX-21 Clone from the project menu.** The project zone's menu offers `Clone repository…` under
   `Open folder…`, opening the same stage form the rail's `+` menu and the first-run bar open.
   (LUX-25)
-- **LBX-22 The floating bar sits centred and closes on an outside press.** Over a live space the
-  bar floats centred in the stage. A press on the dimmed stage around it closes it, as Esc does;
+- **LBX-22 The floating bar sits a little above centre and closes on an outside press.** Over a
+  live space the bar floats a little above the stage's centre, at the resident bar's height (27%
+  from the top), so both openings put it in one place (LUX-27). A press on the dimmed stage around it closes it, as Esc does;
   a press inside the bar, or on the rail (which retargets it), does not. The resident bar has
   nothing under it to return to and stays. (LUX-26)
 
@@ -152,6 +153,7 @@ one glyph means two things, and one chip menu holds four jobs.
 | LUX-24 | "ok vậy update đi" (after "có nên bỏ commit không": +/− lines, commits only in the tip) | LBX-20 | AC-20, AC-21 |
 | LUX-25 | "hiện tại tôi chưa thấy chức năng mở project từ clone git nhỉ ?" | LBX-21 | AC-22 |
 | LUX-26 | "cho ra giữa center đi, và click outside vẫn chưa thấy hide cho launcher này" | LBX-22 | AC-23 |
+| LUX-27 | "không cho giữa mà cho ở hơi trên center một chút" | LBX-22 | AC-23 |
 
 ## Acceptance
 
@@ -179,7 +181,7 @@ one glyph means two things, and one chip menu holds four jobs.
 | AC-20 | Test: the checkout rows read `main` and `feat-a`, with no `worktree` word and no commit count. |
 | AC-21 | Test: the host counts a worktree's added and removed lines (committed and not) since it left the default branch, not what the default branch gained; a row shows `+N −M` in the diff colours with the commits ahead and behind only in its tip, and a row without own changes shows no count. |
 | AC-22 | Test: the project menu lists `Open folder…` then `Clone repository…`, and the latter closes the menu and opens the clone form. |
-| AC-23 | Test: a press on the floating bar's dimmed stage closes it; a press inside the bar does not; a resident bar never closes on a press. In the owner walk, the floating bar sits centred. |
+| AC-23 | Test: a press on the floating bar's dimmed stage closes it; a press inside the bar does not; a resident bar never closes on a press. In the owner walk, the floating bar sits a little above centre, where the resident bar sits. |
 
 ## Slices
 

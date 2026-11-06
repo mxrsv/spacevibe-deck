@@ -38,11 +38,10 @@
   background: transparent;
   font-size: var(--type-body);
 }
-/* Over a live space the panel floats centred in the stage, like the Raycast-style popup the
-   owner pointed at (L2; LBX-22, 2026-11-07). */
+/* Over a live space the panel floats a little above the stage's centre, at the resident bar's
+   height (27% from the top), like the Raycast-style popup the owner pointed at; both openings put
+   the bar in one place (L2; LBX-22, owner 2026-11-07: "hơi trên center một chút"). */
 .command-bar--floating {
-  top: 50%;
-  transform: translate(-50%, -50%);
   gap: 12px;
   padding: 12px;
   border-radius: var(--radius-surface);
