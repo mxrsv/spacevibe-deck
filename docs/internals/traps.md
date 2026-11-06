@@ -144,6 +144,16 @@ constants that currently switch behaviour off and are meant to be flipped back.
 
 ## Data and contracts
 
+- **Repo setup trust lives in userData, keyed on the repo root plus the script's hash.** A repo
+  cannot approve itself: [`repo-setup.json`](../../electron/repo-setup/setup-trust-store.ts) is
+  main-only and out of the renderer's store allowlist. Main reads `.deck/config.json` once,
+  hashes those exact bytes, shows them, and runs the copy it wrote under userData
+  ([`setup-snapshot.ts`](../../electron/repo-setup/setup-snapshot.ts)); the file is hashed again
+  just before spawn. The renderer names a run id main issued and never sends commands or hashes.
+  An unreadable trust store is write-locked like every `JsonStore`: Allow then covers that one
+  run and the dialog's answer is not remembered. Editing `branchPrefix` does not re-prompt (only
+  the setup script is hashed). A split of the setup tab before the script exits auto-closes that
+  pane and takes its log with it; the outcome is still recorded.
 - **A timed-out worktree command is not a rollback.** Git may leave a branch,
   directory or registered worktree, including when a checkout hook stalls after
   files were written. [Worktree creation](../../electron/git/worktree.ts) inspects

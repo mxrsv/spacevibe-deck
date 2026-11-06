@@ -456,6 +456,18 @@ all three. Decisions behind the surface: [ledger](../specs/2026-11-06-launcher-b
   ([wiring](../../src/launcher/bar-removal-controls.ts)); skipping it leaves a ghost row until the
   window is refocused.
 
+## Repo config on the rail
+
+With `repoConfig` on, the checkout menus gain **Re-run setup** (a worktree whose repo has a
+`setup`, not on Windows) and **Project settings…** (any checkout of a repository), and the
+project header's More menu gains **Project settings…**. The project rail, its checkout line and
+the legacy card menu all build their rows from
+[`actionGroups`](../../src/ui/worktree-card-menus.tsx), so the two rows exist in one place
+([`setupMenuActions`](../../src/repo-config/setup-menu-actions.ts)). A worktree whose last setup
+failed wears the error dot ([`SetupFailedMark`](../../src/repo-config/setup-failed-mark.tsx)) on
+its rail row and checkout line until a re-run succeeds. The outcome is main's; the renderer's
+copy follows `repo-setup:finished`.
+
 ## Other surfaces in the column
 
 - [`repository-rail.tsx`](../../src/ui/repository-rail.tsx) is the rail the tree replaced. Only

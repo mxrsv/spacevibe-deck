@@ -118,8 +118,9 @@ bridge in a `sandbox: false` renderer was one injected script away from `spawn_s
 Everything lives under `app.getPath("userData")` (`SpaceVibe Deck` for the release identity).
 The renderer may open only the allowlisted stores `settings.json`, `workspaces.json`,
 `presets.json`, `logo.json`, `workspace-logos.json`, `update-attempt.json`,
-`repositories.json` and `session.json`. `telemetry.json` and
-`usage-cache.json` are main-only on purpose, and `themes/` is read as text.
+`repositories.json` and `session.json`. `telemetry.json`, `usage-cache.json` and
+`repo-setup.json` (the repo-setup trust grants and outcomes) are main-only on purpose, and
+`themes/` is read as text.
 
 - A store that parses to a non-object, or fails to read for any reason but `ENOENT`, is
   **unreadable and write-locked**: a failed read never becomes permission to overwrite

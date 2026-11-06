@@ -257,6 +257,15 @@ and session restore. `TabManager.materialize` owns the implementation.
 | `launchCommand` | `undefined` resolves the agent's default preset, `null` forces the bare binary, a string is typed as is |
 | `paneCommands`  | Per-pane commands that override `agent`; session restore's path                            |
 | `workspacePath` | Absent means a tab with no workspace                                                       |
+| `setupRun`      | A repo-setup run token for the one leaf; the pane runs that script instead of a shell      |
+
+- **A setup run is main's argv, not typed text.** `setupRun` is an opaque single-use token that
+  [`resolveSetupPane`](../../electron/repo-setup/setup-pane.ts) spends before any PTY exists:
+  main spawns `[$SHELL, -ilc, 'exec /bin/sh "$0"', <run file>]` in the worktree, so the path
+  travels as `$0` and never as shell text, and the PTY's exit code is the setup's exit code
+  (`repo-setup:finished`). The leaf's tab is a normal single-pane tab (it keeps its log after
+  exit, and Enter respawns a plain shell because the token is spent) but it is never journaled
+  and never counted as an agent launch, like the install override. All of it is behind the `repoConfig` switch.
 
 - **An agent is typed, not spawned.** [`AgentLauncher`](../../src/terminal/agent-launch.ts)
   writes `<command>\r` into the pane's interactive shell once it is ready, so the command
