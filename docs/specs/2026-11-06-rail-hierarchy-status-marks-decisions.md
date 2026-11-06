@@ -41,7 +41,7 @@ only).
 | RH-22 | A working (pending) row: its branch text is a thinking line, dim with a bright band gliding across it left to right (1.8s); its date is replaced by three dots that rise in turn. Both loop only while the state exists and stop under reduced motion (U5) | "pending thì branch có dạng sóng lướt trên text giống mấy kiểu thinking text" + "kiểu text đang thinking giống của cursor agent" + "pending là agent đang chạy ấy" + "khi agent đang run thì date nên đổi thành ... đang run" |
 | RH-23 | A workspace without a logo shows the fallback folder at 13px inside the 16px logo box (13 is the smallest step a Phosphor icon draws at) | "logo folder này giảm size đi" |
 | RH-24 | DECIDED. A workspace without git has no branch, so its meta line keeps the folder icon in the branch's place with the words **"folder only"** after it, in the status ink (RH-21) | "workspace không git, hiển thị từ gì đó … no git được không" + "hoặc là folder only" + "thêm text folder only ấy" + "chọn folder only" |
-| RH-25 | REVISED. Status icons are **off** in the rail: no mark column in the rows and no per-status circles on a folded header. The on/off button in the mock was a trial and does not ship | "thử bỏ luôn các icon status đi tôi xem" + "chốt phương án status icon: off" |
+| RH-25 | REVISED. Status icons are **off** in the rail: no mark column in the rows and no per-status circles on a folded header. The on/off button in the mock was a trial and does not ship. REVISED (2026-11-07): a workspace header ends with a yellow dot while any of its agents is unread or needs input, folded or not (owner: "thêm dot màu vàng nằm ở cuối của name workspace mỗi khi workspace đó có bất kỳ unread hoặc need input") | "thử bỏ luôn các icon status đi tôi xem" + "chốt phương án status icon: off" |
 
 ## Not decided, to settle in the spec (not silently assumed)
 
@@ -70,4 +70,4 @@ only).
 - RH-22: a working row shows the shimmer and the dots; with reduced motion on neither moves; no other state animates in the row.
 - RH-23: the fallback folder renders at 13px in the 16px box.
 - RH-24: a non-git workspace row shows the folder icon and "folder only" in the status ink; never a blank second line and never the workspace's own name repeated.
-- RH-25: no status mark in any rail row or folded header; no toggle ships.
+- RH-25: no status mark in any rail row; a workspace header shows only the needs-you dot, present exactly while one of its agents is unread or needs input; no toggle ships.

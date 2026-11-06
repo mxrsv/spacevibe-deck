@@ -31,7 +31,9 @@ export interface ProjectRailHeaderProps {
  * One project's header (LAY-1, SR-5): its logo, a short line to the name, the name and the fold
  * chevron. It sticks to the top of the scroll area while its rows pass under it. A FOLDED project
  * shows its agent count as a small circle on the logo's corner and nothing per status; an open
- * one shows its rows instead. Hover or focus adds "+" and the more menu; a press only folds.
+ * one shows its rows instead. A yellow dot ends the line while any of its agents is unread or
+ * needs input, folded or not (owner, 2026-11-07). Hover or focus adds "+" and the more menu; a
+ * press only folds.
  */
 export function ProjectRailHeader({
   group,
@@ -44,6 +46,9 @@ export function ProjectRailHeader({
 }: ProjectRailHeaderProps) {
   const { count } = group;
   const sessions = `${count} ${count === 1 ? "session" : "sessions"}`;
+  const needsYou = group.items.some(
+    (item) => item.status === "needs-input" || item.status === "unread",
+  );
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const { removal } = commands;
@@ -103,7 +108,17 @@ export function ProjectRailHeader({
           size={GLYPH_INLINE}
           class={cn("shrink-0 text-(--text-faint) transition-transform", folded && "-rotate-90")}
         />
-        <span className="sr-only">{sessions}</span>
+        {needsYou ? (
+          <span
+            aria-hidden="true"
+            data-rail-needs-you
+            className="ml-auto size-(--space-6) shrink-0 rounded-full bg-(--status-unread)"
+          />
+        ) : null}
+        <span className="sr-only">
+          {sessions}
+          {needsYou ? ", needs you" : ""}
+        </span>
       </button>
       <ProjectRailHeaderActions
         name={group.label}

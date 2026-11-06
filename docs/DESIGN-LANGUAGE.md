@@ -1285,8 +1285,9 @@ shadow.
   (`--ink-need` for needs-input and unread, `--ink-fail`, `--ink-ok`, `--status-working`; ended
   and idle stay faint; the date stays faint on every row), the needs-you tint, and, for a
   working row, a thinking branch with three dots in place of the date (DL-1.2). A workspace
-  without git says "folder only" in the same ink. A folded workspace shows only its agent count
-  on the logo's corner.
+  without git says "folder only" in the same ink. A folded workspace shows its agent count
+  on the logo's corner, and any workspace header ends with a 6px `--status-unread` dot while one
+  of its agents is unread or needs input (owner, 2026-11-07).
 
   The mark survives where a header or a bar has room for it (SR-7): the pane header and the
   stage bar's pill, one component, [`AgentStateMark`](../src/ui/blocks/agent-state-mark.tsx),

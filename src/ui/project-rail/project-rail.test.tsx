@@ -198,7 +198,7 @@ describe("project list", () => {
     expect(folded.querySelector("[data-rail-count]")?.textContent).toBe("3");
     // The count is announced as sessions, and no status (needs you, working, unread) is drawn or said.
     expect(text(folded)).toContain("3 sessions");
-    expect(text(folded)).not.toMatch(/needs you|working|unread|failed/);
+    expect(text(folded)).not.toMatch(/working|unread|failed/);
     expect(folded.querySelector("[data-state]")).toBeNull();
 
     // A failed agent beside a shell reads the same way: a count, no status.
@@ -208,6 +208,21 @@ describe("project list", () => {
     expect(text(api)).toContain("2 sessions");
     expect(text(api)).not.toContain("failed");
     expect(api.querySelector("[data-state]")).toBeNull();
+  });
+
+  it("ends a workspace's header with a dot while any of its agents is unread or needs input", async () => {
+    mount();
+    await settle();
+
+    // main holds a needs-you (11) and an unread (21) agent; api only a failed one and a shell.
+    const [main, api] = headers();
+    expect(main.querySelector("[data-rail-needs-you]")).not.toBeNull();
+    expect(text(main)).toContain("needs you");
+    expect(api.querySelector("[data-rail-needs-you]")).toBeNull();
+
+    // Folding keeps it: the dot is how a folded workspace still calls for the owner.
+    click(main);
+    expect(headers()[0].querySelector("[data-rail-needs-you]")).not.toBeNull();
   });
 
   it.each([
