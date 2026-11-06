@@ -6,17 +6,18 @@
 .command-bar {
   /* Surfaces come from the theme's chrome ladder, which holds the mock's greys in graphite: the
      rail step for the bar and the floating panel, the input step for a chip at rest and the bar
-     over a live space, the first chrome step for the menu. A mix of the preset's --background and
+     over a live space; the menus and the result list float on --popover-bg (DL-3.8). A mix of the
+     preset's --background and
      --foreground is not a step of any theme: oklch mixing a hueless grey lands on hue 0 and reads
      brown. */
-  --command-bar-raised: var(--chrome-1);
   --command-bar-chip: var(--input-bg);
   /* The mock's two quiet inks, as alpha steps of the theme's muted text so they follow the surface
      they sit on. */
   --command-bar-ink-2: color-mix(in srgb, var(--text-muted) 88%, transparent);
   --command-bar-ink-3: color-mix(in srgb, var(--text-muted) 70%, transparent);
-  --command-bar-row: 32px;
-  /* About 6.5 rows: the half row shows the list scrolls. */
+  /* The chip menus are floating lists (DL-20.9): 28 rows. About 6.5 of them: the half row shows
+     the list scrolls. */
+  --command-bar-row: var(--row-28);
   --command-bar-list: calc(var(--command-bar-row) * 6.5);
   position: absolute;
   z-index: 25;
@@ -66,15 +67,40 @@
 }
 
 /* Project chip and filter. */
-/* A long name or branch gives way before the filter and Run do: the chip may shrink to half the
+/* LBX-16: the chip is two zones, the project and the checkout, that read as one chip with a seam.
+   A long name or branch gives way before the filter and Run do: the chip may shrink to half the
    bar, and both texts truncate inside it. */
+.command-bar__target {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 50%;
+}
 .command-bar .command-bar__project {
   gap: 8px;
   padding: 0 10px 0 8px;
   flex: 0 1 auto;
   min-width: 0;
-  max-width: 50%;
   font-weight: 600;
+}
+.command-bar .command-bar__checkout {
+  gap: 6px;
+  padding: 0 8px;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.command-bar__target[data-split] .command-bar__project {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  box-shadow: inset -1px 0 0 var(--control-frame);
+}
+.command-bar__target[data-split] .command-bar__checkout {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.command-bar__target .command-bar__checkout[aria-expanded="true"],
+.command-bar__target .command-bar__project[aria-expanded="true"] {
+  background: var(--state-hover-bg);
 }
 .command-bar__project-name {
   min-width: 0;
@@ -165,6 +191,15 @@
 /* A flex column that scrolls must not squeeze its rows to fit. */
 .command-bar__hits > * {
   flex: none;
+}
+/* LBX-15: a group's name on a 24 section row (DL-20.6) over its first row. */
+.command-bar__group {
+  display: flex;
+  align-items: flex-end;
+  height: var(--row-24);
+  padding: 0 var(--space-pad-row) var(--space-2);
+  font-size: var(--type-meta);
+  color: var(--command-bar-ink-3);
 }
 .command-bar__hit {
   justify-content: flex-start;
@@ -326,7 +361,9 @@
   color: var(--command-bar-ink-2);
 }
 
-/* The project menu: search, a list that scrolls inside itself, a rule, two fixed actions. */
+/* The chip's two menus (LBX-16). The project menu: search, a list that scrolls inside itself, a
+   rule, Open folder. The checkout menu, under the branch zone: the checkouts, a rule, its actions.
+   Both are floating lists on the popover ground (DL-3.8) with `MENU_ROW_SIZE` rows (DL-20.9). */
 .command-bar-menu {
   position: absolute;
   z-index: 5;
@@ -335,9 +372,12 @@
   width: 320px;
   padding: 4px;
   border-radius: var(--radius-surface);
-  background: var(--command-bar-raised);
+  background: var(--popover-bg);
   color: var(--foreground);
   box-shadow: var(--elev-1);
+}
+.command-bar-menu--checkout {
+  width: 300px;
 }
 .command-bar-menu__search {
   position: relative;
@@ -362,19 +402,57 @@
   scrollbar-width: thin;
   scrollbar-color: color-mix(in oklch, var(--foreground) 18%, transparent) transparent;
 }
+/* Height, text size and glyph come from `MENU_ROW_SIZE` on the row (DL-20.9). */
 .command-bar-menu__row,
 .command-bar-menu__action {
   width: 100%;
-  height: var(--command-bar-row);
   justify-content: flex-start;
-  gap: 10px;
-  padding: 0 10px;
+  gap: 8px;
+  padding: 0 var(--space-pad-row);
   border-radius: var(--radius-control);
-  font-size: var(--type-body);
   font-weight: 400;
 }
 .command-bar-menu__row[data-highlighted] {
   background: color-mix(in oklch, var(--foreground) 7%, transparent);
+}
+/* A checkout row and its one `⋯` (DL-21.11). The button sits over the row's end on the row's own
+   hover ground, fading in from the left, so the marks never show through; it shows while the
+   pointer or the focus is on the row, or while its menu is open. */
+.command-bar-menu__item {
+  position: relative;
+}
+.command-bar-menu__more {
+  --command-bar-more-ground: color-mix(in srgb, var(--tone) 6%, var(--popover-bg));
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--space-4) 0 var(--space-12);
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+  background: linear-gradient(
+    to right,
+    transparent,
+    var(--command-bar-more-ground) var(--space-12)
+  );
+  opacity: 0;
+  pointer-events: none;
+}
+.command-bar-menu__item:hover .command-bar-menu__more,
+.command-bar-menu__item:focus-within .command-bar-menu__more,
+.command-bar-menu__more[data-open] {
+  opacity: 1;
+  pointer-events: auto;
+}
+/* DL-21.10: with the pointer on the `⋯` the row shows no wash, and the button's ground is the
+   row's plain colour again. */
+.command-bar-menu__item:hover:not(:has(.command-bar-menu__more:hover)) .command-bar-menu__row,
+.command-bar-menu__item:focus-within .command-bar-menu__row {
+  background: var(--state-hover-bg);
+}
+.command-bar-menu__more:hover {
+  --command-bar-more-ground: var(--popover-bg);
 }
 .command-bar-menu__name {
   min-width: 0;

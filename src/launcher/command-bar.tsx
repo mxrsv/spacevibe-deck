@@ -4,7 +4,6 @@ import {
   CornerDownLeftIcon,
   Download04Icon,
   FolderOpenIcon,
-  GitBranchIcon,
 } from "@hugeicons/core-free-icons";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { AgentOption } from "../lib/agent-catalog";
@@ -17,6 +16,7 @@ import { Chord } from "../ui/blocks/chord";
 import { Kbd } from "../ui/controls/kbd";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/controls/tooltip";
 import { destinationFromRow } from "./bar-destination";
+import { BRANCH_GLYPH } from "./bar-glyphs";
 import { removalKey, useBarRemovalView } from "./bar-removal-controls";
 import { buildBarResults, type BarRow } from "./bar-results";
 import { effectiveScopes, isListOpen, toggleScope, type BarScope } from "./bar-scopes";
@@ -31,6 +31,7 @@ import {
 } from "./command-bar-model";
 import { CommandBarPlacement } from "./command-bar-placement";
 import { CommandBarProjectLogo } from "./command-bar-project-logo";
+import { CommandBarCheckoutMenu } from "./command-bar-checkout-menu";
 import { CommandBarProjectMenu } from "./command-bar-project-menu";
 import { BAR_RESULTS_ID, barRowId, CommandBarResults } from "./command-bar-results";
 import { CommandBarScopes } from "./command-bar-scopes";
@@ -120,8 +121,10 @@ export function CommandBar(props: CommandBarProps) {
   const filterField = useRef<HTMLElement>(null);
   const openField = useRef<HTMLElement>(null);
   const chip = useRef<HTMLElement>(null);
+  const checkoutZone = useRef<HTMLElement>(null);
   const [query, setQuery] = useState("");
-  const [menuOpen, setMenuOpen] = useState(false);
+  // LBX-16: the chip's two zones each open their own menu.
+  const [openMenu, setOpenMenu] = useState<"project" | "checkout" | null>(null);
   const [activeScopes, setActiveScopes] = useState<readonly BarScope[]>([]);
   const [highlight, setHighlight] = useState<number | null>(null);
 
@@ -150,7 +153,8 @@ export function CommandBar(props: CommandBarProps) {
   const scopes = effectiveScopes(activeScopes);
   const listOpen = !firstRun && isListOpen(query, activeScopes);
   const needsRepo =
-    menuOpen || (listOpen && (scopes.includes("worktrees") || scopes.includes("branches")));
+    openMenu === "checkout" ||
+    (listOpen && (scopes.includes("worktrees") || scopes.includes("branches")));
   const repo = useBarWorktrees(host, repoPath, needsRepo);
   const dest = useBarDestination({
     host,
@@ -235,7 +239,7 @@ export function CommandBar(props: CommandBarProps) {
   }, [active, firstRun]);
 
   function startNewWorktree(): void {
-    setMenuOpen(false);
+    setOpenMenu(null);
     // The create row lives in the Worktrees and Branches groups: make sure one is searched.
     setActiveScopes((now) =>
       now.length === 0 || now.includes("worktrees") || now.includes("branches")
@@ -279,13 +283,13 @@ export function CommandBar(props: CommandBarProps) {
   };
 
   const createOnly = (): void => {
-    setMenuOpen(false);
+    setOpenMenu(null);
     if (!firstRun && !pending) void dest.execute("create-only", picked);
   };
 
   const pickProject = (path: string): void => {
     fromPending.current = false;
-    setMenuOpen(false);
+    setOpenMenu(null);
     setQuery("");
     setActiveScopes([]);
     setHighlight(null);
@@ -295,7 +299,7 @@ export function CommandBar(props: CommandBarProps) {
 
   const chooseCheckout = (path: string): void => {
     fromPending.current = false;
-    setMenuOpen(false);
+    setOpenMenu(null);
     dest.setDestination({ kind: "existing", path });
     if (path !== currentPath) props.onPickProject(path);
     filterField.current?.focus();
@@ -395,6 +399,16 @@ export function CommandBar(props: CommandBarProps) {
 
   const branchText = dest.chip.branchLabel;
   const failure = dest.createError ?? props.failure;
+  // LBX-16: a project that is not a repository has no checkouts, so its chip has one zone.
+  const hasCheckouts = repoPath !== null;
+  const closeProjectMenu = (): void => {
+    setOpenMenu(null);
+    chip.current?.focus();
+  };
+  const closeCheckoutMenu = (): void => {
+    setOpenMenu(null);
+    checkoutZone.current?.focus();
+  };
 
   return (
     <section
@@ -423,27 +437,46 @@ export function CommandBar(props: CommandBarProps) {
           </>
         ) : (
           <>
-            <Button
-              size="xl"
-              variant="secondary"
-              ref={chip}
-              className="command-bar__project"
-              aria-haspopup="listbox"
-              aria-expanded={menuOpen}
-              aria-label={current === null ? "Choose a project" : `Project ${current.name}`}
-              onClick={() => setMenuOpen(!menuOpen)}
-            >
-              {current === null ? null : <CommandBarProjectLogo path={current.path} />}
-              <span class="command-bar__project-name">{current?.name ?? "Project"}</span>
-              {branchText !== null ? (
-                <span class="command-bar__branch command-bar__meta">
-                  <DeckIcon icon={GitBranchIcon} size={GLYPH_ROW} />
-                  <span class="command-bar__branch-name">{branchText}</span>
-                  {dest.chip.isNew ? <span class="command-bar__branch-new">· new</span> : null}
-                </span>
+            {/* LBX-16: one chip, two zones: the project, and the checkout the run lands in. */}
+            <div class="command-bar__target" data-split={hasCheckouts ? "" : undefined}>
+              <Button
+                size="xl"
+                variant="secondary"
+                ref={chip}
+                className="command-bar__project"
+                aria-haspopup="listbox"
+                aria-expanded={openMenu === "project"}
+                aria-label={current === null ? "Choose a project" : `Project ${current.name}`}
+                onClick={() => setOpenMenu(openMenu === "project" ? null : "project")}
+              >
+                {current === null ? null : <CommandBarProjectLogo path={current.path} />}
+                <span class="command-bar__project-name">{current?.name ?? "Project"}</span>
+                <DeckIcon icon={ArrowDown01Icon} size={GLYPH_ROW} class="command-bar__caret-mark" />
+              </Button>
+              {hasCheckouts ? (
+                <Button
+                  size="xl"
+                  variant="secondary"
+                  ref={checkoutZone}
+                  className="command-bar__checkout"
+                  aria-haspopup="menu"
+                  aria-expanded={openMenu === "checkout"}
+                  aria-label={`Checkout ${branchText ?? "detached"}`}
+                  onClick={() => setOpenMenu(openMenu === "checkout" ? null : "checkout")}
+                >
+                  <span class="command-bar__branch command-bar__meta">
+                    <DeckIcon icon={BRANCH_GLYPH} size={GLYPH_ROW} />
+                    <span class="command-bar__branch-name">{branchText ?? "detached"}</span>
+                    {dest.chip.isNew ? <span class="command-bar__branch-new">· new</span> : null}
+                  </span>
+                  <DeckIcon
+                    icon={ArrowDown01Icon}
+                    size={GLYPH_ROW}
+                    class="command-bar__caret-mark"
+                  />
+                </Button>
               ) : null}
-              <DeckIcon icon={ArrowDown01Icon} size={GLYPH_ROW} class="command-bar__caret-mark" />
-            </Button>
+            </div>
             <Input
               ref={filterField}
               framed
@@ -503,12 +536,23 @@ export function CommandBar(props: CommandBarProps) {
                 )}
               </TooltipContent>
             </Tooltip>
-            {menuOpen ? (
+            {openMenu === "project" ? (
               <CommandBarProjectMenu
                 projects={projects}
                 currentPath={currentPath}
                 anchorRef={chip}
                 openFolderKeys={props.openFolderKeys ?? DEFAULT_OPEN_FOLDER_KEYS}
+                onPick={pickProject}
+                onOpenFolder={() => {
+                  setOpenMenu(null);
+                  props.onOpenFolder();
+                }}
+                onClose={closeProjectMenu}
+              />
+            ) : null}
+            {openMenu === "checkout" && hasCheckouts ? (
+              <CommandBarCheckoutMenu
+                anchorRef={checkoutZone}
                 checkouts={repo.worktrees.map((entry) => ({
                   path: entry.path,
                   label: entry.branch ?? entry.path.split("/").filter(Boolean).pop() ?? entry.path,
@@ -519,19 +563,11 @@ export function CommandBar(props: CommandBarProps) {
                 checkoutPath={dest.destination.kind === "existing" ? dest.destination.path : null}
                 onPickCheckout={chooseCheckout}
                 onCreateOnly={newWorktree === null ? undefined : createOnly}
-                onPick={pickProject}
-                onOpenFolder={() => {
-                  setMenuOpen(false);
-                  props.onOpenFolder();
-                }}
                 onNewWorktree={() => {
                   startNewWorktree();
                   props.onNewWorktree?.();
                 }}
-                onClose={() => {
-                  setMenuOpen(false);
-                  chip.current?.focus();
-                }}
+                onClose={closeCheckoutMenu}
               />
             ) : null}
             {/* LBX-9: inside the bar so it can overlay the chips instead of pushing them down. */}

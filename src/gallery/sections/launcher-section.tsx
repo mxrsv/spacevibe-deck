@@ -4,6 +4,8 @@ import type { AgentOption } from "../../lib/agent-catalog";
 import { CommandBar, type CommandBarProps } from "../../launcher/command-bar";
 import type { CommandBarProject } from "../../launcher/command-bar-model";
 import { StageLauncherSlot } from "../../launcher/stage-launcher-slot";
+import type { BarWorktreeHost } from "../../launcher/use-bar-worktrees";
+import type { WorktreeStatus } from "../../host/worktree-host";
 import { RememberedRailRow } from "../../ui/project-rail/remembered-row";
 import type { RememberedRowModel } from "../../ui/project-rail/remembered-rows";
 import { DECK_DARK_ID, getTheme } from "../../settings/themes";
@@ -143,6 +145,69 @@ function FakePanes() {
   );
 }
 
+const status = (path: string, branch: string, over: Partial<WorktreeStatus> = {}) => ({
+  path,
+  branch,
+  isMain: false,
+  dirtyCount: 0,
+  merged: false,
+  ahead: 0,
+  behind: 0,
+  ...over,
+});
+
+/** A repository for the bar's worktree surface (LBX-14 to LBX-16): no host, fixed answers. */
+const STUB_REPO: BarWorktreeHost = {
+  available: true,
+  inspect: async () => ({
+    ok: true,
+    defaultBranch: "main",
+    worktrees: [
+      status(BOARD, "main", { isMain: true, merged: true }),
+      status("/work/wt/notch-refresh", "feat/notch-refresh", { dirtyCount: 3, ahead: 2 }),
+      status("/work/wt/usage-parser", "fix/usage-parser", { merged: true }),
+      status("/work/wt/tailwind", "spike/tailwind", { behind: 4 }),
+    ],
+  }),
+  branches: async () => ({
+    ok: true,
+    defaultBranch: "main",
+    branches: [
+      { name: "main", hasWorktree: true },
+      { name: "feat/agent-board", hasWorktree: false },
+    ],
+  }),
+  create: async () => ({ ok: false, error: "unknown" }),
+};
+
+/** Presses a selector inside the frame once it has mounted, as a user would. */
+function Pressed({ selector, children }: { selector: string; children: ComponentChildren }) {
+  const host = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const timer = window.setTimeout(
+      () => host.current?.querySelector<HTMLElement>(selector)?.click(),
+      60,
+    );
+    return () => window.clearTimeout(timer);
+  }, [selector]);
+  return <div ref={host}>{children}</div>;
+}
+
+/** Types into the bar's field once it has mounted. */
+function Typed({ text, children }: { text: string; children: ComponentChildren }) {
+  const host = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const field = host.current?.querySelector<HTMLInputElement>("input.command-bar__filter");
+      if (field === null || field === undefined) return;
+      field.value = text;
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [text]);
+  return <div ref={host}>{children}</div>;
+}
+
 /** Opens the project menu and walks the highlight down, as a user would; the bar has no "open" prop. */
 function MenuOpened({ children }: { children: ComponentChildren }) {
   const host = useRef<HTMLDivElement>(null);
@@ -238,6 +303,39 @@ function Scene({ themeId }: { themeId: string }) {
               defaultPick={["claude"]}
             />
           </MenuOpened>
+        </StageLauncherSlot>
+      </Case>
+      <Case
+        id={key("s7")}
+        label="7 · split chip: the branch zone's checkout menu (hover a worktree for ⋯)"
+      >
+        <StageLauncherSlot>
+          <Pressed selector=".command-bar__checkout">
+            <CommandBar
+              {...base}
+              active
+              projects={five}
+              currentPath={BOARD}
+              repoPath={BOARD}
+              worktreeHost={STUB_REPO}
+              defaultPick={["claude"]}
+            />
+          </Pressed>
+        </StageLauncherSlot>
+      </Case>
+      <Case id={key("s8")} label="8 · typed “a”: merged results with group labels">
+        <StageLauncherSlot>
+          <Typed text="a">
+            <CommandBar
+              {...base}
+              active
+              projects={five}
+              currentPath={BOARD}
+              repoPath={BOARD}
+              worktreeHost={STUB_REPO}
+              defaultPick={["claude"]}
+            />
+          </Typed>
         </StageLauncherSlot>
       </Case>
       <div class="gx-lch-case">

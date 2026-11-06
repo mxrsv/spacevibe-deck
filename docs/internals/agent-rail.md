@@ -432,11 +432,16 @@ only [routes](../../src/launcher/stage-launcher-worktree-request.ts) there from
 are deleted only at the owner-approved cut-over, so until then a fix to worktree creation lands in
 all three. Decisions behind the surface: [ledger](../specs/2026-11-06-launcher-bar-worktree-decisions.md).
 
-- **The chip is the run destination, and Enter only sets it.** The scope icons (Agents, Projects,
-  Worktrees, Branches) filter the results; choosing a row, including `New worktree "x" from
-  <base>`, changes the [destination](../../src/launcher/bar-destination.ts) and runs nothing.
-  `Run` (or Enter on an empty field) creates the worktree and then launches the agent in it;
-  `Create only` creates without launching.
+- **The chip is the run destination, and a visible list never launches by surprise.** The chip's
+  project zone picks the project; its branch zone lists the checkouts, `New worktree…` and
+  `Create only`, and a worktree row's one `⋯` holds `Remove worktree…`. The scope icons (Agents,
+  Projects, Worktrees, Branches) filter the results; choosing a project, worktree, branch or
+  `New worktree "x" from <base>` row changes the
+  [destination](../../src/launcher/bar-destination.ts) and runs nothing, while an agent row runs
+  that agent. Enter runs the pick only while the result list is closed, and a typo never leaves
+  the create row as the one Enter takes. `Run` creates the worktree and then launches the agent in
+  it; `Create only` creates without launching. Decisions:
+  [UX review ledger](../specs/2026-11-06-launcher-bar-ux-review-decisions.md).
 - **Host surface.** `worktree_add` takes `base` and `checkoutExisting`; `worktree_inspect`,
   `worktree_remove` and `worktree_branches` are new ([facade](../../src/host/worktree-host.ts),
   [main side](../../electron/git/worktree-manage.ts)).

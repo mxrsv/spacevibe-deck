@@ -1,12 +1,8 @@
-import {
-  AiBrain01Icon,
-  Folder01Icon,
-  GitBranchIcon,
-  GitForkIcon,
-} from "@hugeicons/core-free-icons";
+import { AiBrain01Icon, Folder01Icon } from "@hugeicons/core-free-icons";
 import { Button } from "../ui/controls/button";
 import { DeckIcon, GLYPH_ROW } from "../ui/controls/deck-icon";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/controls/tooltip";
+import { BRANCH_GLYPH, WORKTREE_GLYPH } from "./bar-glyphs";
 import type { BarScope } from "./bar-scopes";
 
 const SCOPE_VIEW: readonly {
@@ -16,8 +12,8 @@ const SCOPE_VIEW: readonly {
 }[] = [
   { scope: "agents", name: "Agents", icon: AiBrain01Icon },
   { scope: "projects", name: "Projects", icon: Folder01Icon },
-  { scope: "worktrees", name: "Worktrees", icon: GitForkIcon },
-  { scope: "branches", name: "Branches", icon: GitBranchIcon },
+  { scope: "worktrees", name: "Worktrees", icon: WORKTREE_GLYPH },
+  { scope: "branches", name: "Branches", icon: BRANCH_GLYPH },
 ];
 
 export interface CommandBarScopesProps {

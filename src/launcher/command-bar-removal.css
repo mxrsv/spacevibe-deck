@@ -45,6 +45,15 @@
   font-size: var(--type-body);
   color: var(--text-primary);
 }
+/* In the narrow checkout menu (LBX-16) the question takes its own line and the buttons sit under
+   it, so the worktree's name is not cut down to its first letters. */
+.command-bar-menu--checkout .command-bar__confirm {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.command-bar-menu--checkout .command-bar__confirm-text {
+  flex-basis: 100%;
+}
 .command-bar__confirm[data-severity="strong"] .command-bar__confirm-detail {
   color: var(--ink-fail);
 }

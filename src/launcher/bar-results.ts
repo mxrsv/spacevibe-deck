@@ -181,6 +181,31 @@ export function buildBarResults(input: BarResultsInput): readonly BarRow[] {
   return rows;
 }
 
+const GROUP_OF: Readonly<Record<BarRow["kind"], string | null>> = {
+  agent: "Agents",
+  project: "Projects",
+  cleanup: "Worktrees",
+  worktree: "Worktrees",
+  branch: "Branches",
+  // The create row offers what the group above it lists, so it opens no group of its own.
+  "create-worktree": null,
+};
+
+/**
+ * LBX-15: the label to draw before each row, or null. A list that holds a single group needs no
+ * names, so labels appear only once rows from two groups or more are mixed.
+ */
+export function groupLabels(rows: readonly BarRow[]): readonly (string | null)[] {
+  const named = rows.map((row) => GROUP_OF[row.kind]);
+  if (new Set(named.filter((group) => group !== null)).size < 2) return rows.map(() => null);
+  let current: string | null = null;
+  return named.map((group) => {
+    if (group === null || group === current) return null;
+    current = group;
+    return group;
+  });
+}
+
 function isNewBranchName(name: string, input: BarResultsInput): boolean {
   if (!isPlausibleBranchName(name)) return false;
   const taken =

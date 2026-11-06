@@ -143,15 +143,15 @@ one glyph means two things, and one chip menu holds four jobs.
 
 ## Slices
 
-The first row not `Done` is the next work. After this spec is committed, S1 to S3 run through
-without asking again; S4 stops at its mock.
+The first row not `Done` is the next work. S1 to S3 ran through without asking again; S4 stopped
+at its mock until the owner picked. What remains is the owner's walk (AC-16).
 
 | Slice | Requirements | Status |
 | --- | --- | --- |
 | S1 keyboard safety | LBX-1 to LBX-5 | Done (`138f2bda`), owner walk pending |
 | S2 lost capabilities | LBX-6, LBX-7 | Done (`1d3d9ada`), owner walk pending |
 | S3 copy and polish | LBX-8 to LBX-13 | Done (`e3b5f7a3` and the floating-list follow-up), owner walk pending |
-| S4 visuals | LBX-14 to LBX-16 | In progress: mock picked (C, 3a), build approved (LUX-18) |
+| S4 visuals | LBX-14 to LBX-16 | Done (mock picked C and 3a, built per LUX-18), owner walk pending |
 
 ## Forks
 

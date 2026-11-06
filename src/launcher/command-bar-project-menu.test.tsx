@@ -33,7 +33,6 @@ function setup(over: Partial<Parameters<typeof CommandBarProjectMenu>[0]> = {}) 
     openFolderKeys: ["⌘", "O"],
     onPick: vi.fn(),
     onOpenFolder: vi.fn(),
-    onNewWorktree: vi.fn(),
     onClose: vi.fn(),
     ...over,
   };
@@ -66,16 +65,15 @@ describe("CommandBarProjectMenu", () => {
     await view.unmount();
   });
 
-  it("lists every project in order, then a separator, then the two fixed actions", async () => {
+  it("lists every project in order, then a separator, then Open folder (LBX-16)", async () => {
     const view = await mount(<CommandBarProjectMenu {...setup()} />);
     expect(options().map(name)).toEqual(PROJECTS.map((p) => p.name));
     const list = document.querySelector('[role="listbox"]') as HTMLElement;
     const rule = document.querySelector('[role="separator"]') as HTMLElement;
     const actions = [...document.querySelectorAll<HTMLElement>(".command-bar-menu__action")];
-    expect(actions.map((action) => action.textContent)).toEqual([
-      "Open folder…⌘O",
-      "New worktree…",
-    ]);
+    // Checkouts and New worktree… live in the branch zone's menu now.
+    expect(actions.map((action) => action.textContent)).toEqual(["Open folder…⌘O"]);
+    expect(document.querySelector("[data-checkout]")).toBeNull();
     const follows = (a: Element, b: Element) =>
       Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
     expect(follows(list, rule)).toBe(true);
@@ -144,19 +142,15 @@ describe("CommandBarProjectMenu", () => {
     await view.unmount();
   });
 
-  it("runs the fixed actions from their buttons without picking a row", async () => {
+  it("runs Open folder from its button without picking a row", async () => {
     const props = setup();
     const view = await mount(<CommandBarProjectMenu {...props} />);
-    const [folder, worktree] = [
-      ...document.querySelectorAll<HTMLElement>(".command-bar-menu__action"),
-    ];
+    const [folder] = [...document.querySelectorAll<HTMLElement>(".command-bar-menu__action")];
     // Enter on an action is that button's press, not the highlighted row's pick.
     await press(folder, { key: "Enter" });
     expect(props.onPick).not.toHaveBeenCalled();
     await click(folder);
-    await click(worktree);
     expect(props.onOpenFolder).toHaveBeenCalledTimes(1);
-    expect(props.onNewWorktree).toHaveBeenCalledTimes(1);
     await view.unmount();
   });
 

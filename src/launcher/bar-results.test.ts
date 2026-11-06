@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { AgentOption } from "../lib/agent-catalog";
-import { buildBarResults, isPlausibleBranchName, type BarResultsInput } from "./bar-results";
+import {
+  buildBarResults,
+  groupLabels,
+  isPlausibleBranchName,
+  type BarResultsInput,
+} from "./bar-results";
 import { BAR_SCOPE_ORDER } from "./bar-scopes";
 
 const agent = (id: string, label: string): AgentOption => ({
@@ -138,5 +143,37 @@ describe("worktree rows: status and bulk clean-up (LW-6)", () => {
 
   it("is not offered while a filter is typed", () => {
     expect(buildBarResults({ ...input, query: "a" }).some((r) => r.kind === "cleanup")).toBe(false);
+  });
+});
+
+describe("groupLabels (LBX-15)", () => {
+  it("names each group once when two or more groups are mixed", () => {
+    const rows = buildBarResults({ ...base, query: "deck" });
+    const labels = groupLabels(rows);
+    const shown = labels.filter((label) => label !== null);
+    expect(shown.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(shown).size).toBe(shown.length);
+    // Each label sits on the first row of its group.
+    labels.forEach((label, at) => {
+      if (label !== null && at > 0) expect(labels.slice(0, at)).not.toContain(label);
+    });
+  });
+
+  it("names nothing when the list holds one group, a create row included", () => {
+    const rows = buildBarResults({
+      ...base,
+      query: "fresh-name",
+      scopes: ["worktrees"],
+      explicitScope: true,
+    });
+    expect(rows.map((row) => row.kind)).toEqual(["create-worktree"]);
+    expect(groupLabels(rows)).toEqual([null]);
+    const agentsOnly = buildBarResults({
+      ...base,
+      query: "cod",
+      scopes: ["agents"],
+      explicitScope: true,
+    });
+    expect(groupLabels(agentsOnly).every((label) => label === null)).toBe(true);
   });
 });

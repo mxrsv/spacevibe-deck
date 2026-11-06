@@ -346,17 +346,23 @@ describe("CommandBar project menu", () => {
     await view.unmount();
   });
 
-  it("runs Open folder and New worktree from the menu", async () => {
+  it("runs Open folder from the menu", async () => {
     const p = props();
     const view = await mount(<CommandBar {...p} />);
     await click(projectChip());
     const actions = [...document.querySelectorAll<HTMLElement>(".command-bar-menu__action")];
+    expect(actions.map((action) => action.textContent)).toEqual(["Open folder…⌘O"]);
     await click(actions[0]);
     expect(p.onOpenFolder).toHaveBeenCalledTimes(1);
     expect(search()).toBeNull();
-    await click(projectChip());
-    await click(document.querySelectorAll<HTMLElement>(".command-bar-menu__action")[1]);
-    expect(p.onNewWorktree).toHaveBeenCalledTimes(1);
+    await view.unmount();
+  });
+
+  // LBX-16: a project that is not a repository has no checkouts, so its chip has one zone.
+  it("has no branch zone for a project that is not a repository", async () => {
+    const view = await mount(<CommandBar {...props()} />);
+    expect(document.querySelector(".command-bar__checkout")).toBeNull();
+    expect(document.querySelector(".command-bar__target")?.hasAttribute("data-split")).toBe(false);
     await view.unmount();
   });
 });

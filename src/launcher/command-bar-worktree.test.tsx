@@ -83,7 +83,10 @@ const kinds = (): string[] =>
   [...document.querySelectorAll<HTMLElement>(".command-bar__hit")].map(
     (el) => el.dataset.kind ?? "",
   );
-const chipText = (): string => document.querySelector(".command-bar__project")?.textContent ?? "";
+// LBX-16: the chip is two zones, the project and the checkout; read both.
+const chipText = (): string => document.querySelector(".command-bar__target")?.textContent ?? "";
+const checkoutZone = (): HTMLElement =>
+  document.querySelector(".command-bar__checkout") as HTMLElement;
 const destination = (): string =>
   document.querySelector(".command-bar__destination")?.textContent ?? "";
 const runButton = (): HTMLElement =>
@@ -323,7 +326,7 @@ describe("CommandBar worktree surface", () => {
     await click(scope("Worktrees"));
     await type("feat-new");
     await press(filter(), { key: "Enter" });
-    await click(document.querySelector(".command-bar__project") as HTMLElement);
+    await click(checkoutZone());
     await settle();
     const createOnly = [
       ...document.querySelectorAll<HTMLElement>(".command-bar-menu__action"),
@@ -361,12 +364,14 @@ describe("CommandBar worktree surface", () => {
     await view.unmount();
   });
 
-  it("the chip menu lists checkouts tagged worktree and New worktree… focuses the filter", async () => {
+  it("the branch zone lists checkouts tagged worktree and New worktree… focuses the filter", async () => {
     const view = await mount(<CommandBar {...props()} />);
-    await click(document.querySelector(".command-bar__project") as HTMLElement);
+    await click(checkoutZone());
     await settle();
-    const items = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    const items = [...document.querySelectorAll<HTMLElement>('[role="menuitem"][data-checkout]')];
     expect(items.map((el) => el.textContent)).toEqual(["main", "feat-a1worktree"]);
+    // The current checkout holds the focus, so the arrows start from it.
+    expect(document.activeElement).toBe(items[0]);
     const actions = [...document.querySelectorAll<HTMLElement>(".command-bar-menu__action")];
     await click(actions.find((el) => el.textContent?.includes("New worktree")) as HTMLElement);
     expect(document.querySelector(".command-bar-menu")).toBeNull();
@@ -380,6 +385,52 @@ describe("CommandBar worktree surface", () => {
     );
     await click(scope("Worktrees"));
     expect(kinds()).toEqual([]);
+    await view.unmount();
+  });
+
+  it("walks the checkout menu with the arrows, and Escape hands the focus back to its zone", async () => {
+    const view = await mount(<CommandBar {...props()} />);
+    await click(checkoutZone());
+    await settle();
+    const rows = [...document.querySelectorAll<HTMLElement>("[data-checkout]")];
+    expect(document.activeElement).toBe(rows[0]);
+    await press(rows[0], { key: "ArrowDown" });
+    expect(document.activeElement).toBe(rows[1]);
+    await press(rows[1], { key: "Escape" });
+    expect(document.querySelector(".command-bar-menu")).toBeNull();
+    expect(document.activeElement).toBe(checkoutZone());
+    await view.unmount();
+  });
+
+  // LBX-15: a merged list names its groups once each; a single-group list names none.
+  it("labels each group of a merged list, and no group of a single one", async () => {
+    const view = await mount(<CommandBar {...props()} />);
+    const labels = (): string[] =>
+      [...document.querySelectorAll(".command-bar__group")].map((el) => el.textContent ?? "");
+    await type("a");
+    expect(labels()).toEqual(["Agents", "Worktrees", "Branches"]);
+    await type("");
+    await click(scope("Worktrees"));
+    expect(kinds()).toEqual(["worktree", "worktree"]);
+    expect(labels()).toEqual([]);
+    await view.unmount();
+  });
+
+  // LBX-14: one glyph per concept: the Worktrees scope, a worktree result and a checkout row
+  // draw the same one, and the Branches scope another.
+  it("draws a worktree with one glyph everywhere in the bar", async () => {
+    const view = await mount(<CommandBar {...props()} />);
+    const glyph = (el: Element | null | undefined): string =>
+      el?.querySelector("svg")?.innerHTML ?? "missing";
+    await click(scope("Worktrees"));
+    const result = document.querySelector('.command-bar__hit[data-kind="worktree"]');
+    expect(glyph(result)).toBe(glyph(scope("Worktrees")));
+    await click(scope("Worktrees"));
+    await click(checkoutZone());
+    await settle();
+    const checkoutRow = document.querySelector("[data-checkout]");
+    expect(glyph(checkoutRow)).toBe(glyph(scope("Worktrees")));
+    expect(glyph(scope("Branches"))).not.toBe(glyph(scope("Worktrees")));
     await view.unmount();
   });
 });

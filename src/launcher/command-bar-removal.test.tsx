@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { WorktreeRemoveErrorCode } from "../host/worktree-host";
 import type { AgentOption } from "../lib/agent-catalog";
 import type { LaunchCommandChoices } from "../lib/launch-command";
-import { click, mount, press, settle } from "../ui/controls/preset-test-kit";
+import { click, mount, press, settle, waitUntil } from "../ui/controls/preset-test-kit";
 import { CommandBar, type CommandBarProps } from "./command-bar";
 import type { BarWorktreeHost } from "./use-bar-worktrees";
 
@@ -369,7 +369,7 @@ describe("Clean up merged (LW-6)", () => {
   });
 });
 
-describe("removal from the chip menu (LW-6)", () => {
+describe("removal from the branch zone's menu (LW-6, LBX-16)", () => {
   const checkout = (label: string): HTMLElement =>
     [...document.querySelectorAll<HTMLElement>('[role="menuitem"][data-checkout]')].find((el) =>
       el.textContent?.startsWith(label),
@@ -378,7 +378,7 @@ describe("removal from the chip menu (LW-6)", () => {
   it("shows status marks, confirms inline on ⌫ and removes without force", async () => {
     const h = host([MAIN, WIP]);
     const view = await mount(<CommandBar {...props(h.value)} />);
-    await click(document.querySelector(".command-bar__project") as HTMLElement);
+    await click(document.querySelector(".command-bar__checkout") as HTMLElement);
     expect(checkout("wip").querySelector('[aria-label="3 uncommitted files"]')).not.toBeNull();
     await press(checkout("wip"), { key: "Backspace" });
     expect(confirmGroup()?.textContent).toContain("Git will refuse while 3 files are uncommitted.");
@@ -392,10 +392,62 @@ describe("removal from the chip menu (LW-6)", () => {
   it("does not start on the main checkout", async () => {
     const h = host([MAIN, DONE_A]);
     const view = await mount(<CommandBar {...props(h.value)} />);
-    await click(document.querySelector(".command-bar__project") as HTMLElement);
+    await click(document.querySelector(".command-bar__checkout") as HTMLElement);
     await press(checkout("main"), { key: "Backspace" });
     expect(confirmGroup()).toBeNull();
     expect(h.removeSpy).not.toHaveBeenCalled();
+    await view.unmount();
+  });
+
+  // LBX-16, DL-21.11: one ⋯ per linked worktree; its menu holds the removal.
+  const more = (label: string): HTMLElement | null =>
+    document.querySelector<HTMLElement>(`button[aria-label="More actions for ${label}"]`);
+  const removeEntry = (): HTMLElement | undefined =>
+    [...document.querySelectorAll<HTMLElement>('[data-slot="dropdown-menu-item"]')].find((el) =>
+      el.textContent?.includes("Remove worktree…"),
+    );
+  /** A real activation: Base UI answers the click a press produces, then settles its timers. */
+  async function activate(element: HTMLElement | null | undefined): Promise<void> {
+    await act(async () => {
+      element?.click();
+    });
+    await settle(50);
+  }
+
+  it("a linked worktree's ⋯ opens Remove worktree…, which starts the inline confirm", async () => {
+    const h = host([MAIN, DONE_A]);
+    const view = await mount(<CommandBar {...props(h.value)} />);
+    await click(document.querySelector(".command-bar__checkout") as HTMLElement);
+    expect(more("main")).toBeNull();
+    await activate(more("done-a"));
+    await waitUntil(() => removeEntry() !== undefined);
+    await activate(removeEntry());
+    await waitUntil(() => confirmGroup() !== null);
+    expect(confirmGroup()?.textContent).toContain("Remove done-a?");
+    expect(h.removeSpy).not.toHaveBeenCalled();
+    await view.unmount();
+  });
+
+  it("a right-click on the row opens the same menu", async () => {
+    const h = host([MAIN, DONE_A]);
+    const view = await mount(<CommandBar {...props(h.value)} />);
+    await click(document.querySelector(".command-bar__checkout") as HTMLElement);
+    let cancelled = false;
+    await act(async () => {
+      const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+      checkout("done-a").dispatchEvent(event);
+      cancelled = event.defaultPrevented;
+    });
+    await waitUntil(() => removeEntry() !== undefined);
+    expect(cancelled).toBe(true);
+    // The main checkout has no menu: its right-click stays the platform's.
+    let mainCancelled = true;
+    await act(async () => {
+      const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+      checkout("main").dispatchEvent(event);
+      mainCancelled = event.defaultPrevented;
+    });
+    expect(mainCancelled).toBe(false);
     await view.unmount();
   });
 });
