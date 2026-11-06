@@ -51,8 +51,9 @@
   background: var(--sidebar-bg);
   box-shadow: inset 0 0 0 1px var(--control-frame);
 }
-/* Over a live space the panel takes the rail's step, so the bar and the hits sink one step. */
-.command-bar--floating :is(.command-bar__bar, .command-bar__hits) {
+/* Over a live space the panel takes the rail's step, so the bar sinks one step. The result list
+   keeps the popover ground whatever it floats over (DL-3.8). */
+.command-bar--floating .command-bar__bar {
   background: var(--command-bar-chip);
 }
 .command-bar__bar:focus-within {
@@ -138,9 +139,10 @@
   opacity: 0.7;
 }
 
-/* The result list (LBX-9): it drops over the chips and the destination line like the project
-   menu, instead of pushing them down, and caps at the menu's 6.5 rows with its own scroll. It sits
-   under the menu's layer so an open menu stays on top. */
+/* The result list (LBX-9): it drops over the chips and the destination line instead of pushing
+   them down, and scrolls past about 6.5 rows. Being a floating list, it takes the popover ground
+   (DL-3.8) and `MENU_ROW_SIZE` rows (DL-20.9, set in `command-bar-results.tsx`). It sits under the
+   project menu's layer so an open menu stays on top. */
 .command-bar__hits {
   position: absolute;
   z-index: 4;
@@ -149,13 +151,13 @@
   left: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  max-height: var(--command-bar-list);
-  padding: 4px;
+  gap: var(--space-list);
+  max-height: calc((var(--row-28) + var(--space-list)) * 6.5 + var(--space-8));
+  padding: var(--space-4);
   overflow-y: auto;
   overscroll-behavior: contain;
   border-radius: var(--radius-surface);
-  background: var(--sidebar-bg);
+  background: var(--popover-bg);
   box-shadow: var(--elev-1);
   scrollbar-width: thin;
   scrollbar-color: color-mix(in oklch, var(--foreground) 18%, transparent) transparent;
@@ -166,9 +168,6 @@
 }
 .command-bar__hit {
   justify-content: flex-start;
-  gap: 10px;
-  height: 36px;
-  padding: 0 10px;
 }
 .command-bar__hit[data-highlighted] {
   background: color-mix(in oklch, var(--foreground) 6%, transparent);
@@ -181,8 +180,8 @@
   white-space: nowrap;
 }
 .command-bar__hit-glyph {
-  width: var(--icon-16);
-  height: var(--icon-16);
+  width: var(--icon-14);
+  height: var(--icon-14);
   flex: none;
 }
 .command-bar__hit-age {

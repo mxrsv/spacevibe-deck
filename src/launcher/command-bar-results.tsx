@@ -1,6 +1,7 @@
 import { Fragment } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 import { GitBranchIcon, GitForkIcon } from "@hugeicons/core-free-icons";
+import { MENU_ROW_SIZE } from "../ui/blocks/recipe-classes";
 import { AgentGlyph } from "../ui/controls/agent-glyph";
 import { Button } from "../ui/controls/button";
 import { DeckIcon, GLYPH_ROW } from "../ui/controls/deck-icon";
@@ -120,10 +121,12 @@ export function CommandBarResults({
             <Button
               id={barRowId(row)}
               variant="ghost"
+              size="sm"
               role="option"
               aria-selected={at === highlighted}
               tabIndex={-1}
-              className="command-bar__hit"
+              // DL-20.9: a floating list's row is the menu's row size.
+              className={`command-bar__hit ${MENU_ROW_SIZE}`}
               data-kind={row.kind}
               data-highlighted={at === highlighted ? "" : undefined}
               onMouseMove={() => onHighlight(at)}

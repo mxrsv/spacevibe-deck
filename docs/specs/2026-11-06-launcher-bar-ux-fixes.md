@@ -63,7 +63,9 @@ one glyph means two things, and one chip menu holds four jobs.
   tooltip reads `Type a branch name`. The field's accessible name follows the placeholder.
   (LUX-5)
 - **LBX-9 Results overlay.** The result list sits over the chips and destination line instead of
-  pushing them down, is at most about 6.5 rows tall, and scrolls inside itself. (LUX-9a)
+  pushing them down, is at most about 6.5 rows tall, and scrolls inside itself. Floating, it is a
+  floating list under today's invariants: the popover ground (DL-3.8) and 28-high `MENU_ROW_SIZE`
+  rows with meta text and a 14 glyph (DL-20.9). (LUX-9a)
 - **LBX-10 No `+` in the bar.** The bar's `Create only` button goes; the chip menu's `Create only`
   row stays. (LUX-9b)
 - **LBX-11 Scopes lock while pending.** The four scope icons are disabled while a launch or a
@@ -137,10 +139,10 @@ without asking again; S4 stops at its mock.
 
 | Slice | Requirements | Status |
 | --- | --- | --- |
-| S1 keyboard safety | LBX-1 to LBX-5 | Not started |
-| S2 lost capabilities | LBX-6, LBX-7 | Not started |
-| S3 copy and polish | LBX-8 to LBX-13 | Not started |
-| S4 visuals | LBX-14 to LBX-16 | Mock first |
+| S1 keyboard safety | LBX-1 to LBX-5 | Done (`138f2bda`), owner walk pending |
+| S2 lost capabilities | LBX-6, LBX-7 | Done (`1d3d9ada`), owner walk pending |
+| S3 copy and polish | LBX-8 to LBX-13 | Done (`e3b5f7a3` and the floating-list follow-up), owner walk pending |
+| S4 visuals | LBX-14 to LBX-16 | Mock first; its code is a fork (DL-20.9, DL-21.10, DL-21.11) that needs the owner's yes |
 
 ## Forks
 

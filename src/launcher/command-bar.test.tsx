@@ -499,6 +499,12 @@ describe("CommandBar missing agents (LBX-7)", () => {
     await type(filter(), "de");
     const hits = document.querySelector(".command-bar__hits");
     expect(hits?.parentElement?.classList.contains("command-bar__bar")).toBe(true);
+    // DL-20.9: a floating list's rows are the menu's size; the button's own 14px text must not win.
+    const row = document.querySelector(".command-bar__hit") as HTMLElement;
+    expect(row.classList.contains("h-(--row-28)")).toBe(true);
+    expect(row.classList.contains("text-(length:--type-meta)")).toBe(true);
+    expect(row.classList.contains("text-sm")).toBe(false);
+    expect(row.classList.contains("h-7")).toBe(false);
     await view.unmount();
   });
 
