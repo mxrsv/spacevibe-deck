@@ -168,6 +168,9 @@
 }
 .command-bar__hit {
   justify-content: flex-start;
+  /* A list row reads at the regular weight, as the menus' rows do; the button's semibold is for
+     controls. */
+  font-weight: 400;
 }
 .command-bar__hit[data-highlighted] {
   background: color-mix(in oklch, var(--foreground) 6%, transparent);

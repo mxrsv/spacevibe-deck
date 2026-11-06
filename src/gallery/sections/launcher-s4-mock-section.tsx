@@ -15,7 +15,9 @@ import {
   Search01Icon,
   Tick02Icon,
 } from "@hugeicons/core-free-icons";
+import type { AgentOption } from "../../lib/agent-catalog";
 import type { BarWorktreeStatus } from "../../launcher/bar-results";
+import { CommandBar } from "../../launcher/command-bar";
 import { CommandBarProjectLogo } from "../../launcher/command-bar-project-logo";
 import { WorktreeStatusMarks } from "../../launcher/command-bar-status-marks";
 import { DECK_DARK_ID, getTheme } from "../../settings/themes";
@@ -41,6 +43,17 @@ import "./launcher-s4-mock-section.css";
 
 const THEME_IDS = ["graphite", DECK_DARK_ID] as const;
 const PROJECT = "/work/spacevibe-deck";
+const NOOP = (): void => {};
+const TODAY_AGENTS: readonly AgentOption[] = [
+  ["claude", "Claude Code"],
+  ["codex", "Codex"],
+  ["gemini", "Gemini CLI"],
+  ["opencode", "OpenCode"],
+  ["amp", "Amp"],
+].map(([id, label]) => ({ id, label, detail: id, missing: false }));
+const TODAY_COMMANDS = Object.fromEntries(
+  TODAY_AGENTS.map((a) => [a.id, { default: a.id, commands: [a.id] }] as const),
+);
 
 interface GlyphPair {
   readonly id: string;
@@ -53,14 +66,20 @@ const PAIRS: readonly GlyphPair[] = [
   { id: "a", label: "A · today: fork / branch", worktree: GitForkIcon, branch: GitBranchIcon },
   {
     id: "b",
-    label: "B · folder with git / branch (recommended: a worktree is a folder on disk)",
+    label:
+      "B · folder with git / branch (a worktree is a folder, but it sits beside Projects' folder)",
     worktree: FolderGitIcon,
     branch: GitBranchIcon,
   },
-  { id: "c", label: "C · stacked layers / branch", worktree: Layers01Icon, branch: GitBranchIcon },
+  {
+    id: "c",
+    label: "C · stacked layers / branch (recommended: unlike both neighbours at 16px)",
+    worktree: Layers01Icon,
+    branch: GitBranchIcon,
+  },
 ];
 /** The pair the other frames draw with: the recommended one. */
-const PICK = PAIRS[1];
+const PICK = PAIRS[2];
 
 interface Checkout {
   readonly label: string;
@@ -358,6 +377,21 @@ function Scene({ themeId }: { themeId: string }) {
   const key = (state: string): string => `s4-${themeId}-${state}`;
   return (
     <ThemeScope themeId={themeId}>
+      <Case id={key("today")} label="0 · today: the shipping CommandBar, for comparison">
+        <CommandBar
+          projects={[{ path: PROJECT, name: "spacevibe-deck", branch: "main", age: null }]}
+          currentPath={PROJECT}
+          agents={TODAY_AGENTS}
+          commands={TODAY_COMMANDS}
+          defaultPick={["claude"]}
+          active={false}
+          onRun={NOOP}
+          onPickProject={NOOP}
+          onOpenFolder={NOOP}
+          onClone={NOOP}
+          onRetry={NOOP}
+        />
+      </Case>
       <Case id={key("glyphs")} label="1 · Worktrees / Branches glyph pairs (pick one)">
         <div class="gx-s4-pairs">
           {PAIRS.map((pair) => (
