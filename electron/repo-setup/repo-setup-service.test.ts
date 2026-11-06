@@ -227,3 +227,38 @@ describe("shared files", () => {
     expect(fs.existsSync(path.join(worktree, "secret"))).toBe(false);
   });
 });
+
+describe("shared files limits and confinement", () => {
+  it("refuses a pattern that matches too many files, and skips node_modules", async () => {
+    fs.mkdirSync(path.join(root, "many"));
+    for (let i = 0; i < 501; i += 1) fs.writeFileSync(path.join(root, "many", `f${i}`), "x");
+    fs.mkdirSync(path.join(root, "node_modules"));
+    fs.writeFileSync(path.join(root, "node_modules", "dep.js"), "x");
+    writeConfig({ sharedFiles: ["many/*", "node_modules/*"] });
+    const { copy } = await service().prepare(input());
+    expect(copy.copied).toEqual([]);
+    expect(copy.refused.map((r) => r.pattern)).toEqual(["many/*"]);
+    expect(fs.existsSync(path.join(worktree, "node_modules"))).toBe(false);
+  });
+
+  it("refuses a file larger than 5 MB", async () => {
+    fs.writeFileSync(path.join(root, ".env.big"), Buffer.alloc(5 * 1024 * 1024 + 1));
+    writeConfig({ sharedFiles: [".env.big"] });
+    const { copy } = await service().prepare(input());
+    expect(copy.copied).toEqual([]);
+    expect(copy.refused[0]?.reason).toContain("5 MB");
+  });
+
+  it("[sec] creates no directory outside the worktree through a symlink it tracks", async () => {
+    const outside = path.join(base, "outside");
+    fs.mkdirSync(outside);
+    fs.symlinkSync(outside, path.join(worktree, "link"));
+    fs.mkdirSync(path.join(root, "link"), { recursive: true });
+    fs.mkdirSync(path.join(root, "link", "x"));
+    fs.writeFileSync(path.join(root, "link", "x", "file"), "s");
+    writeConfig({ sharedFiles: ["link/x/file"] });
+    const { copy } = await service().prepare(input());
+    expect(copy.copied).toEqual([]);
+    expect(fs.readdirSync(outside)).toEqual([]);
+  });
+});

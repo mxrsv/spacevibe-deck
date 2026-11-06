@@ -493,7 +493,13 @@ ipcMain.handle(CHANNELS.spawnShell, async (event, payload: unknown) => {
         emitTo(windowLabel, EVENTS.repoSetupFinished, outcome);
     },
   });
-  return pty.spawn(label, options, setup);
+  try {
+    return pty.spawn(label, options, setup);
+  } catch (error) {
+    // The token is spent and the outcome says "running": settle it as failed instead.
+    setup.onExit(undefined);
+    throw error;
+  }
 });
 ipcMain.handle(CHANNELS.writePty, (event, { id, data }) => pty.write(labelOf(event), id, data));
 ipcMain.handle(CHANNELS.resizePty, (event, payload: unknown) => {

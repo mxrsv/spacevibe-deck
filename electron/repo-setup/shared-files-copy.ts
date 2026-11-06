@@ -22,6 +22,27 @@ export interface CopyReport {
   readonly notIgnored: readonly string[];
 }
 
+/** A repo's own list must not turn a new worktree into a copy of the disk (a match-everything glob). */
+export const MAX_PATTERNS = 64;
+export const MAX_MATCHES = 500;
+export const MAX_FILE_BYTES = 5 * 1024 * 1024;
+const SKIPPED_DIRECTORIES = new Set([".git", "node_modules"]);
+
+/** The nearest ancestor of `directory` that exists, so confinement is checked before any mkdir. */
+async function nearestExisting(directory: string): Promise<string> {
+  let current = directory;
+  for (;;) {
+    try {
+      await fs.lstat(current);
+      return current;
+    } catch {
+      const parent = path.dirname(current);
+      if (parent === current) return current;
+      current = parent;
+    }
+  }
+}
+
 export const EMPTY_COPY_REPORT: CopyReport = {
   copied: [],
   existing: [],
@@ -50,15 +71,27 @@ export async function copySharedFiles(input: {
   const existing: string[] = [];
   const refused: { pattern: string; reason: string }[] = [];
 
-  for (const pattern of patterns) {
+  for (const [index, pattern] of patterns.entries()) {
+    if (index >= MAX_PATTERNS) {
+      refused.push({ pattern, reason: `only the first ${MAX_PATTERNS} entries are used` });
+      continue;
+    }
     const problem = patternProblem(pattern);
     if (problem !== null) {
       refused.push({ pattern, reason: problem });
       continue;
     }
     const matches: string[] = [];
-    for await (const match of fs.glob(pattern, { cwd: root, exclude: (name) => name === ".git" })) {
+    for await (const match of fs.glob(pattern, {
+      cwd: root,
+      exclude: (name) => SKIPPED_DIRECTORIES.has(name),
+    })) {
       matches.push(match);
+      if (matches.length > MAX_MATCHES) break;
+    }
+    if (matches.length > MAX_MATCHES) {
+      refused.push({ pattern, reason: `matches more than ${MAX_MATCHES} files` });
+      continue;
     }
     for (const relative of matches.sort()) {
       const source = resolveInsideRoot(root, path.join(root, relative));
@@ -66,9 +99,27 @@ export async function copySharedFiles(input: {
         refused.push({ pattern: relative, reason: "resolves outside the repository" });
         continue;
       }
-      if (!(await fs.stat(source)).isFile()) continue;
+      let size: number;
+      try {
+        const info = await fs.stat(source);
+        if (!info.isFile()) continue;
+        size = info.size;
+      } catch {
+        refused.push({ pattern: relative, reason: "could not be read" });
+        continue;
+      }
+      if (size > MAX_FILE_BYTES) {
+        refused.push({ pattern: relative, reason: "is larger than 5 MB" });
+        continue;
+      }
       const destination = path.join(worktree, relative);
       if (!isInside(worktree, destination)) {
+        refused.push({ pattern: relative, reason: "resolves outside the worktree" });
+        continue;
+      }
+      // Checked BEFORE mkdir: a tracked symlink in the worktree must not let `mkdir -p` build
+      // directories outside it.
+      if (resolveInsideRoot(worktree, await nearestExisting(path.dirname(destination))) === null) {
         refused.push({ pattern: relative, reason: "resolves outside the worktree" });
         continue;
       }
