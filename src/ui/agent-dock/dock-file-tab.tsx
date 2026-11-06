@@ -110,7 +110,7 @@ export function DockFileTab({
           nativeButton={false}
           render={<span aria-hidden="true" className="pointer-events-none absolute inset-0" />}
         />
-        <DropdownMenuContent className="min-w-44">
+        <DropdownMenuContent>
           <DropdownMenuItem onClick={() => run("one")}>Close</DropdownMenuItem>
           <DropdownMenuItem disabled={paths.length < 2} onClick={() => run("others")}>
             Close others

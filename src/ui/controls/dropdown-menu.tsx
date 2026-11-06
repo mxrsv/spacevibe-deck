@@ -16,7 +16,7 @@ const MENU_SURFACE =
 
 /** RCP-21: a menu row is 32, padded 8, with its 16 glyph 8 from its label. */
 const MENU_ROW =
-  "relative flex h-(--row-32) shrink-0 items-center gap-2 rounded-(--radius-control) px-(--space-pad-row) text-sm text-(--text-primary) outline-hidden transition-colors duration-(--duration) select-none focus:bg-(--state-hover-bg) data-highlighted:bg-(--state-hover-bg) data-disabled:pointer-events-none data-disabled:opacity-(--state-disabled-opacity) [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:text-(--text-muted) [&_svg:not([class*='size-'])]:size-(--icon-16)";
+  "relative flex h-(--row-32) shrink-0 items-center gap-2 whitespace-nowrap rounded-(--radius-control) px-(--space-pad-row) text-sm text-(--text-primary) outline-hidden transition-colors duration-(--duration) select-none focus:bg-(--state-hover-bg) data-highlighted:bg-(--state-hover-bg) data-disabled:pointer-events-none data-disabled:opacity-(--state-disabled-opacity) [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:text-(--text-muted) [&_svg:not([class*='size-'])]:size-(--icon-16)";
 
 function DropdownMenu({ ...props }: Omit<MenuPrimitive.Root.Props, "ref">) {
   return <MenuPrimitive.Root data-slot="dropdown-menu" {...props} />;
@@ -57,7 +57,7 @@ const DropdownMenuContent = withRef(function DropdownMenuContent({
           data-slot="dropdown-menu-content"
           className={() =>
             cn(
-              `z-50 max-h-(--available-height) w-(--anchor-width) min-w-32 origin-(--transform-origin) overflow-x-hidden overflow-y-auto outline-none ${MENU_SURFACE}`,
+              `z-50 max-h-(--available-height) w-max min-w-(--menu-min-w) max-w-(--menu-max-w) origin-(--transform-origin) overflow-x-hidden overflow-y-auto outline-none ${MENU_SURFACE}`,
               className,
             )
           }
@@ -156,7 +156,7 @@ const DropdownMenuSubContent = withRef(function DropdownMenuSubContent({
   return (
     <DropdownMenuContent
       data-slot="dropdown-menu-sub-content"
-      className={cn(`w-auto min-w-32 ${MENU_SURFACE}`, className)}
+      className={cn(`w-max min-w-(--menu-min-w) max-w-(--menu-max-w) ${MENU_SURFACE}`, className)}
       align={align}
       alignOffset={alignOffset}
       side={side}

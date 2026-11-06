@@ -127,12 +127,7 @@ export function ProjectRailFooter({ usage, ...tools }: ProjectRailFooterProps) {
               <span className="@max-[15rem]:hidden">Tools</span>
               <DeckIcon icon={ArrowDown01Icon} />
             </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="end"
-              side="top"
-              className="min-w-52"
-              finalFocus={() => !chosen.current}
-            >
+            <DropdownMenuContent align="end" side="top" finalFocus={() => !chosen.current}>
               <RailPopupGuard />
               {menu.map(({ id, item }) => {
                 const reason = unavailableReason(item);

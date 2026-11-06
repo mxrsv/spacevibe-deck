@@ -468,11 +468,11 @@ describe('the "+" menu with the stage launcher on', () => {
     await activate(trigger("New"));
     expect(menuLabels()).toEqual([
       "New agent",
-      "Open folder…",
-      "Clone repository…",
-      "New worktree…",
-      "Create workspace…",
-      "Resume a session…",
+      "Open folder",
+      "Clone repository",
+      "New worktree",
+      "Create workspace",
+      "Resume a session",
     ]);
     await closeMenu();
   });
@@ -483,14 +483,14 @@ describe('the "+" menu with the stage launcher on', () => {
     await settle();
 
     await activate(trigger("New"));
-    expect(menuLabels()).not.toContain("Resume a session…");
+    expect(menuLabels()).not.toContain("Resume a session");
     await closeMenu();
   });
 
   it.each([
-    ["Clone repository…", "clone"],
-    ["Create workspace…", "create"],
-    ["Resume a session…", "sessions"],
+    ["Clone repository", "clone"],
+    ["Create workspace", "create"],
+    ["Resume a session", "sessions"],
   ] as const)("%s opens its form in the stage", async (label, kind) => {
     mount();
     await settle();
@@ -507,7 +507,7 @@ describe('the "+" menu with the stage launcher on', () => {
     await settle();
 
     await activate(trigger("New"));
-    await pick("Open folder…");
+    await pick("Open folder");
 
     expect(addFolderToRail).toHaveBeenCalledOnce();
     expect(stageForm.value).toBeNull();
@@ -519,7 +519,7 @@ describe('the "+" menu with the stage launcher on', () => {
     await settle();
 
     await activate(trigger("New"));
-    await pick("New worktree…");
+    await pick("New worktree");
     await waitUntil(() => launcherWorktreeRequest.value !== null);
 
     expect(document.body.querySelector('form[aria-label="New worktree"]')).toBeNull();

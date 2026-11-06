@@ -103,7 +103,7 @@ function HeaderActionMenu({ paneId }: { paneId: number }) {
       >
         <DeckIcon icon={MoreHorizontalIcon} size={14} />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-52">
+      <DropdownMenuContent align="end">
         {HEADER_ACTIONS.map((action) => (
           <DropdownMenuItem key={action.id} onClick={() => action.run(paneId)}>
             <DeckIcon icon={action.icon} size={16} />

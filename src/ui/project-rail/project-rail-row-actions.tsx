@@ -127,7 +127,7 @@ export function ProjectRailRowActions({
         >
           <DeckIcon icon={MoreHorizontalIcon} />
         </Tip>
-        <DropdownMenuContent align="end" className="min-w-44">
+        <DropdownMenuContent align="end">
           <RailPopupGuard />
           {commands.rename === undefined ? null : (
             <MenuEntry

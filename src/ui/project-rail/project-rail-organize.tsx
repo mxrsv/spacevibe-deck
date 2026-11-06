@@ -46,7 +46,7 @@ export function ProjectRailOrganize() {
       >
         <DeckIcon icon={FilterHorizontalIcon} />
       </Tip>
-      <DropdownMenuContent align="end" className="min-w-44">
+      <DropdownMenuContent align="end">
         <RailPopupGuard />
         <DropdownMenuGroup>
           <DropdownMenuLabel>Group</DropdownMenuLabel>

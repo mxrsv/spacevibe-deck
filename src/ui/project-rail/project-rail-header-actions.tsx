@@ -96,7 +96,7 @@ export function ProjectRailHeaderActions({
         >
           <DeckIcon icon={MoreHorizontalIcon} />
         </Tip>
-        <DropdownMenuContent align="end" className="min-w-40">
+        <DropdownMenuContent align="end">
           <RailPopupGuard />
           <MenuEntry icon={ArrowUp01Icon} disabled={!commands.canMoveUp} onClick={commands.moveUp}>
             Move up

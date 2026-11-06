@@ -47,7 +47,7 @@ export interface ProjectRailCreateProps {
  * menu has closed (`onNewWorktree`); `ProjectRailControls` hosts it.
  *
  * With `stageLauncher` on it also holds what the Open board held (spec LCH-8), in the mock's
- * order: Open folder…, Clone repository…, New worktree…, Create workspace…, and the session
+ * order: Open folder, Clone repository, New worktree, Create workspace, and the session
  * list. Clone, Create and the session list render in the stage (`openStageForm`).
  */
 export function ProjectRailCreate({
@@ -109,7 +109,7 @@ export function ProjectRailCreate({
         >
           <DeckIcon icon={PlusSignIcon} />
         </Tip>
-        <DropdownMenuContent align="end" className="min-w-44" finalFocus={() => !chosen.current}>
+        <DropdownMenuContent align="end" finalFocus={() => !chosen.current}>
           <RailPopupGuard />
           <MenuEntry icon={UserAdd01Icon} disabled={disabled} onClick={openAgent}>
             New agent
@@ -117,26 +117,26 @@ export function ProjectRailCreate({
           {stageLauncherEnabled() ? (
             <>
               <MenuEntry icon={FolderOpenIcon} onClick={openFolder}>
-                Open folder…
+                Open folder
               </MenuEntry>
               {cloneHostAvailable ? (
                 <MenuEntry icon={Download01Icon} onClick={() => openInStage("clone")}>
-                  Clone repository…
+                  Clone repository
                 </MenuEntry>
               ) : null}
               {worktreeHostAvailable ? (
                 <MenuEntry icon={GitBranchIcon} onClick={openWorktree}>
-                  New worktree…
+                  New worktree
                 </MenuEntry>
               ) : null}
               {workspaceCreateAvailable ? (
                 <MenuEntry icon={FolderLibraryIcon} onClick={() => openInStage("create")}>
-                  Create workspace…
+                  Create workspace
                 </MenuEntry>
               ) : null}
               {sessionsSupported.value ? (
                 <MenuEntry icon={Clock01Icon} onClick={() => openInStage("sessions")}>
-                  Resume a session…
+                  Resume a session
                 </MenuEntry>
               ) : null}
             </>

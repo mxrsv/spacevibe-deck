@@ -81,7 +81,7 @@ export function DockChangesFileMenu({
         nativeButton={false}
         render={<span aria-hidden="true" className="pointer-events-none absolute inset-0" />}
       />
-      <DropdownMenuContent className="min-w-44">
+      <DropdownMenuContent>
         {gone ? null : (
           <>
             <DropdownMenuItem onClick={() => onOpenFile(entry)}>Open</DropdownMenuItem>

@@ -298,6 +298,8 @@
   --card-bg: var(--chrome-1);
   --well-bg: color-mix(in srgb, var(--bg) 75%, black);
   --selection-bg: #40454c;
+  --menu-min-w: 14rem;
+  --menu-max-w: 20rem;
   --menu-sep: color-mix(in srgb, var(--tone) 12%, transparent);
   --panel-frame: transparent;
   --scrim-bg: color-mix(in srgb, black 55%, transparent);

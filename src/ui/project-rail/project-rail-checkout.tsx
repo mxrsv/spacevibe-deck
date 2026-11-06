@@ -17,7 +17,7 @@ import type { RailWorktreeGroup } from "../agent-rail-model";
 import { AgentGlyph } from "../controls/agent-glyph";
 import { Button } from "../controls/button";
 import { STATE_DISABLED, rowActionsGround, stateClasses } from "../blocks/recipe-classes";
-import { DeckIcon, GLYPH_FEATURE, type DeckGlyph } from "../controls/deck-icon";
+import { DeckIcon, GLYPH_INLINE, type DeckGlyph } from "../controls/deck-icon";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -140,7 +140,7 @@ export function ProjectRailCheckout({
           STATE_DISABLED,
         )}
       >
-        <DeckIcon icon={GlyphIcon} size={GLYPH_FEATURE} class="shrink-0" />
+        <DeckIcon icon={GlyphIcon} size={GLYPH_INLINE} class="shrink-0" />
         <span className="min-w-0 truncate">{line.name}</span>
         {/* The tag is a word for assistive technology only: the glyph says it to the eye. */}
         {line.tag === null ? null : <span className="sr-only">{line.tag}</span>}
@@ -173,7 +173,7 @@ export function ProjectRailCheckout({
             >
               <DeckIcon icon={MoreHorizontalIcon} />
             </Tip>
-            <DropdownMenuContent align="end" className="min-w-44">
+            <DropdownMenuContent align="end">
               <RailPopupGuard />
               <ProjectRailCheckoutRows groups={groups} />
             </DropdownMenuContent>
