@@ -99,15 +99,11 @@ export function RememberedRailRow({ row, onResume, onForget }: RememberedRailRow
                 <span className="min-w-0 truncate">{FOLDER_ONLY}</span>
               </>
             ) : null}
+            {/* The age ends the meta line, as on a live row (SR-1). */}
+            <span className={cn("ml-auto shrink-0", ROW_DATE)}>
+              <SavedAge savedAt={pane.savedAt} />
+            </span>
           </span>
-        </span>
-        <span
-          className={cn(
-            "w-(--row-end-w) shrink-0 text-right leading-(--leading-rail-line) text-(--text-faint)",
-            ROW_DATE,
-          )}
-        >
-          <SavedAge savedAt={pane.savedAt} />
         </span>
         <span className="sr-only">Resume this conversation</span>
       </button>
