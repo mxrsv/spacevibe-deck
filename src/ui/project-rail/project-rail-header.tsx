@@ -65,7 +65,7 @@ export function ProjectRailHeader({
         aria-expanded={!folded}
         onClick={onToggle}
         className={cn(
-          "flex h-(--row-28) w-full items-center gap-2 rounded-(--radius-control) px-(--space-pad-row) text-left",
+          "flex h-(--row-28) w-full items-center gap-(--space-icon-label) rounded-(--radius-control) px-(--space-pad-row) text-left",
           stateClasses(false),
         )}
       >
@@ -81,7 +81,7 @@ export function ProjectRailHeader({
           {/* A short line joins the logo to the name across the gap between them (RH-9). */}
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-full flex w-(--space-8) justify-center"
+            className="pointer-events-none absolute top-1/2 left-full flex w-(--space-icon-label) justify-center"
           >
             <span className="h-(--seam-w) w-(--space-2) bg-(--seam-split)" />
           </span>

@@ -261,9 +261,10 @@
   --space-in-lg: var(--space-8);
   --space-icon-label: var(--space-6);
   --space-pad-row: var(--space-8);
-  /* The project rail's agent rows start their logo where the workspace name starts: the header's
-     row pad, its 16 logo and the 8 between logo and name (owner, 2026-11-07; RH-20). */
-  --rail-agent-indent: calc(var(--space-pad-row) + var(--icon-16) + var(--space-8));
+  /* The project rail's agent rows are indented by the header's 16 logo and the icon-label gap
+     after it, so with their own row pad the logo starts where the workspace name does, and their
+     hover ground covers only the row (owner, 2026-11-07; RH-20). */
+  --rail-agent-indent: calc(var(--icon-16) + var(--space-icon-label));
   --space-group-sm: var(--space-12);
   --space-group-md: var(--space-16);
   --space-section: var(--space-24);

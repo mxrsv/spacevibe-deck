@@ -25,6 +25,7 @@ import { copyText } from "./project-rail-commands";
 import { MenuEntry, RailPopupGuard, REVEAL, Tip } from "./project-rail-menu-parts";
 import {
   FOLDER_ONLY,
+  ROW_ITEM,
   ROW_LAYOUT,
   ROW_LOGO,
   ROW_MAIN,
@@ -60,7 +61,7 @@ export function RememberedRailRow({ row, onResume, onForget }: RememberedRailRow
     <div
       data-rail-item={id}
       data-remembered
-      className="group/item relative"
+      className={ROW_ITEM}
       onContextMenu={(event: MouseEvent) => {
         event.preventDefault();
         focusStop(event, "[data-rail-row]");
