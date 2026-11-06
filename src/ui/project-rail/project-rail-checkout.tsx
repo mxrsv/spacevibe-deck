@@ -163,7 +163,7 @@ export function ProjectRailCheckout({
                   render={
                     <Button
                       variant="ghost"
-                      size="icon-sm"
+                      size="icon-xs"
                       tabIndex={active ? 0 : -1}
                       aria-label={`Actions for ${where}`}
                     />

@@ -54,7 +54,7 @@ export function ProjectRailHeaderActions({
         button={
           <Button
             variant="ghost"
-            size="icon-sm"
+            size="icon-xs"
             tabIndex={tabIndex}
             disabled={agentDisabled}
             aria-label={`New agent in ${name}`}
@@ -86,7 +86,7 @@ export function ProjectRailHeaderActions({
               render={
                 <Button
                   variant="ghost"
-                  size="icon-sm"
+                  size="icon-xs"
                   tabIndex={tabIndex}
                   aria-label={`${name} menu`}
                 />

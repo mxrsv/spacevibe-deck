@@ -33,11 +33,16 @@ export function stateClasses(selected: boolean): string {
 }
 
 /**
- * RCP-19: hover actions overlay a row's end on an opaque ground, the column's surface with the
- * row's own state on top, so a long title never shows through. `selected` matches the row.
+ * RCP-19: hover actions overlay a row's end on a ground that is the row's own colour, so a long
+ * title never shows through and the cluster draws no box of its own: its left edge fades in, and
+ * only the button under the pointer paints a wash. The pointer on the cluster is off the row's
+ * hit target, so the row's wash is gone then and the ground drops to the bare surface with it.
+ * `selected` matches the row.
  */
 export function rowActionsGround(selected: boolean): string {
+  const base =
+    "absolute inset-y-0 right-0 flex items-center gap-0.5 rounded-r-(--radius-control) pr-1 bg-(--ground) before:pointer-events-none before:absolute before:inset-y-0 before:right-full before:w-3 before:bg-linear-to-l before:from-(--ground) before:to-transparent";
   return selected
-    ? "absolute inset-y-0 right-0 flex items-center gap-0.5 rounded-r-(--radius-control) px-1 bg-(--tab-active-bg)"
-    : "absolute inset-y-0 right-0 flex items-center gap-0.5 rounded-r-(--radius-control) px-1 bg-(--sidebar-bg) bg-[linear-gradient(var(--state-hover-bg),var(--state-hover-bg))]";
+    ? `${base} [--ground:var(--tab-active-bg)]`
+    : `${base} [--ground:color-mix(in_srgb,var(--tone)_6%,var(--sidebar-bg))] hover:[--ground:var(--sidebar-bg)]`;
 }

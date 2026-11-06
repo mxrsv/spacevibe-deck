@@ -71,7 +71,7 @@ export function ProjectRailRowActions({
           button={
             <Button
               variant="ghost"
-              size="icon-sm"
+              size="icon-xs"
               tabIndex={tabIndex}
               aria-label={`${pinLabel} ${title}`}
               onClick={commands.pin}
@@ -86,7 +86,7 @@ export function ProjectRailRowActions({
         button={
           <Button
             variant="ghost"
-            size="icon-sm"
+            size="icon-xs"
             tabIndex={tabIndex}
             aria-label={`${archiveLabel} ${title}`}
             onClick={commands.archive}
@@ -117,7 +117,7 @@ export function ProjectRailRowActions({
               render={
                 <Button
                   variant="ghost"
-                  size="icon-sm"
+                  size="icon-xs"
                   tabIndex={tabIndex}
                   aria-label={`More actions for ${title}`}
                 />

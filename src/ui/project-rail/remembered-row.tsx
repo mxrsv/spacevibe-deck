@@ -10,7 +10,7 @@ import { formatShortAge } from "../agent-rail-model";
 import { AgentGlyph } from "../controls/agent-glyph";
 import { Button } from "../controls/button";
 import { rowActionsGround, stateClasses } from "../blocks/recipe-classes";
-import { DeckIcon, GLYPH_FEATURE, GLYPH_INLINE } from "../controls/deck-icon";
+import { DeckIcon, GLYPH_INLINE } from "../controls/deck-icon";
 import { REVEAL, Tip } from "./project-rail-menu-parts";
 import {
   FOLDER_ONLY,
@@ -85,10 +85,10 @@ export function RememberedRailRow({ row, onResume, onForget }: RememberedRailRow
           </span>
           <span
             data-resume-mark
-            className="invisible flex text-(--text-primary) [grid-area:1/1] group-hover/item:visible group-focus-within/item:visible"
+            className="invisible flex size-5 items-center justify-center rounded-sm text-(--text-primary) [grid-area:1/1] group-hover/item:visible group-focus-within/item:visible hover:bg-(--state-hover-bg)"
           >
             {/* Rotate01 turns clockwise; resume reads as going back, so mirror it. */}
-            <DeckIcon icon={Rotate01Icon} size={GLYPH_FEATURE} class="-scale-x-100" />
+            <DeckIcon icon={Rotate01Icon} size={GLYPH_INLINE} class="-scale-x-100" />
           </span>
         </span>
         <span className="sr-only">Resume this conversation</span>
@@ -100,7 +100,7 @@ export function RememberedRailRow({ row, onResume, onForget }: RememberedRailRow
           button={
             <Button
               variant="ghost"
-              size="icon-sm"
+              size="icon-xs"
               tabIndex={-1}
               aria-label={`Forget ${title}`}
               onClick={() => onForget(pane)}
