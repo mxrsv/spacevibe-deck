@@ -1,0 +1,155 @@
+# Launcher bar UX fixes
+
+Status: `decided` (owner, 2026-11-06). Decisions: [ledger](2026-11-06-launcher-bar-ux-review-decisions.md)
+(LUX-1 to LUX-15). Amends [launcher in the stage](2026-11-04-launcher-in-stage.md) (LCH-4, LCH-5,
+LCH-7, LCH-8) and [launcher bar worktree](2026-11-06-launcher-bar-worktree.md) (LW-4, LW-5, LW-6);
+the lines they replace are rewritten there. Everything stays behind the `stageLauncher` switch
+(LCH-10).
+
+## Problem
+
+A UX review of the command bar found that its fast path is short (open, then ↵; click a chip,
+then ↵) but that the same input and the same ↵ key also manage worktrees, so a hidden state
+decides what ↵ does:
+
+- With a scope icon on, ↵ ran the agent in the current checkout while the list showed rows.
+- A typo that matched nothing ran the picked agent while the chips row was empty.
+- In a repository, a typo left `New worktree "…"` as the only, highlighted row, so ↵ ↵ created a
+  branch and a worktree and launched in it; Esc did not undo it.
+
+Two capabilities of the launch page are lost at the cut-over: opening an agent in a new space from
+a live space, and installing a missing agent. The worktree mode does not say what it waits for,
+one glyph means two things, and one chip menu holds four jobs.
+
+## Requirements
+
+### S1: keyboard safety
+
+- **LBX-1 Enter and the list.** ↵ runs the pick only while the list is closed: the field is empty
+  and no scope icon is on. While the list is open, ↵ acts on the highlighted row (LBX-3); with no
+  row highlighted, ↵ does nothing. `Run` is unchanged. (LUX-1)
+- **LBX-2 No create row by default.** Typing highlights the first row that is not
+  `New worktree "…"`. The create row may be the default highlight only while the Worktrees or
+  Branches icon is on, or while the bar waits for a worktree name (it came from `New worktree…` or
+  the rail's `Worktree`). Otherwise it is highlighted only by the arrows or the pointer. (LUX-2)
+- **LBX-3 Enter on an agent row runs it.** ↵ on a highlighted agent row runs that agent alone,
+  as a double-click on its chip does, in the shown placement, even when several chips are picked.
+  ↵ on a project, worktree, branch or create row still only sets the destination (LW-4). (LUX-8,
+  LUX-13)
+- **LBX-4 Esc undoes a new worktree.** Esc clears the field first. With the field empty, Esc
+  returns a new-worktree destination (named or still waiting for its name) to the current checkout.
+  Only an Esc with neither closes the bar. (LUX-2)
+- **LBX-5 Add with ⌘.** A chip press with ⌘ (macOS) or Ctrl (Windows) adds or removes that agent
+  exactly like ⇧. A double-click with any of these modifiers never runs. The `⇧ adds` hint stays.
+  (LUX-8, LUX-13)
+
+### S2: lost capabilities
+
+- **LBX-6 Placement toggle.** When the bar's target can split beside a pane, the destination line
+  offers two placements, `Beside ‹agent›` and `New space`, and a press switches between them. The
+  default is Beside when the bar was opened by ⌘T, the rail or a project header, and New space when
+  it was opened by the tab strip's `+`. ↵ and `Run` use the shown placement; ⌘↵ runs in the other
+  one, and the toggle's tooltip names ⌘↵. The choice is not remembered: every opening starts at its
+  default. With no split possible, the line stays one plain placement. (LUX-3, LUX-12)
+- **LBX-7 Missing agent row.** An agent row marked "not installed" opens Settings → Agents through
+  `openSettingsAt("agents")` on a press or ↵; it keeps its "not installed" text. The chips keep
+  hiding missing agents. (LUX-4, LUX-13)
+
+### S3: copy and polish
+
+- **LBX-8 Placeholder follows the mode.** The filter reads `Search agents, projects, branches`;
+  while the bar waits for a worktree name it reads `New branch name`, and the disabled `Run`'s
+  tooltip reads `Type a branch name`. The field's accessible name follows the placeholder.
+  (LUX-5)
+- **LBX-9 Results overlay.** The result list sits over the chips and destination line instead of
+  pushing them down, is at most about 6.5 rows tall, and scrolls inside itself. (LUX-9a)
+- **LBX-10 No `+` in the bar.** The bar's `Create only` button goes; the chip menu's `Create only`
+  row stays. (LUX-9b)
+- **LBX-11 Scopes lock while pending.** The four scope icons are disabled while a launch or a
+  worktree creation is pending. (LUX-9c)
+- **LBX-12 First run without chips.** On first run the chips row is not rendered. (LUX-9d)
+- **LBX-13 Specs match the code.** LCH-5 and the double-click ledger no longer describe a
+  launch-profile menu. (LUX-9e)
+
+### S4: visuals (mock first)
+
+- **LBX-14 One glyph per concept.** A checkout or worktree is the fork glyph and a branch is the
+  branch glyph wherever they appear (results, chip menus, scope icons). The Worktrees and Branches
+  scope glyphs differ at 16px; the pair is picked by eye from 2–3 options. (LUX-6)
+- **LBX-15 Group labels.** When the list holds rows from two or more groups, each group carries a
+  12px label (`Agents`, `Projects`, `Worktrees`, `Branches`). (LUX-6, LUX-14)
+- **LBX-16 Split chip.** The chip has two press zones. The project zone opens the project menu:
+  search, projects, `Open folder…`. The `⎇ branch` zone opens the checkout menu: the checkouts with
+  their status, a remove button on a row's hover or highlight (`⌫` still works), `New worktree…`
+  and `Create only`. A project that is not a repository has no branch zone. Both zones are
+  reachable with Tab. (LUX-7, LUX-14)
+
+## Traceability (W20)
+
+| Ledger | Owner's words | Requirement | Acceptance |
+| --- | --- | --- | --- |
+| LUX-1 | "approve" (Q1 a) | LBX-1 | AC-1, AC-2 |
+| LUX-2 | "approve" (Q2) | LBX-2, LBX-4 | AC-3, AC-4 |
+| LUX-3 | "approve" (Q3 c) | LBX-6 | AC-6 |
+| LUX-4 | "4b" (Q4 b) | LBX-7 | AC-7 |
+| LUX-5 | "approve" (Q5) | LBX-8 | AC-8 |
+| LUX-6 | "approve" (Q6) | LBX-14, LBX-15 | AC-13, AC-14 |
+| LUX-7 | "approve" (Q7 a) | LBX-16 | AC-13, AC-15 |
+| LUX-8 | "approve" (Q8) | LBX-3, LBX-5 | AC-5 |
+| LUX-9a | "approve" (Q9 a) | LBX-9 | AC-9 |
+| LUX-9b | "approve" (Q9 b) | LBX-10 | AC-10 |
+| LUX-9c | "approve" (Q9 c) | LBX-11 | AC-10 |
+| LUX-9d | "approve" (Q9 d) | LBX-12 | AC-11 |
+| LUX-9e | "approve" (Q9 e) | LBX-13 | AC-12 |
+| LUX-10 | "approve" (Q10) | this spec, the rewrites in LCH/LW, the plan | AC-12 |
+| LUX-11 | "approve" (Q11) | Slices | AC-16 |
+| LUX-12 | "approve" (Q12) | LBX-6, Forks | AC-6 |
+| LUX-13 | "approve" (Q13) | LBX-3, LBX-5, LBX-7 | AC-5, AC-7 |
+| LUX-14 | "approve" (Q14) | LBX-14, LBX-15, LBX-16 | AC-13 |
+| LUX-15 | "approve" (Q15) | Acceptance, Out of scope | AC-16 |
+
+## Acceptance
+
+| ID | Check |
+| --- | --- |
+| AC-1 | Test: Worktrees icon on, nothing typed, ↵ → no run; ↓ then ↵ sets that worktree as the destination. |
+| AC-2 | Test: in a project that is not a repository, typing `codx` then ↵ → no run, nothing created. |
+| AC-3 | Test: in a repository with no icon on, typing `codx` then ↵ ↵ → no worktree created and no run; with the Worktrees icon on, the create row is highlighted and ↵ sets it. |
+| AC-4 | Test: after a new-worktree destination is set, the first Esc returns the chip to the current checkout's branch and the bar stays; the next Esc closes it. |
+| AC-5 | Test: typing `cod`, ↵ on the Codex row runs Codex alone while two chips are picked; ⌘-click on a chip adds it; ⌘ + double-click runs nothing. |
+| AC-6 | Test: over a live space opened by ⌘T, the line shows Beside and New space; ↵ runs beside, ⌘↵ and a press on New space then ↵ run in a new space; reopening starts at Beside again; the tab strip's `+` opens it at New space. |
+| AC-7 | Test: ↵ on a "not installed" row opens Settings on the Agents page; the chips row still has no chip for that agent. |
+| AC-8 | Test: the field's placeholder and accessible name read `Search agents, projects, branches`; after the rail's `Worktree` entry they read `New branch name` and the disabled `Run` tooltip reads `Type a branch name`. |
+| AC-9 | The result list is positioned over the chips (not in their flow) and limited to about 6.5 rows with its own scroll; checked in the owner walk. |
+| AC-10 | Test: no `Create only` button inside the bar while a new worktree is the destination, and the chip menu still lists `Create only`; the scope icons are disabled while pending. |
+| AC-11 | Test: first run renders no chip. |
+| AC-12 | LCH-4, LCH-5, LCH-7, LCH-8, LW-4, LW-5, LW-6 and the double-click ledger read as amended here, with no second account. |
+| AC-13 | S4 mock in the gallery from the real `CommandBar`, beside the current bar; the owner picks the glyph pair and approves the split chip by eye before S4 code. |
+| AC-14 | Test: a merged list with two groups shows two labels; a list from one group shows none. |
+| AC-15 | Test: the branch zone opens the checkout menu with its remove button; a non-repository project has no branch zone. |
+| AC-16 | Every slice: the tests beside each changed file, lint, and the `scripts/` and `src/styles/` suites pass. The owner walks the bar in `electron:dev` after the last slice and approves by eye. No Playwright launch: the AGENTS.md E2E gate is not run, and the report says so. |
+
+## Slices
+
+The first row not `Done` is the next work. After this spec is committed, S1 to S3 run through
+without asking again; S4 stops at its mock.
+
+| Slice | Requirements | Status |
+| --- | --- | --- |
+| S1 keyboard safety | LBX-1 to LBX-5 | Not started |
+| S2 lost capabilities | LBX-6, LBX-7 | Not started |
+| S3 copy and polish | LBX-8 to LBX-13 | Not started |
+| S4 visuals | LBX-14 to LBX-16 | Mock first |
+
+## Forks
+
+- LBX-6 changes which target the tab strip's `+` asks for and passes a new-space target into the
+  multi-agent launch, next to tab materialization. The owner approved it as an expected fork
+  (LUX-12).
+
+## Out of scope
+
+- `docs/user/` guides: they change at the cut-over (LCH-10), since the bar is off in a release.
+- Scrolling Settings to the missing agent's row (LUX-13).
+- Changing ⌘T's default placement, the plain-click pick, the double-click hint or icon-only chips
+  (LUX-8).

@@ -53,17 +53,20 @@ The owner's CLI corpus (measured 2026-08-16) shows why that common case matters:
   them. Reopening a whole session at once is out of scope.
 - **LCH-4 One launcher, in the stage.**
   - **Placement:** the launcher renders inside the stage, never over the rail.
-  - **What opens it:** boot; the window having no live tab; ⌘T (the `new-tab` action keeps its id);
-    the rail's Agent button and a project header's `+`; and the checkout menu, whose per-agent list
-    becomes one **New agent…** item.
+  - **What opens it:** boot; the window having no live tab; ⌘T (the `new-tab` action keeps its id)
+    and the tab strip's `+`; the rail's Agent button and a project header's `+`; and the checkout
+    menu, whose per-agent list becomes one **New agent…** item. Which placement each entry starts
+    at is [LBX-6](2026-11-06-launcher-bar-ux-fixes.md#s2-lost-capabilities).
   - **Retargeting:** pressing a project header while the launcher is up retargets it to that
     project. Pressing a header still folds the project, so it does not open the launcher on its
     own.
   - **Closing:** Esc closes it back to the previous surface when there is one.
   - **Over a live space:** opened over a live space, it floats at the top of the stage, and the
     panes stay visible and dimmed behind it without resizing (the PTYs keep their size).
-- **LCH-5 Command bar.** One bar holds, from the left, the project chip, the filter input and the
-  **Run** split button. Below it sit the agent chips, then the destination line.
+- **LCH-5 Command bar.** One bar holds, from the left, the project chip, the filter input, the
+  scope icons ([LW-2](2026-11-06-launcher-bar-worktree.md)) and **Run**. Below it sit the agent
+  chips, then the destination line. The keys and marks this section names are amended by
+  [launcher bar UX fixes](2026-11-06-launcher-bar-ux-fixes.md) (LBX-1 to LBX-16).
   - **Project chip:** shows the project's avatar, name and branch.
   - **Project menu, contents:**
     - a search field that takes focus on open, whose placeholder counts the projects;
@@ -78,27 +81,30 @@ The owner's CLI corpus (measured 2026-08-16) shows why that common case matters:
     it to the top of recency.
   - **Agent chips:** one per quick agent, in the order set in Settings → Agents. A chip is icon-only
     and muted until picked; a picked chip shows its name.
-  - **Picking agents:** a click picks only that agent; ⇧-click adds it or removes it. The default
-    pick is the agent last run in the target project, else the first quick agent.
-  - **Chip tooltip:** the exact command the chip runs.
-  - **Filter input:** typing narrows the chips and lists up to five matching projects under the bar.
-    ↵ runs the first matching agent, otherwise it switches to the first matching project.
-  - **Run:** reads **Run** or **Run N**. ↵ anywhere in the launcher outside a button runs it. The
-    caret opens the agent's launch profiles for this visit, with today's behaviour.
-  - **Destination line:** "New space in ‹project›", or "Beside ‹agent›" when the launcher was opened
-    from a live space of the same project.
+  - **Picking agents:** a click picks only that agent; ⇧-click, or ⌘-click (Ctrl on Windows), adds
+    it or removes it (LBX-5). A double-click runs that agent alone. The default pick is the agent
+    last run in the target project, else the first quick agent. Agents that are not installed have
+    no chip.
+  - **Chip tooltip:** the exact command the chip runs, and "Double-click to run".
+  - **Filter input:** typing narrows the chips and opens the result list
+    ([LW-3](2026-11-06-launcher-bar-worktree.md)). ↵ on a highlighted agent row runs it; ↵ on any
+    other row only sets the destination (LW-4, LBX-3). Its placeholder follows the mode (LBX-8).
+  - **Run:** a square button holding the ↵ glyph; its tooltip reads **Run** or **Run N agents**.
+    ↵ outside a button runs it only while the result list is closed (LBX-1). There is no
+    launch-profile menu: every agent runs its default launch command (`181a7bba`).
+  - **Destination line:** "New space in ‹project›", or, when a split is possible, a toggle between
+    "Beside ‹agent›" and "New space" (LBX-6).
 - **LCH-6 Several agents, one space.**
   - **New space:** Run with N picked agents (N ≤ 4) opens one new space in the target project with N
-    panes side by side at equal widths. Each pane types its own agent's launch command, with the
-    profile the user chose.
+    panes side by side at equal widths. Each pane types its own agent's default launch command.
   - **Over a live space:** from a live space of the same project, the N panes split in beside the
-    focused pane instead.
+    focused pane instead, unless the destination line is set to New space (LBX-6).
   - **What each pane keeps:** each pane is journaled with its own agent and launch command, so the
     rail can remember and resume it (LCH-2), and each counts as one launch in analytics.
   - **No prompt:** no prompt is sent to any of the panes.
 - **LCH-7 First run.** With no workspace yet:
   - the rail shows a one-line hint;
-  - the bar shows **Open folder** (primary, ⌘O) and **Clone**, and the chips are disabled;
+  - the bar shows **Open folder** (primary, ⌘O) and **Clone**, and no agent chips (LBX-12);
   - dropping a folder anywhere adds it and targets it.
 - **LCH-8 Homes for what the Open board held.**
   - **Rail `+` menu:** **Open folder…**, **Clone repository…**, **New worktree…** and
@@ -108,8 +114,9 @@ The owner's CLI corpus (measured 2026-08-16) shows why that common case matters:
   - **Session history** ("Resume a previous session…"): lives in the dock's History view and behind
     the rail foot's history button.
   - **Drop to add a workspace:** keeps its behaviour.
-  - **Launcher behaviours that stay:** Install on a missing quick agent, Retry on a failed launch,
-    and the pinning of an agent installed from Deck.
+  - **Launcher behaviours that stay:** Retry on a failed launch, and the pinning of an agent
+    installed from Deck. Installing a missing agent lives in Settings → Agents, which a
+    "not installed" result row opens (LBX-7).
 - **LCH-9 Little text.** The launcher carries no heading, eyebrow or helper sentence. Its only text
   lines are the destination line, the first-run hint and the menu's empty state ("No project
   matches"). Strings are English. Sizes come from the type scale: 14 for controls, labels and names;
@@ -140,7 +147,7 @@ The owner measures the result by these, in actions.
 | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | AC-1  | With the switch on, a normal boot shows the rail and the stage launcher, an adopt window boots on its pane, and closing the last tab shows the stage launcher with the rail still visible.                       |
 | AC-2  | After quitting with three agent panes open, the next boot shows three dimmed rows. Pressing one opens exactly one pane that types the same resume command the Last session Reopen would have typed for it.         |
-| AC-3  | Run with two picked agents opens one new tab with two equal panes. Each pane types its own launch command (profile included), and the journal records both panes with their agent and command.                  |
+| AC-3  | Run with two picked agents opens one new tab with two equal panes. Each pane types its own launch command, and the journal records both panes with their agent and command.                  |
 | AC-4  | ⌘T from a live space, then picking an agent and pressing ↵, splits the new pane beside the focused one. Esc closes the launcher without resizing any pane.                                                        |
 | AC-5  | The project menu with 23 workspaces lists all of them in a list that scrolls, keeps Open folder… and New worktree… below a separator, and ↑↓ keeps the highlighted row in view.                                  |
 | AC-6  | J-1 to J-6 take no more than the actions in the table, walked in the running app with the switch on.                                                                                                            |
