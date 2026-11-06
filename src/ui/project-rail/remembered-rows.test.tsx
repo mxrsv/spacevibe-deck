@@ -40,12 +40,16 @@ import {
 import { setRailQuery } from "./project-rail-state";
 import {
   click,
+  closeMenu,
   headers,
   host,
   installRailHarness,
   MINUTE,
   mount,
+  menuLabels,
   NOW,
+  openMenuByRightClick,
+  pick,
   pinHost,
   rows,
   settle,
@@ -93,6 +97,25 @@ const section = (key: string) =>
   host.querySelector<HTMLElement>(`[data-rail-project="${key}"]`)?.closest("section") ?? null;
 
 describe("remembered rows on the project rail", () => {
+  it("opens a menu from a right-click, and Forget and Resume run the shipped callbacks", async () => {
+    const onResume = vi.fn();
+    const onForget = vi.fn();
+    mount({ remembered: { panes: [LAST_TOKEN], onResume, onForget } });
+    await settle();
+    const id = `remembered:${LAST_TOKEN.id}`;
+
+    expect(await openMenuByRightClick(id)).toBe(true);
+    expect(menuLabels()).toEqual(["Resume", "Copy path", "Copy branch", "Forget"]);
+    expect(document.activeElement).toBe(rememberedRows()[0].button);
+    await pick("Forget");
+    expect(onForget).toHaveBeenCalledExactlyOnceWith(LAST_TOKEN);
+
+    await openMenuByRightClick(id);
+    await pick("Resume");
+    expect(onResume).toHaveBeenCalledExactlyOnceWith(LAST_TOKEN);
+    await closeMenu().catch(() => undefined);
+  });
+
   it("draws a row under its own project, after that project's live rows, with the checkout's branch", async () => {
     mount({ remembered: { panes: [LAST_TOKEN], onResume: vi.fn(), onForget: vi.fn() } });
     await settle();

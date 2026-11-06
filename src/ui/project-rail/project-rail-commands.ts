@@ -43,7 +43,7 @@ export interface RowCommands {
   readonly checkoutActions: CheckoutActionGroups;
 }
 
-function copyText(text: string): void {
+export function copyText(text: string): void {
   writeText(text).catch((error: unknown) => {
     console.warn("Deck: could not copy to the clipboard", error);
   });

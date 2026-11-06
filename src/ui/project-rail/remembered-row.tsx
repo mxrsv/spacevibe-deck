@@ -1,9 +1,11 @@
 import {
   Cancel01Icon,
+  Copy01Icon,
   Folder01Icon,
   GitBranchIcon,
   Rotate01Icon,
 } from "@hugeicons/core-free-icons";
+import { useRef, useState } from "preact/hooks";
 import { cn } from "@/lib/cn";
 import type { RememberedPane } from "../../lib/session-schema";
 import { formatShortAge } from "../agent-rail-model";
@@ -11,7 +13,10 @@ import { AgentGlyph } from "../controls/agent-glyph";
 import { Button } from "../controls/button";
 import { rowActionsGround, stateClasses } from "../blocks/recipe-classes";
 import { DeckIcon, GLYPH_INLINE } from "../controls/deck-icon";
-import { REVEAL, Tip } from "./project-rail-menu-parts";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuGap } from "../controls/dropdown-menu";
+import { focusStop } from "./project-rail-focus";
+import { copyText } from "./project-rail-commands";
+import { MenuEntry, RailPopupGuard, REVEAL, Tip } from "./project-rail-menu-parts";
 import {
   FOLDER_ONLY,
   ROW_LAYOUT,
@@ -43,8 +48,20 @@ export interface RememberedRailRowProps {
 export function RememberedRailRow({ row, onResume, onForget }: RememberedRailRowProps) {
   const { pane, title, branch, folderOnly } = row;
   const id = `remembered:${pane.id}`;
+  const [menuOpen, setMenuOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
   return (
-    <div data-rail-item={id} data-remembered className="group/item relative">
+    <div
+      ref={root}
+      data-rail-item={id}
+      data-remembered
+      className="group/item relative"
+      onContextMenu={(event: MouseEvent) => {
+        event.preventDefault();
+        focusStop(event, "[data-rail-row]");
+        setMenuOpen(true);
+      }}
+    >
       {/* raw-control: a whole-row click target; no Button variant spans a two-line row */}
       <button
         type="button"
@@ -110,6 +127,29 @@ export function RememberedRailRow({ row, onResume, onForget }: RememberedRailRow
           <DeckIcon icon={Cancel01Icon} />
         </Tip>
       </div>
+      <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
+        <DropdownMenuContent align="end" anchor={root}>
+          <RailPopupGuard />
+          <MenuEntry icon={Rotate01Icon} onClick={() => onResume(pane)}>
+            Resume
+          </MenuEntry>
+          <DropdownMenuGap />
+          <MenuEntry icon={Copy01Icon} onClick={() => copyText(pane.cwd)}>
+            Copy path
+          </MenuEntry>
+          <MenuEntry
+            icon={GitBranchIcon}
+            disabled={branch === null}
+            onClick={() => (branch === null ? undefined : copyText(branch))}
+          >
+            Copy branch
+          </MenuEntry>
+          <DropdownMenuGap />
+          <MenuEntry icon={Cancel01Icon} variant="destructive" onClick={() => onForget(pane)}>
+            Forget
+          </MenuEntry>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
   );
 }
