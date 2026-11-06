@@ -103,7 +103,7 @@ export function ProjectRailCreate({
           label="New"
           button={
             <DropdownMenuTrigger
-              render={<Button ref={plusRef} variant="outline" size="icon" aria-label="New" />}
+              render={<Button ref={plusRef} variant="ghost" size="icon-sm" aria-label="New" />}
             />
           }
         >

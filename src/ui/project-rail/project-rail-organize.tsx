@@ -40,7 +40,7 @@ export function ProjectRailOrganize() {
         label="Organize"
         button={
           <DropdownMenuTrigger
-            render={<Button variant="ghost" size="icon" aria-label="Organize" />}
+            render={<Button variant="ghost" size="icon-sm" aria-label="Organize" />}
           />
         }
       >
