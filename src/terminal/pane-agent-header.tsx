@@ -9,7 +9,7 @@ import { AgentStateMark } from "../ui/blocks/agent-state-mark";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/controls/tooltip";
 import { railStatus, type RailStatus } from "../ui/rail-view-model";
 
-/** RCP-20: the DL-27.2 word a pane header prints beside its mark. */
+/** RCP-20: the DL-27.2 word a pane header's mark names in its tooltip; the header prints no word. */
 const STATUS_WORD: Readonly<Record<RailStatus, string>> = {
   "needs-input": "Needs you",
   working: "Working",
@@ -20,12 +20,6 @@ const STATUS_WORD: Readonly<Record<RailStatus, string>> = {
   ended: "Ended",
 };
 
-/** Which status ink the word reads in; the rest stay muted (RCP-10). */
-const STATUS_TONE: Readonly<Partial<Record<RailStatus, "need" | "fail">>> = {
-  "needs-input": "need",
-  unread: "need",
-  failed: "fail",
-};
 import { shellStageEnabled } from "../ui/shell-stage";
 import { PaneQuickAgents } from "./pane-quick-agents";
 import { PaneHeaderActionButtons } from "./pane-header-action-buttons";
@@ -114,12 +108,17 @@ function FlushIdentity({
         </TooltipContent>
       </Tooltip>
       {/* No confidence is passed, so the mark is always at full ink: the tooltip and the rail's
-          accessible names still carry how sure Deck is. The word is for the eye; the hidden
-          line below says it to a screen reader with the sentence (RCP-20). */}
-      <span class="pane-agent-header__status" data-tone={STATUS_TONE[status]} aria-hidden="true">
-        <AgentStateMark status={status} surface="pane" />
-        {STATUS_WORD[status]}
-      </span>
+          accessible names still carry how sure Deck is. The mark alone stands on the line (owner,
+          2026-11-07): its word rides a tooltip, and the hidden line below says it to a screen
+          reader with the sentence (RCP-20). */}
+      <Tooltip>
+        <TooltipTrigger render={<span class="pane-agent-header__status" aria-hidden="true" />}>
+          <AgentStateMark status={status} surface="pane" />
+        </TooltipTrigger>
+        <TooltipContent side="bottom" align="start">
+          {STATUS_WORD[status]}
+        </TooltipContent>
+      </Tooltip>
       <span class="pane-agent-header__message pane-agent-header__message--hidden">
         {sentence ? `${state}. ${sentence}` : state}
       </span>

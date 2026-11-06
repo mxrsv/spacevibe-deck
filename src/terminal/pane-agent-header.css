@@ -81,23 +81,11 @@
   color: var(--text-primary);
   outline: none;
 }
-/* RCP-20: the status is the mark plus the DL-27.2 word, in status ink where it has a hue. */
+/* RCP-20: the status is the mark alone; its DL-27.2 word rides the mark's tooltip. */
 .pane-agent-header__status {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: var(--space-4);
-  color: var(--text-muted);
-  font: var(--type-meta) / var(--leading-meta) var(--ui-font);
-  white-space: nowrap;
-}
-
-.pane-agent-header__status[data-tone="need"] {
-  color: var(--ink-need);
-}
-
-.pane-agent-header__status[data-tone="fail"] {
-  color: var(--ink-fail);
 }
 
 /* A shell pane's header in a split tab: the pinned agents' logos, always visible,

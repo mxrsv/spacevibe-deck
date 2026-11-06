@@ -172,6 +172,13 @@ describe("agent pane header on the flush stage (LAY-5, shellStage switch)", () =
       );
     });
 
+    // Owner, 2026-11-07: the mark alone, no state word printed beside it.
+    it("prints no state word beside the mark", () => {
+      const status = element.querySelector(".pane-agent-header__status");
+      expect(status?.querySelector("[data-state]")).not.toBeNull();
+      expect(status?.textContent?.trim()).toBe("");
+    });
+
     it("keeps the state and the latest sentence as text a screen reader reads", () => {
       expect(sentence()).toBe("No signal. Checking launch behavior");
     });

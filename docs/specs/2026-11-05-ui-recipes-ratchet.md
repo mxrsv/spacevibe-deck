@@ -261,8 +261,9 @@ every check.
   - **Tabs:** 28 high. The minimum width is the sum of the tab's parts plus a 40 title
     (`--tab-title-min`), so the title truncates first and never disappears. Close shows on keyboard
     focus as on hover. A preview tab's title is italic.
-  - **Pane header:** 32, with the status as its mark plus the DL-27.2 word: Needs you, Working,
-    Failed, Finished, Ready, Ended. The default action is one 24 "more"; the full cluster (split,
+  - **Pane header:** 32, with the status as its mark alone; the DL-27.2 word (Needs you, Working,
+    Failed, Finished, Ready, Ended) rides the mark's tooltip (owner, 2026-11-07: "bỏ text ở đây
+    đi, chỉ hiển thị icon status là được rồi"). The default action is one 24 "more"; the full cluster (split,
     expand, close) is the stage variant.
   - **Resize handle:** Deck's 4px pane gutter (`--resize-w`) paints `--ring` on hover, keyboard
     focus and drag, never the pressed black.
