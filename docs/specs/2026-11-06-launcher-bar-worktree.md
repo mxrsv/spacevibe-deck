@@ -15,7 +15,7 @@ the natural home.
 
 - **LW-1 One home.** Creating, choosing and removing a worktree happens in the command bar. Under
   the switch, `New worktree…` no longer opens the corner form. The bar keeps its current placement
-  (centred when resident, floating at the stage's top over a live space), which is the
+  (centred when resident, floating centred over a live space, LBX-22), which is the
   Raycast-style popup the owner pointed at. (L1, L2)
 - **LW-2 Scope icons.** At the right of the filter input sit four icon toggles: Agents, Projects,
   Worktrees, Branches. Each toggles independently, carries `aria-pressed` and a tooltip with its

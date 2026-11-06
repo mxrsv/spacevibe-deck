@@ -38,8 +38,11 @@
   background: transparent;
   font-size: var(--type-body);
 }
+/* Over a live space the panel floats centred in the stage, like the Raycast-style popup the
+   owner pointed at (L2; LBX-22, 2026-11-07). */
 .command-bar--floating {
-  top: 16px;
+  top: 50%;
+  transform: translate(-50%, -50%);
   gap: 12px;
   padding: 12px;
   border-radius: var(--radius-surface);

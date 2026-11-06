@@ -61,8 +61,9 @@ The owner's CLI corpus (measured 2026-08-16) shows why that common case matters:
     project. Pressing a header still folds the project, so it does not open the launcher on its
     own.
   - **Closing:** Esc closes it back to the previous surface when there is one.
-  - **Over a live space:** opened over a live space, it floats at the top of the stage, and the
-    panes stay visible and dimmed behind it without resizing (the PTYs keep their size).
+  - **Over a live space:** opened over a live space, it floats centred in the stage (LBX-22), and
+    the panes stay visible and dimmed behind it without resizing (the PTYs keep their size). A
+    press on the dimmed stage around it closes it, as Esc does.
 - **LCH-5 Command bar.** One bar holds, from the left, the project chip, the filter input, the
   scope icons ([LW-2](2026-11-06-launcher-bar-worktree.md)) and **Run**. Below it sit the agent
   chips, then the destination line. The keys and marks this section names are amended by

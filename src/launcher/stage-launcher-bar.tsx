@@ -68,7 +68,7 @@ export function StageLauncherBar(props: StageLauncherBarProps) {
     props.agents.find((agent) => agent.id === agentId)?.label ?? agentId;
   const platform = getDesktopEnvironment().platform;
   return (
-    <StageLauncherSlot floating={props.mode === "floating"}>
+    <StageLauncherSlot floating={props.mode === "floating"} onDismiss={props.onClose}>
       <CommandBar
         projects={projects}
         currentPath={currentPath}

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { act } from "preact/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import type { AgentOption } from "../lib/agent-catalog";
 import type { LaunchCommandChoices } from "../lib/launch-command";
@@ -123,6 +124,29 @@ describe("StageLauncherBar", () => {
     expect(document.querySelector(".stage-launcher--floating")).not.toBeNull();
     expect(document.querySelector(".command-bar--floating")).not.toBeNull();
     await over.unmount();
+  });
+
+  // LBX-22: a press on the dimmed stage around a floating bar closes it; nothing else does.
+  it("closes a floating bar on a press outside it, never a resident one", async () => {
+    const pointerDown = async (target: Element): Promise<void> => {
+      await act(async () => {
+        target.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      });
+    };
+    const onClose = vi.fn();
+    const over = await mount(<StageLauncherBar {...props({ mode: "floating", onClose })} />);
+    await pointerDown(document.querySelector(".command-bar__filter") as HTMLElement);
+    await pointerDown(document.querySelector(".command-bar__chips") as HTMLElement);
+    expect(onClose).not.toHaveBeenCalled();
+    await pointerDown(document.querySelector(".stage-launcher") as HTMLElement);
+    expect(onClose).toHaveBeenCalledOnce();
+    await over.unmount();
+
+    const onCloseResident = vi.fn();
+    const flat = await mount(<StageLauncherBar {...props({ onClose: onCloseResident })} />);
+    await pointerDown(document.querySelector(".stage-launcher") as HTMLElement);
+    expect(onCloseResident).not.toHaveBeenCalled();
+    await flat.unmount();
   });
 
   it("closes on Escape, and offers the ⇧ hint on the chip row", async () => {
