@@ -31,7 +31,7 @@ export function SetupTrustDialog() {
         if (!open) answerSetupTrust(false);
       }}
     >
-      <DialogContent showCloseButton={false} className="sm:max-w-lg">
+      <DialogContent showCloseButton={false}>
         {entry !== null && (
           <>
             <DialogHeader>
@@ -40,10 +40,7 @@ export function SetupTrustDialog() {
                 {entry.request.root} · {SOURCE_TAG[entry.request.source]}
               </DialogDescription>
             </DialogHeader>
-            <pre
-              data-testid="setup-trust-commands"
-              className="max-h-48 overflow-auto rounded-(--radius-control) bg-(--state-hover-bg) p-(--space-8) font-mono text-code"
-            >
+            <pre data-testid="setup-trust-commands" className="setup-trust__commands">
               {entry.request.commands.join("\n")}
             </pre>
             <DialogFooter>

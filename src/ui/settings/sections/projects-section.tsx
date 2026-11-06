@@ -68,7 +68,7 @@ export function ProjectsSection() {
   return (
     <div className="settings-group__body" data-testid="projects-page">
       {roots.length > 1 && (
-        <div role="group" aria-label="Repository" className="flex flex-wrap gap-1">
+        <div role="group" aria-label="Repository" className="projects-repos">
           {roots.map((root) => (
             <Button
               key={root}

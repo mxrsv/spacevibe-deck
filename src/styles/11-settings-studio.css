@@ -38,6 +38,23 @@
 .settings-group__body {
   padding: 6px 24px 12px;
 }
+/* The commands a repo's setup would run, as the trust dialog lists them. */
+.setup-trust__commands {
+  max-height: 192px;
+  margin: 0;
+  padding: 8px;
+  overflow: auto;
+  border-radius: var(--radius-control);
+  background: var(--state-hover-bg);
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  font-size: var(--text-code);
+}
+/* The Projects page's repository picker: one button per repository on the rail. */
+.projects-repos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
 .settings-group .cfg-group {
   margin: 12px 0;
   border: 0;

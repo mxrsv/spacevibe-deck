@@ -6,12 +6,7 @@ import { setupFailed } from "./setup-outcomes-store";
 export function SetupFailedMark({ path }: { readonly path: string | null }) {
   if (path === null || !repoConfigEnabled() || !setupFailed(path)) return null;
   return (
-    <span
-      role="img"
-      aria-label="Setup failed"
-      title="Setup failed"
-      className="inline-flex shrink-0"
-    >
+    <span role="img" aria-label="Setup failed" title="Setup failed">
       <RailStatusMark state="failed" />
     </span>
   );
