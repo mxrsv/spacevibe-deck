@@ -55,6 +55,9 @@ const LaunchProfilesSection = lazy(() =>
 const LauncherSection = lazy(() =>
   import("./sections/launcher-section").then((m) => m.LauncherSection),
 );
+const LauncherS4MockSection = lazy(() =>
+  import("./sections/launcher-s4-mock-section").then((m) => m.LauncherS4MockSection),
+);
 const PresetControlsSection = lazy(() =>
   import("./sections/preset-controls-section").then((m) => m.PresetControlsSection),
 );
@@ -154,4 +157,10 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { id: "explorer-changes", label: "explorer changes", Section: ExplorerChangesSection },
   { id: "usage-page", label: "usage page", Section: UsagePageSection },
   { id: "launcher", label: "stage launcher", Section: LauncherSection, scopedThemes: true },
+  {
+    id: "launcher-s4",
+    label: "launcher S4 mock",
+    Section: LauncherS4MockSection,
+    scopedThemes: true,
+  },
 ];

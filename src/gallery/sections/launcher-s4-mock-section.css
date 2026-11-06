@@ -1,0 +1,182 @@
+/* Gallery-only frames for the launcher S4 mock. The bar, chips and rows come from the launcher's
+   own stylesheets and the preset; this sheet only lays out the proposed arrangement (split chip,
+   menus at the floating-list size, group labels) and pins hover looks for a still frame. */
+.gx-s4-stage {
+  height: 420px;
+}
+.gx-s4-stage .gx-s4-bar {
+  top: 32px;
+}
+
+/* 1 · glyph pairs: three bars stacked, each with a worktree row and a branch row under it. */
+.gx-s4-pairs {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 20px 24px;
+}
+.gx-s4-pair {
+  display: grid;
+  grid-template-columns: 700px 220px;
+  grid-template-rows: auto 40px;
+  column-gap: 24px;
+  row-gap: 6px;
+  align-items: center;
+}
+.gx-s4-pair__name {
+  grid-column: 1 / -1;
+  font-size: var(--type-meta);
+  color: var(--text-muted);
+}
+.gx-s4-pair .gx-s4-bar {
+  position: static;
+  width: auto;
+  transform: none;
+}
+.gx-s4-pair__rows {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The split chip: two zones that read as one chip, with a seam between them. */
+.gx-s4-split {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 50%;
+}
+.command-bar .gx-s4-split .gx-s4-split__zone {
+  min-width: 0;
+  max-width: none;
+  border-radius: 0;
+}
+.command-bar .gx-s4-split .gx-s4-split__zone:first-child {
+  border-radius: 6px 0 0 6px;
+  box-shadow: inset -1px 0 0 color-mix(in srgb, var(--text-primary) 10%, transparent);
+}
+.command-bar .gx-s4-split .gx-s4-split__zone:last-child {
+  gap: 6px;
+  padding: 0 8px;
+  border-radius: 0 6px 6px 0;
+}
+.command-bar .gx-s4-split .gx-s4-split__zone[aria-expanded="true"] {
+  background: var(--state-hover-bg);
+}
+
+/* A still filter field: the real one is an input, which a static frame does not need. */
+.gx-s4-field {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  height: 40px;
+  padding-left: 6px;
+  font-size: var(--type-body);
+  color: var(--text-primary);
+}
+.gx-s4-field__placeholder {
+  color: var(--command-bar-ink-3);
+}
+
+/* Floating lists at the DL-20.9 size on the DL-3.8 ground. */
+.gx-s4-menu,
+.gx-s4-hits {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + var(--space-4));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-list);
+  padding: var(--space-4);
+  border-radius: var(--radius-surface);
+  background: var(--popover-bg);
+  color: var(--text-primary);
+  box-shadow: var(--elev-1);
+}
+.gx-s4-menu {
+  width: 300px;
+}
+.gx-s4-menu--project {
+  left: 4px;
+}
+.gx-s4-menu--branch {
+  left: 150px;
+}
+.gx-s4-hits {
+  right: 0;
+  left: 0;
+}
+.gx-s4-row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 0 var(--space-pad-row);
+  border-radius: var(--radius-control);
+  color: var(--text-primary);
+}
+.gx-s4-row > svg,
+.gx-s4-row__end > svg {
+  flex: none;
+  color: var(--text-muted);
+}
+.gx-s4-row[data-hover] {
+  background: var(--state-hover-bg);
+}
+.gx-s4-row[aria-current="true"] .gx-s4-row__name {
+  font-weight: 600;
+}
+.gx-s4-row__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gx-s4-row__end {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.gx-s4-more {
+  color: var(--text-muted);
+}
+.gx-s4-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--row-28);
+  padding: 0 var(--space-pad-row);
+  font-size: var(--type-meta);
+  color: var(--command-bar-ink-3);
+}
+.gx-s4-keys {
+  display: flex;
+  gap: 2px;
+}
+.gx-s4-rule {
+  height: 1px;
+  margin: 4px -4px;
+  background: color-mix(in oklch, var(--foreground) 8%, transparent);
+}
+/* The ⋯ menu of the hovered row, drawn open beside the checkout menu. */
+.gx-s4-submenu {
+  position: absolute;
+  top: 66px;
+  left: calc(100% + 4px);
+  width: 200px;
+  padding: var(--space-4);
+  border-radius: var(--radius-surface);
+  background: var(--popover-bg);
+  box-shadow: var(--elev-1);
+}
+.gx-s4-group {
+  display: flex;
+  align-items: flex-end;
+  height: 20px;
+  padding: 0 var(--space-pad-row) 2px;
+  font-size: var(--type-meta);
+  color: var(--text-muted);
+}
+.gx-s4-group:not(:first-child) {
+  margin-top: 4px;
+}
