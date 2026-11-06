@@ -44,12 +44,12 @@ export interface RepoConfig {
   readonly errors: readonly RepoConfigError[];
 }
 
-interface LoadedFile {
+export interface LoadedFile {
   readonly data: Record<string, unknown> | null;
   readonly error: string | null;
 }
 
-async function loadFile(root: string, name: string): Promise<LoadedFile> {
+export async function loadConfigFile(root: string, name: string): Promise<LoadedFile> {
   const target = path.join(root, CONFIG_DIR, name);
   try {
     await fs.lstat(target);
@@ -100,8 +100,8 @@ async function validKeys(
 
 export async function readRepoConfig(root: string, run?: RefFormatRunner): Promise<RepoConfig> {
   const [shared, local] = await Promise.all([
-    loadFile(root, SHARED_FILE),
-    loadFile(root, LOCAL_FILE),
+    loadConfigFile(root, SHARED_FILE),
+    loadConfigFile(root, LOCAL_FILE),
   ]);
   const errors: RepoConfigError[] = [];
   if (shared.error) errors.push({ source: "shared", message: shared.error });

@@ -44,6 +44,11 @@ export const CHANNELS = {
   // Plain workspace creation for the task launcher. Electron-only, flat
   // `{ parent, name }`; the main process validates both before mkdir.
   createDirectory: "create_directory",
+  // Per-repo `.deck/config.json` and worktree setup runs (spec 2026-11-06-settings-expansion).
+  // Electron-only, behind the `repoConfig` switch in main. Flat keys; the renderer never sends
+  // commands or hashes, only repo paths and run ids main issued.
+  repoConfigRead: "repo_config_read",
+  repoConfigWrite: "repo_config_write",
   // "Star on GitHub", read and write, through the user's own `gh` CLI.
   // Electron-only like the block above; on Tauri both facades report the
   // capability absent and the button falls back to opening the repository.

@@ -72,6 +72,7 @@ import { registerClone } from "./ipc/register-clone";
 import { createCloneService } from "./git/clone";
 import { registerDevServers } from "./ipc/register-dev-servers";
 import { registerChanges } from "./ipc/register-changes";
+import { registerRepoConfig } from "./ipc/register-repo-config";
 import { registerAgentSignals } from "./ipc/register-agent-signals";
 import { createHookServer } from "./agent-hooks/hook-server";
 import { createClaudeIntegration } from "./agent-hooks/claude-integration";
@@ -573,6 +574,7 @@ registerControl({
 // Disposed at `will-quit` inside, never at the cancelable `before-quit`.
 registerDevServers();
 registerChanges();
+registerRepoConfig();
 
 // --------------------------------------------------------- Themes folder
 registerThemes();
