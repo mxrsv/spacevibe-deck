@@ -19,6 +19,7 @@ import { destinationFromRow } from "./bar-destination";
 import { BRANCH_GLYPH } from "./bar-glyphs";
 import { removalKey, useBarRemovalView } from "./bar-removal-controls";
 import { buildBarResults, type BarRow } from "./bar-results";
+import { useRepoBranchPrefix } from "../repo-config/repo-config-store";
 import { effectiveScopes, isListOpen, toggleScope, type BarScope } from "./bar-scopes";
 import { AgentChip } from "./command-bar-agent-chip";
 import {
@@ -167,6 +168,7 @@ export function CommandBar(props: CommandBarProps) {
     openMenu === "checkout" ||
     (listOpen && (scopes.includes("worktrees") || scopes.includes("branches")));
   const repo = useBarWorktrees(host, repoPath, needsRepo);
+  const branchPrefix = useRepoBranchPrefix(repoPath);
   const dest = useBarDestination({
     host,
     currentPath,
@@ -202,6 +204,7 @@ export function CommandBar(props: CommandBarProps) {
         branches: repo.branches,
         defaultBranch: repo.defaultBranch,
         explicitScope: activeScopes.length > 0,
+        branchPrefix,
       }).filter((row) => repoPath !== null || !WORKTREE_ROWS.includes(row.kind))
     : [];
   // LW-7: from "New worktree…" until a row or checkout is chosen, a typed new name is the target.

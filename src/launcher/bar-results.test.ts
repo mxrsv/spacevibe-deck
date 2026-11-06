@@ -83,6 +83,30 @@ describe("buildBarResults", () => {
     expect(kinds({ query: "fix-deck" })).not.toContain("create-worktree");
     expect(kinds({ query: "main" })).not.toContain("create-worktree");
   });
+  describe("with a repo branchPrefix", () => {
+    const create = (query: string, branchPrefix = "kt/") =>
+      buildBarResults({ ...base, query, branchPrefix }).find((r) => r.kind === "create-worktree");
+    it("proposes the prefixed name and shows it in the label", () => {
+      expect(create("login")).toMatchObject({
+        name: "kt/login",
+        label: 'New worktree "kt/login" from main',
+      });
+    });
+    it("leaves a name that already starts with the prefix alone", () => {
+      expect(create("kt/login")).toMatchObject({ name: "kt/login" });
+    });
+    it("never prefixes an existing branch row", () => {
+      const rows = buildBarResults({ ...base, query: "feat/deck-ui", branchPrefix: "kt/" });
+      expect(rows.find((r) => r.kind === "branch")).toMatchObject({ name: "feat/deck-ui" });
+    });
+    it("checks the prefixed name against existing branches", () => {
+      expect(create("deck-ui", "feat/")).toBeUndefined();
+    });
+    it("proposes nothing from a bare prefix and nothing special for no prefix", () => {
+      expect(create("")).toBeUndefined();
+      expect(create("login", "")).toMatchObject({ name: "login" });
+    });
+  });
   it("shows no create row when only agents or projects are on", () => {
     expect(kinds({ query: "zzz", scopes: ["agents", "projects"] })).toEqual([]);
   });

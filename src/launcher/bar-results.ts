@@ -82,6 +82,8 @@ export interface BarResultsInput {
   readonly defaultBranch: string;
   /** True when the caller has any scope explicitly on; an empty query then lists recents. */
   readonly explicitScope: boolean;
+  /** The repo's `branchPrefix`: a typed new name gets it unless it already starts with it. */
+  readonly branchPrefix?: string;
 }
 
 const BAD_REF_CHARS = /[~^:?*[\\\s]/;
@@ -173,13 +175,16 @@ export function buildBarResults(input: BarResultsInput): readonly BarRow[] {
     for (const b of cap(hits))
       rows.push({ kind: "branch", key: `branch:${b.name}`, name: b.name, label: b.name });
   }
-  if ((has("worktrees") || has("branches")) && isNewBranchName(query, input)) {
+  // The proposed name carries the prefix; an existing branch row is never prefixed.
+  const prefix = input.branchPrefix ?? "";
+  const proposed = query.startsWith(prefix) ? query : `${prefix}${query}`;
+  if ((has("worktrees") || has("branches")) && isNewBranchName(proposed, input)) {
     rows.push({
       kind: "create-worktree",
-      key: `create:${query}`,
-      name: query,
+      key: `create:${proposed}`,
+      name: proposed,
       base: input.defaultBranch,
-      label: `New worktree "${query}" from ${input.defaultBranch}`,
+      label: `New worktree "${proposed}" from ${input.defaultBranch}`,
     });
   }
   return rows;
