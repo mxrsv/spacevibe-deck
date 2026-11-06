@@ -7,6 +7,12 @@ the release PR, and frozen at the tag — never an auto-generated commit list.
 
 ## Unreleased
 
+- **The launcher never runs or creates by surprise.** Enter acts on the highlighted result, and
+  does nothing while a result list is open with nothing highlighted, so a typo no longer starts an
+  agent or creates a worktree; Esc undoes a new worktree before it closes the bar. Over a live space
+  you choose **Beside** or **New space** (⌘↵ runs in the other one), and the tab strip's `+` starts
+  at New space. A not-installed agent opens Settings → Agents, the field says what it searches, and
+  results drop over the agent chips.
 - **A quieter, denser agent list in the new project rail.** Each agent is a single 32px row with no
   status icon: its text lines up with the workspace name, an unread or waiting agent has a bold
   title and a coloured branch line, a running agent's branch shimmers with three dots in place of
