@@ -153,6 +153,8 @@ const status = (path: string, branch: string, over: Partial<WorktreeStatus> = {}
   merged: false,
   ahead: 0,
   behind: 0,
+  added: 0,
+  removed: 0,
   ...over,
 });
 
@@ -164,9 +166,14 @@ const STUB_REPO: BarWorktreeHost = {
     defaultBranch: "main",
     worktrees: [
       status(BOARD, "main", { isMain: true, merged: true }),
-      status("/work/wt/notch-refresh", "feat/notch-refresh", { dirtyCount: 3, ahead: 2 }),
+      status("/work/wt/notch-refresh", "feat/notch-refresh", {
+        dirtyCount: 3,
+        ahead: 2,
+        added: 128,
+        removed: 34,
+      }),
       status("/work/wt/usage-parser", "fix/usage-parser", { merged: true }),
-      status("/work/wt/tailwind", "spike/tailwind", { behind: 4 }),
+      status("/work/wt/tailwind", "spike/tailwind", { behind: 4, added: 12, removed: 40 }),
     ],
   }),
   branches: async () => ({

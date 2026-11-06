@@ -78,6 +78,9 @@ export interface WorktreeStatus {
   readonly merged: boolean;
   readonly ahead: number;
   readonly behind: number;
+  /** Lines the worktree added and removed since it left the default branch (LBX-20). */
+  readonly added: number;
+  readonly removed: number;
   /** True when a status probe failed or timed out; the other fields are placeholders. */
   readonly unknown?: boolean;
 }

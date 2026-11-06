@@ -7,6 +7,9 @@ export interface CleanupWorktree {
   readonly merged: boolean;
   readonly ahead: number;
   readonly behind: number;
+  /** Lines added and removed since the worktree left the default branch (LBX-20). */
+  readonly added: number;
+  readonly removed: number;
   /** True when the host could not read this row's status: never treat it as clean. */
   readonly unknown?: boolean;
 }

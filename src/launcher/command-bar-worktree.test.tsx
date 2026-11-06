@@ -31,6 +31,8 @@ function host(over: Partial<BarWorktreeHost> = {}) {
           merged: true,
           ahead: 0,
           behind: 0,
+          added: 0,
+          removed: 0,
         },
         {
           path: "/w/deck-wt/feat-a",
@@ -40,6 +42,8 @@ function host(over: Partial<BarWorktreeHost> = {}) {
           merged: false,
           ahead: 1,
           behind: 0,
+          added: 0,
+          removed: 0,
         },
       ],
     })),
@@ -369,8 +373,8 @@ describe("CommandBar worktree surface", () => {
     await click(checkoutZone());
     await settle();
     const items = [...document.querySelectorAll<HTMLElement>('[role="menuitem"][data-checkout]')];
-    // LBX-19: no "worktree" tag; the marks are the only text after a name.
-    expect(items.map((el) => el.textContent)).toEqual(["main", "feat-a1"]);
+    // LBX-19, LBX-20: no "worktree" tag, and no ahead count on the row (feat-a has no line count).
+    expect(items.map((el) => el.textContent)).toEqual(["main", "feat-a"]);
     // The current checkout holds the focus, so the arrows start from it.
     expect(document.activeElement).toBe(items[0]);
     const actions = [...document.querySelectorAll<HTMLElement>(".command-bar-menu__action")];

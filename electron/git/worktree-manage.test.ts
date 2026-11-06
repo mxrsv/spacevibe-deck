@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { inspectWorktrees, listBranches, removeWorktree } from "./worktree-manage";
+import { inspectWorktrees, listBranches, parseShortstat, removeWorktree } from "./worktree-manage";
 
 // Real git against temp repos: the behaviour under test is git's own refusals.
 let root: string;
@@ -73,6 +73,40 @@ describe("inspectWorktrees", () => {
     if (!result.ok) throw new Error(result.error);
     const feat = result.worktrees.find((w) => w.branch === "feat");
     expect(feat).toMatchObject({ merged: false, ahead: 1, behind: 1 });
+  });
+
+  // LBX-20: the worktree's own lines, committed and uncommitted, not what main gained since.
+  it("counts the lines a worktree added and removed since it left the default branch", async () => {
+    writeFileSync(path.join(repo, "base.txt"), "one\ntwo\nthree\n");
+    git(repo, "add", "base.txt");
+    git(repo, "commit", "-q", "-m", "base");
+    const wt = addWt("feat");
+    writeFileSync(path.join(wt, "f.txt"), "a\nb\nc\nd\n");
+    git(wt, "add", "f.txt");
+    git(wt, "commit", "-q", "-m", "four lines");
+    // Uncommitted: one line of base.txt removed, one added.
+    writeFileSync(path.join(wt, "base.txt"), "one\nthree\nfour\n");
+    // Main moves on: its new lines must not count against the worktree.
+    writeFileSync(path.join(repo, "m.txt"), "m1\nm2\n");
+    git(repo, "add", "m.txt");
+    git(repo, "commit", "-q", "-m", "main moves");
+    const result = await inspectWorktrees(repo);
+    if (!result.ok) throw new Error(result.error);
+    const feat = result.worktrees.find((w) => w.branch === "feat");
+    expect(feat).toMatchObject({ added: 5, removed: 1, ahead: 1, behind: 1 });
+    expect(result.worktrees.find((w) => w.branch === "main")).toMatchObject({
+      added: 0,
+      removed: 0,
+    });
+  });
+
+  it("reads git's shortstat line, in either number", () => {
+    expect(parseShortstat(" 2 files changed, 5 insertions(+), 1 deletion(-)\n")).toEqual({
+      added: 5,
+      removed: 1,
+    });
+    expect(parseShortstat(" 1 file changed, 1 insertion(+)\n")).toEqual({ added: 1, removed: 0 });
+    expect(parseShortstat("")).toEqual({ added: 0, removed: 0 });
   });
 
   it("keeps the other rows when one worktree directory has vanished", async () => {

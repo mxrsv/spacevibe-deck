@@ -11,6 +11,10 @@
 .command-bar__marks + .command-bar-menu__end {
   margin-left: 8px;
 }
+/* LBX-20: a count lines up digit for digit (DL-4.2). */
+.command-bar__lines {
+  font-variant-numeric: tabular-nums;
+}
 .command-bar__mark {
   display: inline-flex;
   align-items: center;

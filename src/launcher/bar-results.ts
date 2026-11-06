@@ -17,6 +17,8 @@ export interface BarWorktreeStatus {
   readonly merged: boolean;
   readonly ahead: number;
   readonly behind: number;
+  readonly added: number;
+  readonly removed: number;
   readonly unknown?: boolean;
 }
 
@@ -157,6 +159,8 @@ export function buildBarResults(input: BarResultsInput): readonly BarRow[] {
           merged: w.merged,
           ahead: w.ahead,
           behind: w.behind,
+          added: w.added,
+          removed: w.removed,
           unknown: w.unknown,
         },
       });

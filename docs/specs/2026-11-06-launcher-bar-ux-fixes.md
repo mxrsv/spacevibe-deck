@@ -87,6 +87,12 @@ one glyph means two things, and one chip menu holds four jobs.
 - **LBX-19 No `worktree` tag.** A checkout row carries its glyph, name, status marks and, for the
   current one, a check; no `worktree` word, since every row of the menu is a checkout and the
   main checkout is told apart by having no `⋯`. (LUX-23)
+- **LBX-20 Lines, not commits.** A worktree row (results and checkout menu) shows its own change as
+  `+N −M` lines in the diff's colours through `DiffCounts` (DL-3.2): committed and uncommitted
+  changes since it left the default branch, untracked files left to the `✎` count. The commits
+  ahead and behind leave the row and live in the count's tip; a row with no change of its own
+  shows no count. The host computes it with `git diff --shortstat --merge-base` in the same probe
+  as the other marks. (LUX-24)
 
 ### S4: visuals (mock first)
 
@@ -135,8 +141,8 @@ one glyph means two things, and one chip menu holds four jobs.
 | LUX-20 | "cần cho height của dropdown xuống lớn hơn đi" | LBX-9, LCH-5 | AC-5, AC-9 |
 | LUX-21 | "khi click outside thì phải hide dropdown hoặc nhấn esc" | LBX-17 | AC-18 |
 | LUX-22 | "nếu dropdown nào dài quá phải cho chúng scroll chứ không được bắt app thành scroll" | LBX-18 | AC-19 |
-| AC-20 | Test: the checkout rows read `main` and `feat-a1` (name and marks), with no `worktree` word. |
 | LUX-23 | "thêm chữ worktree này làm gì" | LBX-19 | AC-20 |
+| LUX-24 | "ok vậy update đi" (after "có nên bỏ commit không": +/− lines, commits only in the tip) | LBX-20 | AC-20, AC-21 |
 
 ## Acceptance
 
@@ -157,10 +163,12 @@ one glyph means two things, and one chip menu holds four jobs.
 | AC-13 | S4 mock in the gallery from the real `CommandBar`, beside the current bar; the owner picks the glyph pair and approves the split chip by eye before S4 code. |
 | AC-14 | Test: a merged list with two groups shows two labels; a list from one group shows none. |
 | AC-15 | Test: the branch zone opens the checkout menu; a linked worktree's `⋯` and a right-click on its row open a menu whose `Remove worktree…` starts the inline confirm; `⌫` still does; the main checkout has no `⋯`; the project zone's menu has no checkouts; a non-repository project has no branch zone. |
+| AC-16 | Every slice: the tests beside each changed file, lint, and the `scripts/` and `src/styles/` suites pass. The owner walks the bar in `electron:dev` after the last slice and approves by eye. No Playwright launch: the AGENTS.md E2E gate is not run, and the report says so. |
 | AC-17 | Test: the Worktrees scope, a worktree result and a checkout row all draw the same glyph, and the Branches scope another. |
 | AC-18 | Test: Esc hides the list and keeps the text, the next Esc clears it, the next closes; a press outside the bar hides it, a press on the field does not; Enter or an arrow brings it back and runs nothing. |
 | AC-19 | Test: the checkout rows sit inside the menu's scrolling list and its actions outside it; in the owner walk, a repository with many worktrees scrolls the menu, not the stage. |
-| AC-16 | Every slice: the tests beside each changed file, lint, and the `scripts/` and `src/styles/` suites pass. The owner walks the bar in `electron:dev` after the last slice and approves by eye. No Playwright launch: the AGENTS.md E2E gate is not run, and the report says so. |
+| AC-20 | Test: the checkout rows read `main` and `feat-a`, with no `worktree` word and no commit count. |
+| AC-21 | Test: the host counts a worktree's added and removed lines (committed and not) since it left the default branch, not what the default branch gained; a row shows `+N −M` in the diff colours with the commits ahead and behind only in its tip, and a row without own changes shows no count. |
 
 ## Slices
 

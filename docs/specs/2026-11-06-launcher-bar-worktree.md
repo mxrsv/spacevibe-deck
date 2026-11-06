@@ -38,7 +38,8 @@ the natural home.
   filter field, whose placeholder then reads `New branch name` (LBX-8); the base defaults to the
   repository's default branch. (L9, L13)
 - **LW-6 Manage worktrees.** Each worktree row shows its status: uncommitted file count, merged or
-  not into the default branch, ahead/behind. `⌫` on a row, or its remove button shown on hover or
+  not into the default branch, and its own change as `+N −M` lines with the commits ahead and
+  behind in that count's tip (LBX-20). `⌫` on a row, or its remove button shown on hover or
   highlight (LBX-16), starts removal. Rules: a clean and merged
   worktree needs one inline confirm; a dirty or unmerged one needs a confirm that names the
   uncommitted file count; removal never forces; a failure leaves the worktree in place and says so.

@@ -34,6 +34,8 @@ const base: BarResultsInput = {
       merged: true,
       ahead: 0,
       behind: 0,
+      added: 0,
+      removed: 0,
     },
     {
       path: "/w/deck-fix",
@@ -43,6 +45,8 @@ const base: BarResultsInput = {
       merged: false,
       ahead: 1,
       behind: 0,
+      added: 0,
+      removed: 0,
     },
   ],
   branches: [
@@ -121,16 +125,46 @@ describe("worktree rows: status and bulk clean-up (LW-6)", () => {
       merged: true,
       ahead: 0,
       behind: 0,
+      added: 0,
+      removed: 0,
     },
-    { path: "/w/a", branch: "a", isMain: false, dirtyCount: 0, merged: true, ahead: 0, behind: 2 },
-    { path: "/w/b", branch: "b", isMain: false, dirtyCount: 2, merged: true, ahead: 1, behind: 3 },
+    {
+      path: "/w/a",
+      branch: "a",
+      isMain: false,
+      dirtyCount: 0,
+      merged: true,
+      ahead: 0,
+      behind: 2,
+      added: 0,
+      removed: 0,
+    },
+    {
+      path: "/w/b",
+      branch: "b",
+      isMain: false,
+      dirtyCount: 2,
+      merged: true,
+      ahead: 1,
+      behind: 3,
+      added: 12,
+      removed: 4,
+    },
   ];
   const input = { ...base, scopes: ["worktrees"] as const, explicitScope: true, worktrees };
 
   it("carries the host status on each worktree row", () => {
     const row = buildBarResults(input).find((r) => r.kind === "worktree" && r.path === "/w/b");
     expect(row).toMatchObject({
-      status: { isMain: false, dirtyCount: 2, merged: true, ahead: 1, behind: 3 },
+      status: {
+        isMain: false,
+        dirtyCount: 2,
+        merged: true,
+        ahead: 1,
+        behind: 3,
+        added: 12,
+        removed: 4,
+      },
     });
   });
 

@@ -14,6 +14,8 @@ const wt = (over: Partial<CleanupWorktree>): CleanupWorktree => ({
   merged: true,
   ahead: 0,
   behind: 1,
+  added: 0,
+  removed: 0,
   ...over,
 });
 

@@ -25,6 +25,12 @@ export interface WorktreeStatus {
   readonly merged: boolean;
   readonly ahead: number;
   readonly behind: number;
+  /**
+   * The worktree's own change in lines (LBX-20): its tree, committed or not, against the point
+   * where it left the default branch. Untracked files are not counted; `dirtyCount` covers them.
+   */
+  readonly added: number;
+  readonly removed: number;
   /** True when a probe failed or timed out: the other fields are placeholders, not facts. */
   readonly unknown?: boolean;
 }
@@ -142,28 +148,55 @@ async function inspectOne(
     ancestry.error !== null &&
     (ancestry.error.killed || ancestry.error.code !== 1);
   const merged = ancestry !== null && ancestry.error === null;
-  const counts = await git(
-    entry.path,
-    ["rev-list", "--left-right", "--count", `${compareRef}...HEAD`],
-    GIT_PROBE_TIMEOUT_MS,
-  );
+  const [counts, diff] = await Promise.all([
+    git(
+      entry.path,
+      ["rev-list", "--left-right", "--count", `${compareRef}...HEAD`],
+      GIT_PROBE_TIMEOUT_MS,
+    ),
+    // `--merge-base` (git 2.30+) diffs the working tree against where HEAD left the default
+    // branch, so the count is this worktree's own work, not what the default branch gained since.
+    git(entry.path, ["diff", "--shortstat", "--merge-base", compareRef], GIT_PROBE_TIMEOUT_MS),
+  ]);
   const [behind, ahead] = counts.error
     ? [0, 0]
     : counts.stdout
         .trim()
         .split(/\s+/)
         .map((n) => Number.parseInt(n, 10) || 0);
+  // The line count is extra detail: a failed diff shows no count rather than marking the row.
+  const lines = diff.error ? { added: 0, removed: 0 } : parseShortstat(diff.stdout);
   const base = {
     path: entry.path,
     branch: entry.branch,
     isMain,
     ahead: ahead ?? 0,
     behind: behind ?? 0,
+    ...lines,
   };
   if (status.error || mergeProbeFailed) {
-    return { ...base, dirtyCount: 0, merged: false, ahead: 0, behind: 0, unknown: true };
+    return {
+      ...base,
+      dirtyCount: 0,
+      merged: false,
+      ahead: 0,
+      behind: 0,
+      added: 0,
+      removed: 0,
+      unknown: true,
+    };
   }
   return { ...base, dirtyCount, merged };
+}
+
+/** `git diff --shortstat` under `LC_ALL=C`: "N files changed, X insertions(+), Y deletions(-)". */
+export function parseShortstat(text: string): { added: number; removed: number } {
+  const added = /(\d+) insertions?\(\+\)/.exec(text);
+  const removed = /(\d+) deletions?\(-\)/.exec(text);
+  return {
+    added: added === null ? 0 : Number.parseInt(added[1], 10),
+    removed: removed === null ? 0 : Number.parseInt(removed[1], 10),
+  };
 }
 
 export async function inspectWorktrees(repoPath: string): Promise<WorktreeInspectResult> {

@@ -21,13 +21,21 @@ const wt = (path: string, branch: string, over: Record<string, unknown> = {}) =>
   merged: true,
   ahead: 0,
   behind: 1,
+  added: 0,
+  removed: 0,
   ...over,
 });
 
 const MAIN = wt("/w/deck", "main", { isMain: true, behind: 0 });
 const DONE_A = wt("/w/wt/done-a", "done-a");
 const DONE_B = wt("/w/wt/done-b", "done-b");
-const WIP = wt("/w/wt/wip", "wip", { dirtyCount: 3, merged: false, ahead: 2 });
+const WIP = wt("/w/wt/wip", "wip", {
+  dirtyCount: 3,
+  merged: false,
+  ahead: 2,
+  added: 40,
+  removed: 6,
+});
 // Same commit as main: reads as merged, but a bulk run must never take it.
 const FRESH = wt("/w/wt/fresh", "fresh", { behind: 0 });
 const UNREADABLE = wt("/w/wt/unreadable", "unreadable", { merged: false, unknown: true });
@@ -102,7 +110,8 @@ async function highlight(label: string): Promise<void> {
 }
 
 describe("worktree row status marks (LW-6)", () => {
-  it("shows the uncommitted count, merged and ahead with a plain meaning", async () => {
+  // LBX-20: the line count in the diff colours; commits ahead and behind only in its tip.
+  it("shows the uncommitted count, merged and the line count with a plain meaning", async () => {
     const h = host([MAIN, DONE_A, WIP]);
     const view = await mount(<CommandBar {...props(h.value)} />);
     await click(worktreesScope());
@@ -112,10 +121,13 @@ describe("worktree row status marks (LW-6)", () => {
       );
     expect(marks("wip")).toEqual([
       "3 uncommitted files|3",
-      "2 commits ahead|2",
-      "1 commit behind|1",
+      "40 lines added, 6 removed since main; 2 commits ahead, 1 behind main|+40 −6",
     ]);
-    expect(marks("done-a")).toEqual(["Merged into main|", "1 commit behind|1"]);
+    const lines = row("wip")?.querySelector(".command-bar__lines");
+    expect(lines?.querySelector(".diff-counts__added")?.textContent).toBe("+40");
+    expect(lines?.querySelector(".diff-counts__removed")?.textContent).toBe("−6");
+    // No change of its own: no count, and no ahead or behind on the row.
+    expect(marks("done-a")).toEqual(["Merged into main|"]);
     expect(marks("main")).toEqual([]);
     await view.unmount();
   });
