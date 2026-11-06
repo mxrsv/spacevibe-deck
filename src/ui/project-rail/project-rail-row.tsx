@@ -26,11 +26,12 @@ function StateAge({ changedAt }: { readonly changedAt: number }) {
 
 /**
  * The two-line rail row (SR-1, RCP-7): 32 high, no status mark (SR-3), the agent's 16 logo box
- * holding a 12 glyph, then the title over the meta line 6 after the box. Shared with the remembered
+ * holding a 12 glyph, 4 from the row's left edge, then the title over the meta line 4 after the box
+ * (`--rail-agent-pad`). Shared with the remembered
  * variant (`remembered-row.tsx`).
  */
 export const ROW_LAYOUT =
-  "flex h-(--row-32) w-full min-w-0 items-center gap-(--space-icon-label) rounded-(--radius-control) px-(--space-pad-row) text-left hover:inset-ring hover:inset-ring-(--control-frame) focus-visible:inset-ring focus-visible:inset-ring-(--control-frame)";
+  "flex h-(--row-32) w-full min-w-0 items-center gap-(--rail-agent-pad) rounded-(--radius-control) pr-(--space-pad-row) pl-(--rail-agent-pad) text-left hover:inset-ring hover:inset-ring-(--control-frame) focus-visible:inset-ring focus-visible:inset-ring-(--control-frame)";
 /**
  * The selected agent row keeps the hover's 1px frame on top of its wash, so the row stands out
  * from the rail (owner, 2026-11-07: DL-21.1's scoped exception for the project rail's agent rows).
@@ -47,8 +48,8 @@ export const ROW_DATE = "text-(length:--type-rail-date)";
 export const ROW_ITEM = "group/item relative ml-(--rail-agent-indent)";
 /** The agent's logo in a 16 box. */
 export const ROW_LOGO = "flex size-(--icon-16) shrink-0 items-center justify-center";
-/** The title over the meta line. */
-export const ROW_MAIN = "flex min-w-0 flex-1 flex-col";
+/** The title over the meta line, 2 apart (owner, 2026-11-07); two 14 lines and the gap fit the 32 row. */
+export const ROW_MAIN = "flex min-w-0 flex-1 flex-col gap-(--space-2)";
 /** The 11px title (RH-12); weight and ink are the row's. */
 export const ROW_TITLE = "truncate text-(length:--type-rail-title) leading-(--leading-rail-line)";
 /** The 11px meta line under the title; a row sets its ink (RH-21). */
