@@ -147,4 +147,34 @@ describe("Projects page", () => {
       fs.rmSync(other, { recursive: true, force: true });
     }
   });
+
+  it("lists one repository for its checkouts and saves to the primary checkout, not a worktree", async () => {
+    const linked = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "proj-wt-")));
+    try {
+      execFileSync("git", ["init", "-q"], { cwd: linked });
+      const entry = (p: string) => ({
+        path: p,
+        head: null,
+        branch: null,
+        bare: false,
+        detached: false,
+        locked: null,
+        prunable: null,
+      });
+      const shared = [entry(root), entry(linked)];
+      // Each checkout has a scan of its own; the linked one is scanned first.
+      repositoryScans.value = new Map([
+        [linked, { kind: "repository", key: "same", root: linked, worktrees: shared }],
+        [root, { kind: "repository", key: "same", root, worktrees: shared }],
+      ]);
+      await mount(<ProjectsSection />);
+      await waitUntil(() => repoConfigs.value[root] !== undefined, 5000);
+      expect(document.querySelectorAll('[role="group"] button')).toHaveLength(0);
+      await commit(field("Branch prefix"), "kt/");
+      await waitUntil(() => saved().branchPrefix === "kt/", 5000);
+      expect(fs.existsSync(path.join(linked, ".deck"))).toBe(false);
+    } finally {
+      fs.rmSync(linked, { recursive: true, force: true });
+    }
+  });
 });

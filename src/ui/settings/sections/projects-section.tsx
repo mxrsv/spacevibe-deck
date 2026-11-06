@@ -13,13 +13,19 @@ import { selectedProject } from "../settings-focus-store";
 
 const OVERRIDE_LABEL = "Overridden on this machine";
 
-/** The repositories the rail knows, one entry per root. */
+/**
+ * The repositories the rail knows, one entry per repository. Every checkout of a repository has
+ * a scan of its own, so entries are deduped by the shared git directory and answer the primary
+ * checkout: `.deck/config.json` is read and written there, never in a linked worktree.
+ */
 function repoRoots(): readonly string[] {
-  const roots = new Set<string>();
+  const byRepository = new Map<string, string>();
   for (const scan of repositoryScans.value.values()) {
-    if (scan.kind === "repository") roots.add(scan.root);
+    if (scan.kind === "repository" && !byRepository.has(scan.key)) {
+      byRepository.set(scan.key, scan.worktrees[0]?.path ?? scan.root);
+    }
   }
-  return [...roots];
+  return [...byRepository.values()];
 }
 
 const baseName = (path: string): string => path.split("/").filter(Boolean).pop() ?? path;
