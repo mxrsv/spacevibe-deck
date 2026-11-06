@@ -10,6 +10,7 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { AgentOption } from "../lib/agent-catalog";
 import type { LaunchCommandChoices } from "../lib/launch-command";
+import type { AgentLaunchPlacement } from "../terminal/agent-launch-target";
 import { Button } from "../ui/controls/button";
 import { DeckIcon, GLYPH_ROW } from "../ui/controls/deck-icon";
 import { Input } from "../ui/controls/input";
@@ -29,6 +30,7 @@ import {
   togglePick,
   type CommandBarProject,
 } from "./command-bar-model";
+import { CommandBarPlacement } from "./command-bar-placement";
 import { CommandBarProjectLogo } from "./command-bar-project-logo";
 import { CommandBarProjectMenu } from "./command-bar-project-menu";
 import { BAR_RESULTS_ID, barRowId, CommandBarResults } from "./command-bar-results";
@@ -42,6 +44,7 @@ import {
 import "./command-bar.css";
 
 const DEFAULT_OPEN_FOLDER_KEYS: readonly string[] = ["⌘", "O"];
+const DEFAULT_OTHER_PLACEMENT_KEYS: readonly string[] = ["⌘", "↵"];
 
 export interface CommandBarProps {
   /** Every project, most recent first. Empty is first run. */
@@ -56,6 +59,10 @@ export interface CommandBarProps {
   readonly defaultPick: readonly string[];
   /** The agent the launcher was opened beside, when it was opened from a live space. */
   readonly beside?: string | null;
+  /** Opened by the tab strip's `+`: where a split is possible, a run starts at New space (LBX-6). */
+  readonly startNewSpace?: boolean;
+  /** Key caps of the run that lands in the other placement, as the platform writes them. */
+  readonly otherPlacementKeys?: readonly string[];
   /** Over a live space: a floating panel at the stage's top instead of a centred bar. */
   readonly floating?: boolean;
   /** No workspace yet: Open folder and Clone replace the bar, and the chips are disabled. */
@@ -67,8 +74,13 @@ export interface CommandBarProps {
   readonly active?: boolean;
   /** Key caps of the Open folder shortcut, as the platform writes them. */
   readonly openFolderKeys?: readonly string[];
-  /** Run these agents, left to right, each on its default launch command. */
-  readonly onRun: (agentIds: readonly string[]) => void;
+  /**
+   * Run these agents, left to right, each on its default launch command: at the captured target,
+   * or in a new space of the target's project (LBX-6).
+   */
+  readonly onRun: (agentIds: readonly string[], placement: AgentLaunchPlacement) => void;
+  /** A "not installed" agent row was chosen: open where agents are installed (LBX-7). */
+  readonly onSetUpAgent?: () => void;
   /** Returns false when the bar could not be aimed at the path. */
   readonly onPickProject: (path: string) => boolean | void;
   readonly onOpenFolder: () => void;
@@ -120,6 +132,20 @@ export function CommandBar(props: CommandBarProps) {
   const stored = pickState?.key === pickKey ? pickState.ids.filter((id) => runnable.has(id)) : [];
   const picked = stored.length > 0 ? stored : defaults;
 
+  // LBX-6: only a run that can split beside a pane has a second placement. The choice restarts
+  // from the opening's default whenever the target or the pane beside it changes.
+  const beside = props.beside ?? null;
+  const placementKey = `${currentPath ?? ""}|${beside ?? ""}`;
+  const [placementState, setPlacementState] = useState<{
+    readonly key: string;
+    readonly newSpace: boolean;
+  } | null>(null);
+  const newSpace =
+    beside !== null &&
+    (placementState?.key === placementKey ? placementState.newSpace : props.startNewSpace === true);
+  // The placement of the run in flight: a new worktree's launch reaches onRun after it is created.
+  const runPlacement = useRef<AgentLaunchPlacement>("target");
+
   const scopes = effectiveScopes(activeScopes);
   const listOpen = !firstRun && isListOpen(query, activeScopes);
   const needsRepo =
@@ -131,7 +157,7 @@ export function CommandBar(props: CommandBarProps) {
     currentBranch: current?.branch ?? null,
     worktrees: repo.worktrees,
     onPickProject: props.onPickProject,
-    onRun: props.onRun,
+    onRun: (ids) => props.onRun(ids, runPlacement.current),
     reload: repo.reload,
   });
   const pending = props.pending === true || dest.creating;
@@ -145,7 +171,7 @@ export function CommandBar(props: CommandBarProps) {
     reload: repo.reload,
   });
 
-  // Only agents that can run: installing a missing one lives in Settings and on the launch page.
+  // Only agents that can run: installing a missing one lives in Settings (LBX-7).
   const shownAgents = filterAgents(agents, commands, query).filter((agent) => !agent.missing);
   const rows: readonly BarRow[] = listOpen
     ? buildBarResults({
@@ -239,8 +265,13 @@ export function CommandBar(props: CommandBarProps) {
     onOpenedInNewWorktree?.();
   }, [openInNewWorktree, onOpenedInNewWorktree]);
 
-  const run = (ids: readonly string[]): void => {
+  /** `other` runs in the placement the line does not show (⌘↵, LBX-6). */
+  const run = (ids: readonly string[], other = false): void => {
     if (firstRun || pending || ids.length === 0) return;
+    // A new worktree is a checkout of its own, so only an existing one splits or not.
+    const there = other ? !newSpace : newSpace;
+    runPlacement.current =
+      beside !== null && there && dest.destination.kind === "existing" ? "new-space" : "target";
     void dest.execute("run", ids);
   };
 
@@ -268,7 +299,7 @@ export function CommandBar(props: CommandBarProps) {
   };
 
   /** LW-4: a result only sets state, except an agent row, which runs that agent (LBX-3). */
-  function applyRow(row: BarRow): void {
+  function applyRow(row: BarRow, other = false): void {
     if (row.kind === "cleanup") {
       if (removal.state.bulkOpen) removal.state.confirmBulk();
       else removal.state.openBulk();
@@ -282,14 +313,18 @@ export function CommandBar(props: CommandBarProps) {
     }
     if (action.type === "noop") return;
     if (action.type === "pick-agent") {
-      if (agents.find((agent) => agent.id === action.id)?.missing === true) return;
+      if (agents.find((agent) => agent.id === action.id)?.missing === true) {
+        // LBX-7: the row leads to where a missing agent is installed, not to a dead end.
+        props.onSetUpAgent?.();
+        return;
+      }
       // Picking the agent is the last choice the row stands for, so the row runs it alone, as a
       // double-click on its chip does.
       setPickState({ key: pickKey, ids: togglePick(picked, action.id, false) });
       setQuery("");
       setActiveScopes([]);
       setHighlight(null);
-      run([action.id]);
+      run([action.id], other);
       return;
     }
     if (action.destination.kind === "existing") {
@@ -348,9 +383,11 @@ export function CommandBar(props: CommandBarProps) {
     }
     event.preventDefault();
     const row = shown === null ? undefined : rows[shown];
-    if (row !== undefined) applyRow(row);
+    // ⌘↵ (Ctrl+↵ off macOS) runs in the placement the line does not show (LBX-6).
+    const other = event.metaKey || event.ctrlKey;
+    if (row !== undefined) applyRow(row, other);
     // LBX-1: with the list open and no row highlighted, Enter has nothing to act on.
-    else if (!listOpen) run(picked);
+    else if (!listOpen) run(picked, other);
   }
 
   const branchText = dest.chip.branchLabel;
@@ -541,7 +578,7 @@ export function CommandBar(props: CommandBarProps) {
         </div>
       ) : null}
       {firstRun || current === null ? null : (
-        <p class="command-bar__destination">
+        <div class="command-bar__destination">
           {awaitingName ? (
             <>
               New worktree in <b>{current.name}</b>
@@ -556,16 +593,20 @@ export function CommandBar(props: CommandBarProps) {
                 </>
               )}
             </>
-          ) : props.beside ? (
-            <>
-              Beside <b>{props.beside}</b>
-            </>
+          ) : beside !== null ? (
+            <CommandBarPlacement
+              beside={beside}
+              newSpace={newSpace}
+              otherKeys={props.otherPlacementKeys ?? DEFAULT_OTHER_PLACEMENT_KEYS}
+              disabled={pending}
+              onChange={(next) => setPlacementState({ key: placementKey, newSpace: next })}
+            />
           ) : (
             <>
               New space in <b>{current.name}</b>
             </>
           )}
-        </p>
+        </div>
       )}
     </section>
   );

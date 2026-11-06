@@ -209,7 +209,7 @@ describe("CommandBar worktree surface", () => {
       checkoutExisting: false,
     });
     expect(p.onPickProject).toHaveBeenCalledWith("/w/deck-worktrees/feat-new");
-    expect(p.onRun).toHaveBeenCalledWith(["codex"]);
+    expect(p.onRun).toHaveBeenCalledWith(["codex"], "target");
     expect(onPickProject.mock.invocationCallOrder[0]).toBeLessThan(
       onRun.mock.invocationCallOrder[0],
     );
@@ -348,7 +348,7 @@ describe("CommandBar worktree surface", () => {
     await click(alert.querySelector("button") as HTMLElement);
     await settle();
     expect(create).toHaveBeenCalledTimes(2);
-    expect(p.onRun).toHaveBeenCalledWith(["codex"]);
+    expect(p.onRun).toHaveBeenCalledWith(["codex"], "target");
     expect(p.onRetry).not.toHaveBeenCalled();
     await view.unmount();
   });

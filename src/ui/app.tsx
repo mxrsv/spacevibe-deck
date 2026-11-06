@@ -17,7 +17,11 @@ import { stageBarMode } from "../launcher/stage-launcher-props";
 import { addFolderToRail, rememberOnRail } from "./rail-add-folder";
 import { requestWorktreeForm } from "./project-rail/project-rail-worktree-request";
 import type { AgentLaunchContextProps } from "../launcher/agent-launch-context";
-import { TERMINAL_LAUNCH_ID, type AgentLaunchTarget } from "../terminal/agent-launch-target";
+import {
+  TERMINAL_LAUNCH_ID,
+  type AgentLaunchPlacement,
+  type AgentLaunchTarget,
+} from "../terminal/agent-launch-target";
 import { agentLaunchPage, agentLaunchPageAvailable } from "../launcher/agent-launch-page-store";
 import { createAgentInstallHost } from "../launcher/agent-install-host";
 import { registerAgentInstallHost } from "../launcher/agent-install-store";
@@ -313,6 +317,12 @@ import {
   workspacesOrphanedByClose,
 } from "./app-policy";
 import { restoreDeps, resumeArchivedWorktree } from "./app-restore-deps";
+
+/** How a launcher request opens. */
+interface LaunchOpenOptions {
+  /** The tab strip's `+`: a run that could split starts at New space (LBX-6). */
+  readonly newSpace?: boolean;
+}
 
 interface TaskLaunchAttempt {
   readonly tabKey: number;
@@ -1568,7 +1578,7 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
    * never calls back into `newTab()`, which is what removed the recursion the
    * old `null` branch had when no tab was active.
    */
-  function openTaskLauncher(workspacePath: string | null): void {
+  function openTaskLauncher(workspacePath: string | null, options?: LaunchOpenOptions): void {
     // `stageLauncher`: with no live space the resident bar is the launcher, so the chord focuses it
     // instead of raising the Open board.
     if (agentLaunchPageAvailable && workspacePath === null && stageLauncherEnabled()) {
@@ -1578,7 +1588,7 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
     }
     if (agentLaunchPageAvailable && workspacePath !== null) {
       if (agentLaunchPage.request.value !== null) agentLaunchPage.close(true);
-      else openAgentLaunchPage(workspacePath);
+      else openAgentLaunchPage(workspacePath, options);
       return;
     }
     if (taskOperationPending.value !== null) {
@@ -1634,7 +1644,7 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
     return true;
   }
 
-  function openAgentLaunchPage(requested: string | null): void {
+  function openAgentLaunchPage(requested: string | null, options?: LaunchOpenOptions): void {
     if (
       taskOperationPending.value !== null ||
       settingsOpen.value ||
@@ -1652,11 +1662,11 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
     }
     const workspacePath = requested ?? workspacesData.value.recents[0]?.path ?? null;
     if (workspacePath === null) return;
-    beginLaunchRequest(workspacePath);
+    beginLaunchRequest(workspacePath, options);
   }
 
   /** Opens the launcher's request on a workspace: the captured target and how to launch from it. */
-  function beginLaunchRequest(workspacePath: string): void {
+  function beginLaunchRequest(workspacePath: string, options?: LaunchOpenOptions): void {
     const manager = tabsRef.current;
     const roots = () =>
       [...repositoryScans.value.values()].flatMap((scan) =>
@@ -1682,6 +1692,7 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
       target,
       returnToBoard,
       resident: stageBarModeNow() === "resident",
+      startNewSpace: options?.newSpace === true,
       releaseStage: () => {
         for (const element of document.querySelectorAll<HTMLElement>(
           ".stage > .stage__tabs, .stage > .stage__surface",
@@ -1816,7 +1827,7 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
     residentPath: residentLauncherPath,
     requestPath: () => agentLaunchPage.request.value?.target.workspacePath ?? null,
     beginRequest: beginLaunchRequest,
-    runMany: (requests) => agentLaunchPage.runMany(requests),
+    runMany: (requests, placement) => agentLaunchPage.runMany(requests, placement),
     shownPaths: () => shownWorkspaces.value.map((recent) => recent.path),
     rememberOnRail,
     aim: aimStageLauncher,
@@ -1860,8 +1871,11 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
     manager.renameTab(index, autoSpaceName(folderName(workspacePath), label));
   }
 
-  function runFromStageLauncher(agentIds: readonly string[]): void {
-    stageActions.run(agentIds, {});
+  function runFromStageLauncher(
+    agentIds: readonly string[],
+    placement: AgentLaunchPlacement,
+  ): void {
+    stageActions.run(agentIds, {}, placement);
   }
 
   function pickStageLauncherProject(path: string): boolean | void {
@@ -2691,7 +2705,12 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
     onCloseBrowser: closeBrowserTab,
     onSelectAgentBoard: selectAgentBoardTab,
     onCloseAgentBoard: closeAgentBoardTab,
-    onNewTab: () => tabsRef.current?.runAction("new-tab"),
+    // LBX-6: with the command bar, a `+` on the tab strip means a space of its own, so its run
+    // starts at New space; ⌘T and the menu keep splitting beside the focused pane.
+    onNewTab: () =>
+      stageLauncherEnabled()
+        ? openTaskLauncher(tabsRef.current?.activeWorkspacePath() ?? null, { newSpace: true })
+        : tabsRef.current?.runAction("new-tab"),
     // The breadcrumb names the launcher's target while no tab is open (LAU-09), and only while a
     // command bar is aimed at one.
     crumbPath:
@@ -3042,6 +3061,7 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
                 agentLaunchPage.request.value?.target.workspacePath ?? residentLauncherPath()
               }
               target={agentLaunchPage.request.value?.target ?? null}
+              startNewSpace={agentLaunchPage.request.value?.startNewSpace === true}
               recents={workspacesData.value.recents}
               livePaths={tabViews.value.flatMap((tab) =>
                 tab.workspacePath === null ? [] : [tab.workspacePath],

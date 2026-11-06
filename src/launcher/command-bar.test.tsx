@@ -173,7 +173,7 @@ describe("CommandBar run", () => {
     const view = await mount(<CommandBar {...p} />);
     await shiftClick(chip("Claude Code"));
     await click(runButton());
-    expect(p.onRun).toHaveBeenCalledWith(["codex", "claude"]);
+    expect(p.onRun).toHaveBeenCalledWith(["codex", "claude"], "target");
     await view.unmount();
   });
 
@@ -184,7 +184,7 @@ describe("CommandBar run", () => {
     expect(pressed()).toEqual(["Codex", "Amp"]);
     await doubleClick(chip("Claude Code"));
     expect(p.onRun).toHaveBeenCalledTimes(1);
-    expect(p.onRun).toHaveBeenCalledWith(["claude"]);
+    expect(p.onRun).toHaveBeenCalledWith(["claude"], "target");
     await view.unmount();
   });
 
@@ -202,7 +202,7 @@ describe("CommandBar run", () => {
     const p = props();
     const view = await mount(<CommandBar {...p} />);
     await press(filter(), { key: "Enter" });
-    expect(p.onRun).toHaveBeenCalledWith(["codex"]);
+    expect(p.onRun).toHaveBeenCalledWith(["codex"], "target");
     await view.unmount();
   });
 
@@ -260,7 +260,7 @@ describe("CommandBar filter", () => {
     await type(filter(), "amp");
     await press(filter(), { key: "Enter" });
     expect(p.onRun).toHaveBeenCalledTimes(1);
-    expect(p.onRun).toHaveBeenCalledWith(["amp"]);
+    expect(p.onRun).toHaveBeenCalledWith(["amp"], "target");
     expect(filter().value).toBe("");
     expect(p.onPickProject).not.toHaveBeenCalled();
     await view.unmount();
@@ -400,7 +400,84 @@ describe("CommandBar states", () => {
     const line = () => document.querySelector(".command-bar__destination")?.textContent;
     expect(line()).toBe("New space in deck");
     await view.update(<CommandBar {...props({ beside: "Claude Code" })} />);
-    expect(line()).toBe("Beside Claude Code");
+    expect(line()).toBe("Beside Claude CodeNew space");
+    await view.unmount();
+  });
+});
+
+describe("CommandBar placement (LBX-6)", () => {
+  const option = (label: "Beside" | "New space"): HTMLElement =>
+    [...document.querySelectorAll<HTMLElement>(".command-bar__placement-item")].find(
+      (el) => el.textContent?.startsWith(label) === true,
+    ) as HTMLElement;
+  const shown = (): string[] =>
+    [...document.querySelectorAll<HTMLElement>(".command-bar__placement-item")]
+      .filter((el) => el.getAttribute("aria-pressed") === "true")
+      .map((el) => el.textContent ?? "");
+
+  it("over a live space Enter splits beside, ⌘↵ opens a new space", async () => {
+    const p = props({ beside: "Claude Code" });
+    const view = await mount(<CommandBar {...p} />);
+    expect(shown()).toEqual(["Beside Claude Code"]);
+    await press(filter(), { key: "Enter" });
+    expect(p.onRun).toHaveBeenLastCalledWith(["codex"], "target");
+    await press(filter(), { key: "Enter", metaKey: true });
+    expect(p.onRun).toHaveBeenLastCalledWith(["codex"], "new-space");
+    await view.unmount();
+  });
+
+  it("a press on New space makes Enter open a new space, and ⌘↵ then splits", async () => {
+    const p = props({ beside: "Claude Code" });
+    const view = await mount(<CommandBar {...p} />);
+    await click(option("New space"));
+    expect(shown()).toEqual(["New space"]);
+    await press(filter(), { key: "Enter" });
+    expect(p.onRun).toHaveBeenLastCalledWith(["codex"], "new-space");
+    await press(filter(), { key: "Enter", ctrlKey: true });
+    expect(p.onRun).toHaveBeenLastCalledWith(["codex"], "target");
+    await view.unmount();
+  });
+
+  it("does not remember the choice: a new opening starts at its default", async () => {
+    const first = await mount(<CommandBar {...props({ beside: "Claude Code" })} />);
+    await click(option("New space"));
+    await first.unmount();
+    const again = await mount(<CommandBar {...props({ beside: "Claude Code" })} />);
+    expect(shown()).toEqual(["Beside Claude Code"]);
+    await again.unmount();
+  });
+
+  it("the tab strip's + starts at New space", async () => {
+    const p = props({ beside: "Claude Code", startNewSpace: true });
+    const view = await mount(<CommandBar {...p} />);
+    expect(shown()).toEqual(["New space"]);
+    await click(runButton());
+    expect(p.onRun).toHaveBeenLastCalledWith(["codex"], "new-space");
+    await view.unmount();
+  });
+
+  it("with no pane to split beside there is one placement and ⌘↵ runs it", async () => {
+    const p = props({ startNewSpace: true });
+    const view = await mount(<CommandBar {...p} />);
+    expect(document.querySelector(".command-bar__placement-item")).toBeNull();
+    await press(filter(), { key: "Enter", metaKey: true });
+    expect(p.onRun).toHaveBeenLastCalledWith(["codex"], "target");
+    await view.unmount();
+  });
+});
+
+describe("CommandBar missing agents (LBX-7)", () => {
+  it("Enter on a not-installed row opens where agents are installed; no chip appears", async () => {
+    const onSetUpAgent = vi.fn();
+    const p = props({ onSetUpAgent });
+    const view = await mount(<CommandBar {...p} />);
+    await type(filter(), "gem");
+    const row = document.querySelector('.command-bar__hit[data-kind="agent"]');
+    expect(row?.textContent).toContain("not installed");
+    await press(filter(), { key: "Enter" });
+    expect(onSetUpAgent).toHaveBeenCalledTimes(1);
+    expect(p.onRun).not.toHaveBeenCalled();
+    expect(chip("Gemini")).toBeNull();
     await view.unmount();
   });
 

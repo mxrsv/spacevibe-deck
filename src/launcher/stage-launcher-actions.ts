@@ -5,6 +5,7 @@
  */
 import type { RememberedPane } from "../lib/session-schema";
 import type {
+  AgentLaunchPlacement,
   AgentLaunchReceipt,
   AgentLaunchResult,
   AgentLaunchTarget,
@@ -29,7 +30,10 @@ export interface StageLauncherActionDeps {
   /** The open request's target project, if a request is open. */
   requestPath(): string | null;
   beginRequest(path: string): void;
-  runMany(requests: readonly AgentLaunchRequest[]): Promise<void> | void;
+  runMany(
+    requests: readonly AgentLaunchRequest[],
+    placement: AgentLaunchPlacement,
+  ): Promise<void> | void;
   /** Paths of the projects the rail lists now. */
   shownPaths(): readonly string[];
   rememberOnRail(path: string): void;
@@ -56,9 +60,11 @@ export interface StageLauncherActionDeps {
 }
 
 export interface StageLauncherActions {
+  /** `placement` is the command bar's (LBX-6): the captured target, or a new space beside it. */
   run(
     agentIds: readonly string[],
     overrides: Readonly<Record<string, LaunchCommandOverride>>,
+    placement?: AgentLaunchPlacement,
   ): void;
   /** False when the bar could not be aimed at `path` (a launch is pending, or no target). */
   pickProject(path: string): boolean | void;
@@ -80,14 +86,14 @@ export function createStageLauncherActions(deps: StageLauncherActionDeps): Stage
 
   return {
     // Run opens the request first when the resident bar has none yet.
-    run(agentIds, overrides) {
+    run(agentIds, overrides, placement = "target") {
       deps.setNotice(null);
       if (!deps.hasRequest()) {
         const path = deps.residentPath();
         if (path === null) return;
         deps.beginRequest(path);
       }
-      void deps.runMany(launcherRequests(agentIds, overrides));
+      void deps.runMany(launcherRequests(agentIds, overrides), placement);
     },
 
     // A project the rail does not list joins it first, at the top of recency (LCH-5).

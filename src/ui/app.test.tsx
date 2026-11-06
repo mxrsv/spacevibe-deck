@@ -312,7 +312,8 @@ describe("task launcher mount", () => {
     expect(start).toBeGreaterThan(-1);
     const body = source.slice(start, source.indexOf("\n  }\n", start));
     expect(body).toContain("agentLaunchPageAvailable && workspacePath !== null");
-    expect(body).toContain("openAgentLaunchPage(workspacePath)");
+    // `options` carries the tab strip's New space start (LBX-6); ⌘T passes none.
+    expect(body).toContain("openAgentLaunchPage(workspacePath, options)");
   });
 
   it("clears the shared draft only after a completed handoff", () => {

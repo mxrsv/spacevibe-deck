@@ -160,10 +160,19 @@ describe("run", () => {
     const { actions, calls, deps } = harness();
     actions.run(["claude", "codex"], { codex: { kind: "profile", command: "codex --x" } });
     expect(calls).toEqual(["begin:/repo"]);
-    expect(deps.runMany).toHaveBeenCalledWith([
-      { agentId: "claude" },
-      { agentId: "codex", override: { kind: "profile", command: "codex --x" } },
-    ]);
+    expect(deps.runMany).toHaveBeenCalledWith(
+      [
+        { agentId: "claude" },
+        { agentId: "codex", override: { kind: "profile", command: "codex --x" } },
+      ],
+      "target",
+    );
+  });
+
+  it("passes the bar's New space placement on (LBX-6)", () => {
+    const { actions, deps } = harness({ hasRequest: () => true });
+    actions.run(["claude"], {}, "new-space");
+    expect(deps.runMany).toHaveBeenCalledWith([{ agentId: "claude" }], "new-space");
   });
 
   it("starts nothing when there is no project to aim at", () => {

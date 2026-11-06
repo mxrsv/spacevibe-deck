@@ -63,7 +63,7 @@ describe("StageLauncherBar", () => {
     expect(pressed()).toEqual(["Codex"]);
     expect(document.querySelector(".command-bar__project-name")?.textContent).toBe("deck");
     await click(document.querySelector("button.command-bar__run") as HTMLElement);
-    expect(onRun).toHaveBeenCalledWith(["codex"]);
+    expect(onRun).toHaveBeenCalledWith(["codex"], "target");
     await view.unmount();
   });
 
@@ -88,8 +88,30 @@ describe("StageLauncherBar", () => {
         })}
       />,
     );
-    expect(destination()).toBe("Beside Claude Code");
+    // LBX-6: a split target offers both placements, Beside shown.
+    expect(destination()).toBe("Beside Claude CodeNew space");
+    const shown = document.querySelector('.command-bar__placement-item[aria-pressed="true"]');
+    expect(shown?.textContent).toBe("Beside Claude Code");
     await beside.unmount();
+  });
+
+  it("starts at New space when the tab strip's + opened the request", async () => {
+    const onRun = vi.fn();
+    const split = { kind: "split", workspacePath: "/w/deck", tabKey: 2, paneId: 7 } as const;
+    const view = await mount(
+      <StageLauncherBar
+        {...props({
+          mode: "floating",
+          target: split,
+          startNewSpace: true,
+          tabs: [{ key: 2, panes: [{ paneId: 7, agent: "claude" }] }],
+          onRun,
+        })}
+      />,
+    );
+    await click(document.querySelector("button.command-bar__run") as HTMLElement);
+    expect(onRun).toHaveBeenCalledWith(["codex"], "new-space");
+    await view.unmount();
   });
 
   it("floats over a live space and sits flat on an empty stage", async () => {

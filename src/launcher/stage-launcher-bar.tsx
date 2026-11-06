@@ -3,7 +3,8 @@ import type { LaunchCommandChoices } from "../lib/launch-command";
 import { getDesktopEnvironment } from "../lib/platform";
 import type { RecentWorkspace } from "../lib/workspace-recents";
 import type { RepositoryScan } from "../repositories/repository-client";
-import type { AgentLaunchTarget } from "../terminal/agent-launch-target";
+import type { AgentLaunchPlacement, AgentLaunchTarget } from "../terminal/agent-launch-target";
+import { openSettingsAt } from "../ui/settings/settings-focus-store";
 import { CommandBar } from "./command-bar";
 import {
   launcherBeside,
@@ -21,6 +22,8 @@ export interface StageLauncherBarProps {
   readonly targetPath: string | null;
   /** The request's target, which says whether a run splits beside a pane. */
   readonly target: AgentLaunchTarget | null;
+  /** The request came from the tab strip's `+`: a run that could split starts at New space. */
+  readonly startNewSpace?: boolean;
   readonly recents: readonly RecentWorkspace[];
   readonly livePaths: readonly string[];
   readonly scans: ReadonlyMap<string, RepositoryScan>;
@@ -39,7 +42,7 @@ export interface StageLauncherBarProps {
   /** The bar mounts already in new-worktree mode (opened by the rail's Worktree verb). */
   readonly openInNewWorktree?: boolean;
   onOpenedInNewWorktree?(): void;
-  onRun(agentIds: readonly string[]): void;
+  onRun(agentIds: readonly string[], placement: AgentLaunchPlacement): void;
   onPickProject(path: string): boolean | void;
   onOpenFolder(): void;
   onNewWorktree?(): void;
@@ -63,6 +66,7 @@ export function StageLauncherBar(props: StageLauncherBarProps) {
   });
   const labelOf = (agentId: string): string =>
     props.agents.find((agent) => agent.id === agentId)?.label ?? agentId;
+  const platform = getDesktopEnvironment().platform;
   return (
     <StageLauncherSlot floating={props.mode === "floating"}>
       <CommandBar
@@ -72,6 +76,8 @@ export function StageLauncherBar(props: StageLauncherBarProps) {
         commands={props.commands}
         defaultPick={launcherDefaultPick(props.recents, currentPath, props.agents)}
         beside={launcherBeside(props.target, props.tabs, labelOf)}
+        startNewSpace={props.startNewSpace}
+        otherPlacementKeys={platform === "macos" ? ["⌘", "↵"] : ["Ctrl", "↵"]}
         floating={props.mode === "floating"}
         firstRun={projects.length === 0}
         pending={props.pending}
@@ -81,8 +87,9 @@ export function StageLauncherBar(props: StageLauncherBarProps) {
         newWorktreeRequest={props.newWorktreeRequest}
         openInNewWorktree={props.openInNewWorktree}
         onOpenedInNewWorktree={props.onOpenedInNewWorktree}
-        openFolderKeys={openFolderKeys(getDesktopEnvironment().platform)}
+        openFolderKeys={openFolderKeys(platform)}
         onRun={props.onRun}
+        onSetUpAgent={() => openSettingsAt("agents")}
         onPickProject={props.onPickProject}
         onOpenFolder={props.onOpenFolder}
         onNewWorktree={props.onNewWorktree}

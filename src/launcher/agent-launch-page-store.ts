@@ -43,6 +43,8 @@ export interface AgentLaunchPageRequest {
    * life of the request, so a first pane appearing mid-run does not turn it into a floating panel.
    */
   readonly resident?: boolean;
+  /** Opened by the tab strip's `+`: a run that could split starts at New space instead (LBX-6). */
+  readonly startNewSpace?: boolean;
   /** Back/Escape owes the Board a return. Carried so a SECOND open — the rail
    * is not inert behind the page — inherits it instead of reading a
    * `boardOpen` the first open already cleared. */
@@ -183,8 +185,13 @@ export function createAgentLaunchPageStore() {
     const opened = request.value;
     if (agents.length === 0 || opened === null) return;
     // The target this attempt runs from is stored with its failure, so a second Retry after a
-    // partial failure still splits beside the opened pane instead of opening a new space.
-    const target = from ?? opened.target;
+    // partial failure still splits beside the opened pane instead of opening a new space. A
+    // new-space placement opens a space of the target's project however the target was captured.
+    const target =
+      from ??
+      (placement === "new-space"
+        ? { kind: "new-space" as const, workspacePath: opened.target.workspacePath }
+        : opened.target);
     await attempt(
       { agentId: agents[0].agentId, placement, agents, target },
       async (current, isCurrent) => {

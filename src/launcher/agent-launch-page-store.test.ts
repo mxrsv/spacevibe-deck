@@ -390,6 +390,17 @@ describe("running several agents (the command bar's Run N)", () => {
     expect(page.request.value).toBeNull();
   });
 
+  it("a New space placement launches into a new space of the target's project (LBX-6)", async () => {
+    const page = createAgentLaunchPageStore();
+    const launchMany = vi.fn<Many>(async () => ({ kind: "spawned", receipts: [receipt(10)] }));
+    page.open({ target, launch: vi.fn(), launchMany, restoreFocus: vi.fn(), reveal: vi.fn() });
+    await page.runMany(two, "new-space");
+    expect(launchMany.mock.calls[0][2]).toEqual({
+      kind: "new-space",
+      workspacePath: target.workspacePath,
+    });
+  });
+
   it("drops the result of a run that a close and reopen superseded", async () => {
     const page = createAgentLaunchPageStore();
     let finish!: (result: Awaited<ReturnType<Many>>) => void;
