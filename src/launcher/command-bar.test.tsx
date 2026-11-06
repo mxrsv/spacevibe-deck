@@ -56,7 +56,7 @@ const pressed = (): string[] =>
 const runButton = (): HTMLButtonElement =>
   document.querySelector("button.command-bar__run") as HTMLButtonElement;
 const filter = (): HTMLInputElement =>
-  document.querySelector('input[aria-label="Filter agents or projects"]') as HTMLInputElement;
+  document.querySelector("input.command-bar__filter") as HTMLInputElement;
 const projectChip = (): HTMLElement =>
   document.querySelector(".command-bar__project") as HTMLElement;
 
@@ -362,7 +362,7 @@ describe("CommandBar project menu", () => {
 });
 
 describe("CommandBar states", () => {
-  it("first run offers Open folder and Clone, and disables the chips", async () => {
+  it("first run offers Open folder and Clone, and shows no chips (LBX-12)", async () => {
     const p = props({ projects: [], currentPath: null, firstRun: true });
     const view = await mount(<CommandBar {...p} />);
     const buttons = [...document.querySelectorAll<HTMLElement>(".command-bar__bar button")];
@@ -371,10 +371,8 @@ describe("CommandBar states", () => {
       "or drop a folder anywhere",
     );
     expect(document.querySelector(".command-bar__bar input")).toBeNull();
-    expect(document.querySelector(".command-bar__chips")?.hasAttribute("data-off")).toBe(true);
-    for (const el of document.querySelectorAll<HTMLButtonElement>(".command-bar__chip")) {
-      expect(el.disabled).toBe(true);
-    }
+    expect(document.querySelector(".command-bar__chips")).toBeNull();
+    expect(document.querySelectorAll(".command-bar__chip").length).toBe(0);
     // Enter does not run anything, and the primary button holds focus so Enter opens a folder.
     expect(document.activeElement).toBe(buttons[0]);
     await click(buttons[0]);
@@ -478,6 +476,29 @@ describe("CommandBar missing agents (LBX-7)", () => {
     expect(onSetUpAgent).toHaveBeenCalledTimes(1);
     expect(p.onRun).not.toHaveBeenCalled();
     expect(chip("Gemini")).toBeNull();
+    await view.unmount();
+  });
+
+  it("names the field for what it searches (LBX-8)", async () => {
+    const view = await mount(<CommandBar {...props()} />);
+    expect(filter().placeholder).toBe("Search agents, projects, branches");
+    expect(filter().getAttribute("aria-label")).toBe("Search agents, projects, branches");
+    await view.unmount();
+  });
+
+  it("locks the scope icons while a launch is pending (LBX-11)", async () => {
+    const view = await mount(<CommandBar {...props({ pending: true })} />);
+    const scopes = [...document.querySelectorAll<HTMLButtonElement>(".command-bar__scope")];
+    expect(scopes.length).toBe(4);
+    for (const scope of scopes) expect(scope.disabled).toBe(true);
+    await view.unmount();
+  });
+
+  it("puts the result list inside the bar, so it drops over the chips (LBX-9)", async () => {
+    const view = await mount(<CommandBar {...props()} />);
+    await type(filter(), "de");
+    const hits = document.querySelector(".command-bar__hits");
+    expect(hits?.parentElement?.classList.contains("command-bar__bar")).toBe(true);
     await view.unmount();
   });
 

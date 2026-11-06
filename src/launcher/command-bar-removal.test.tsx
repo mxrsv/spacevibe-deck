@@ -74,7 +74,7 @@ function props(worktreeHost: BarWorktreeHost, over: Partial<CommandBarProps> = {
 }
 
 const filter = (): HTMLInputElement =>
-  document.querySelector('input[aria-label="Filter agents or projects"]') as HTMLInputElement;
+  document.querySelector("input.command-bar__filter") as HTMLInputElement;
 const worktreesScope = (): HTMLElement =>
   document.querySelector('.command-bar__scope[aria-label="Worktrees"]') as HTMLElement;
 const row = (label: string): HTMLElement | undefined =>

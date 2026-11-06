@@ -76,7 +76,7 @@ function props(over: Partial<CommandBarProps> = {}) {
 }
 
 const filter = (): HTMLInputElement =>
-  document.querySelector('input[aria-label="Filter agents or projects"]') as HTMLInputElement;
+  document.querySelector("input.command-bar__filter") as HTMLInputElement;
 const scope = (name: string): HTMLElement =>
   document.querySelector(`.command-bar__scope[aria-label="${name}"]`) as HTMLElement;
 const kinds = (): string[] =>
@@ -269,9 +269,12 @@ describe("CommandBar worktree surface", () => {
     expect(chipText()).toContain("New worktree…");
     expect(chipText()).not.toContain("new");
     expect(runButton().hasAttribute("disabled")).toBe(true);
-    expect(document.querySelector(".command-bar__create-only")?.hasAttribute("disabled")).toBe(
-      true,
-    );
+    // LBX-8: the field says it waits for a name, and the disabled Run hangs its hint on a wrapper.
+    expect(filter().placeholder).toBe("New branch name");
+    expect(filter().getAttribute("aria-label")).toBe("New branch name");
+    expect(runButton().parentElement?.classList.contains("command-bar__run-hint")).toBe(true);
+    // LBX-10: Create only lives in the chip menu, not in the bar.
+    expect(document.querySelector(".command-bar__bar [aria-label='Create only']")).toBeNull();
     expect(destination()).toBe("New worktree in deck");
 
     await type("feat-x");
@@ -314,13 +317,18 @@ describe("CommandBar worktree surface", () => {
     await view.unmount();
   });
 
-  it("Create only creates and never launches", async () => {
+  it("Create only, from the chip menu, creates and never launches", async () => {
     const p = props();
     const view = await mount(<CommandBar {...p} />);
     await click(scope("Worktrees"));
     await type("feat-new");
     await press(filter(), { key: "Enter" });
-    await click(document.querySelector(".command-bar__create-only") as HTMLElement);
+    await click(document.querySelector(".command-bar__project") as HTMLElement);
+    await settle();
+    const createOnly = [
+      ...document.querySelectorAll<HTMLElement>(".command-bar-menu__action"),
+    ].find((el) => el.textContent?.includes("Create only"));
+    await click(createOnly as HTMLElement);
     await settle();
     expect(p.worktreeHost.create).toHaveBeenCalledOnce();
     expect(p.onPickProject).toHaveBeenCalledWith("/w/deck-worktrees/feat-new");

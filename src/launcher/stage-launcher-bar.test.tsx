@@ -158,12 +158,11 @@ describe("StageLauncherBar", () => {
     await view.unmount();
   });
 
-  it("disables the chips and makes Open folder the primary action on a first run", async () => {
+  it("shows no chips and makes Open folder the primary action on a first run (LBX-12)", async () => {
     const view = await mount(<StageLauncherBar {...props({ recents: [], targetPath: null })} />);
 
-    const chips = [...document.querySelectorAll<HTMLButtonElement>(".command-bar__chip")];
-    expect(chips.length).toBeGreaterThan(0);
-    expect(chips.every((chip) => chip.disabled)).toBe(true);
+    expect(document.querySelectorAll(".command-bar__chip").length).toBe(0);
+    expect(document.querySelector(".command-bar__open")).not.toBeNull();
     expect(document.querySelector(".command-bar__project")).toBeNull();
     await view.unmount();
   });

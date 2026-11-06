@@ -1,4 +1,5 @@
 import { Fragment } from "preact";
+import { useLayoutEffect, useRef } from "preact/hooks";
 import { GitBranchIcon, GitForkIcon } from "@hugeicons/core-free-icons";
 import { AgentGlyph } from "../ui/controls/agent-glyph";
 import { Button } from "../ui/controls/button";
@@ -67,9 +68,22 @@ export function CommandBarResults({
   removal,
 }: CommandBarResultsProps) {
   const note = removal?.state.bulkNote ?? null;
+  const list = useRef<HTMLDivElement>(null);
+  // The list scrolls inside itself (LBX-9), so the highlight stays in view whatever moved it.
+  useLayoutEffect(() => {
+    list.current
+      ?.querySelector<HTMLElement>("[data-highlighted]")
+      ?.scrollIntoView?.({ block: "nearest" });
+  }, [highlighted, rows.length]);
   if (rows.length === 0 && note === null) return null;
   return (
-    <div class="command-bar__hits" id={BAR_RESULTS_ID} role="listbox" aria-label="Results">
+    <div
+      class="command-bar__hits"
+      id={BAR_RESULTS_ID}
+      role="listbox"
+      aria-label="Results"
+      ref={list}
+    >
       {note === null ? null : (
         <p class="command-bar__hits-note command-bar__meta" role="status">
           {note}

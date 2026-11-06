@@ -138,14 +138,31 @@
   opacity: 0.7;
 }
 
-/* Matching projects under the bar. */
+/* The result list (LBX-9): it drops over the chips and the destination line like the project
+   menu, instead of pushing them down, and caps at the menu's 6.5 rows with its own scroll. It sits
+   under the menu's layer so an open menu stays on top. */
 .command-bar__hits {
+  position: absolute;
+  z-index: 4;
+  top: calc(100% + var(--space-4));
+  right: 0;
+  left: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
+  max-height: var(--command-bar-list);
   padding: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border-radius: var(--radius-surface);
   background: var(--sidebar-bg);
+  box-shadow: var(--elev-1);
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklch, var(--foreground) 18%, transparent) transparent;
+}
+/* A flex column that scrolls must not squeeze its rows to fit. */
+.command-bar__hits > * {
+  flex: none;
 }
 .command-bar__hit {
   justify-content: flex-start;
@@ -200,11 +217,10 @@
   opacity: var(--state-disabled-opacity);
 }
 
-/* Create only: a square 32 beside Run, the same size and inset (LW-5). */
-.command-bar__create-only {
+/* The disabled Run's hover target while a worktree name is awaited (LBX-8). */
+.command-bar__run-hint {
+  display: inline-flex;
   flex: none;
-  width: var(--control-h-32);
-  padding: 0;
 }
 .command-bar__branch-new {
   flex: none;
@@ -228,10 +244,6 @@
 .command-bar__hint kbd {
   background: color-mix(in srgb, var(--text-primary) 7%, transparent);
   color: var(--command-bar-ink-3);
-}
-.command-bar__chips[data-off] {
-  opacity: 0.35;
-  pointer-events: none;
 }
 .command-bar .command-bar__chip {
   min-width: 36px;

@@ -1,7 +1,6 @@
 import {
   Alert02Icon,
   ArrowDown01Icon,
-  Add01Icon,
   CornerDownLeftIcon,
   Download04Icon,
   FolderOpenIcon,
@@ -45,6 +44,8 @@ import "./command-bar.css";
 
 const DEFAULT_OPEN_FOLDER_KEYS: readonly string[] = ["⌘", "O"];
 const DEFAULT_OTHER_PLACEMENT_KEYS: readonly string[] = ["⌘", "↵"];
+const FILTER_FIELD_LABEL = "Search agents, projects, branches";
+const NAME_FIELD_LABEL = "New branch name";
 
 export interface CommandBarProps {
   /** Every project, most recent first. Empty is first run. */
@@ -211,6 +212,8 @@ export function CommandBar(props: CommandBarProps) {
           ? null
           : firstDefault;
   const awaitingName = dest.destination.kind === "pending-worktree";
+  // LBX-8: the field says what it waits for, so the rail's Worktree entry reads as a name prompt.
+  const filterLabel = awaitingName ? NAME_FIELD_LABEL : FILTER_FIELD_LABEL;
   const canRun = !firstRun && !pending && !awaitingName && picked.length > 0;
   const newWorktree = dest.destination.kind === "new-worktree" ? dest.destination : null;
   const createRow = rows.find((row) => row.kind === "create-worktree");
@@ -446,11 +449,11 @@ export function CommandBar(props: CommandBarProps) {
               framed
               className="command-bar__filter"
               role="combobox"
-              aria-label="Filter agents or projects"
+              aria-label={filterLabel}
               aria-expanded={rows.length > 0}
               aria-controls={rows.length > 0 ? BAR_RESULTS_ID : undefined}
               aria-activedescendant={shown === null ? undefined : barRowId(rows[shown])}
-              placeholder="Filter agents or projects"
+              placeholder={filterLabel}
               value={query}
               autocomplete="off"
               spellcheck={false}
@@ -462,44 +465,42 @@ export function CommandBar(props: CommandBarProps) {
             />
             <CommandBarScopes
               active={activeScopes}
+              disabled={pending}
               onToggle={(scope) => {
                 setActiveScopes(toggleScope(activeScopes, scope));
                 setHighlight(null);
               }}
             />
-            {newWorktree === null && !awaitingName ? null : (
-              <Tooltip>
+            <Tooltip>
+              {awaitingName ? (
+                // A disabled button takes no pointer, so the hint hangs on a wrapper that does.
+                <TooltipTrigger render={<span class="command-bar__run-hint" />}>
+                  <Button className="command-bar__run" aria-label="Run" disabled>
+                    <DeckIcon icon={CornerDownLeftIcon} size={GLYPH_ROW} />
+                  </Button>
+                </TooltipTrigger>
+              ) : (
                 <TooltipTrigger
                   render={
                     <Button
-                      variant="secondary"
-                      className="command-bar__create-only"
-                      aria-label="Create only"
-                      disabled={pending || awaitingName}
-                      onClick={createOnly}
+                      className="command-bar__run"
+                      aria-label="Run"
+                      disabled={!canRun}
+                      onClick={() => run(picked)}
                     />
                   }
                 >
-                  <DeckIcon icon={Add01Icon} size={GLYPH_ROW} />
+                  <DeckIcon icon={CornerDownLeftIcon} size={GLYPH_ROW} />
                 </TooltipTrigger>
-                <TooltipContent>Create only</TooltipContent>
-              </Tooltip>
-            )}
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    className="command-bar__run"
-                    aria-label="Run"
-                    disabled={!canRun}
-                    onClick={() => run(picked)}
-                  />
-                }
-              >
-                <DeckIcon icon={CornerDownLeftIcon} size={GLYPH_ROW} />
-              </TooltipTrigger>
+              )}
               <TooltipContent>
-                {picked.length > 1 ? `Run ${picked.length} agents` : "Run"} <Kbd>↵</Kbd>
+                {awaitingName ? (
+                  "Type a branch name"
+                ) : (
+                  <>
+                    {picked.length > 1 ? `Run ${picked.length} agents` : "Run"} <Kbd>↵</Kbd>
+                  </>
+                )}
               </TooltipContent>
             </Tooltip>
             {menuOpen ? (
@@ -533,34 +534,38 @@ export function CommandBar(props: CommandBarProps) {
                 }}
               />
             ) : null}
+            {/* LBX-9: inside the bar so it can overlay the chips instead of pushing them down. */}
+            <CommandBarResults
+              rows={rows}
+              highlighted={shown}
+              onHighlight={setHighlight}
+              onApply={applyRow}
+              removal={removal}
+            />
           </>
         )}
       </div>
-      <CommandBarResults
-        rows={rows}
-        highlighted={shown}
-        onHighlight={setHighlight}
-        onApply={applyRow}
-        removal={removal}
-      />
-      <div class="command-bar__chips" data-off={firstRun ? "" : undefined}>
-        {shownAgents.map((agent) => (
-          <AgentChip
-            key={agent.id}
-            agent={agent}
-            on={picked.includes(agent.id)}
-            disabled={firstRun || pending}
-            command={commands[agent.id]?.default ?? null}
-            onPress={(additive) =>
-              setPickState({ key: pickKey, ids: togglePick(picked, agent.id, additive) })
-            }
-            onOpen={() => run([agent.id])}
-          />
-        ))}
-        <span class="command-bar__hint command-bar__meta">
-          <Kbd>⇧</Kbd> adds
-        </span>
-      </div>
+      {/* LBX-12: first run has nothing to run yet, so it shows no chips at all. */}
+      {firstRun ? null : (
+        <div class="command-bar__chips">
+          {shownAgents.map((agent) => (
+            <AgentChip
+              key={agent.id}
+              agent={agent}
+              on={picked.includes(agent.id)}
+              disabled={pending}
+              command={commands[agent.id]?.default ?? null}
+              onPress={(additive) =>
+                setPickState({ key: pickKey, ids: togglePick(picked, agent.id, additive) })
+              }
+              onOpen={() => run([agent.id])}
+            />
+          ))}
+          <span class="command-bar__hint command-bar__meta">
+            <Kbd>⇧</Kbd> adds
+          </span>
+        </div>
+      )}
       {failure ? (
         <div class="command-bar__failure" role="alert">
           <DeckIcon icon={Alert02Icon} size={GLYPH_ROW} />
