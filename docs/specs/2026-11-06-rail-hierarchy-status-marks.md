@@ -9,7 +9,7 @@ In the project rail the status mark, the agent logo and the text sit in three wi
 ## Requirements
 
 - **SR-1 Row layout.** An agent row is 32px high (existing `--row-32`), with a row pad of 8 (the header's pad), a 16px logo box holding a 12px agent glyph, and the text 8px after the logo box. The agent text starts at the same x as the workspace name. Remembered rows share this layout. (RH-2, RH-11, RH-13, RH-19, RH-20)
-- **SR-2 Type.** Agent title 11px, weight 400, and 600 when the row is unread or needs the owner; meta line (branch, date) 10px; workspace name 12px, weight 600, `--text-primary`. The 11px and 10px steps are new steps below the type scale's lowest (12px), declared as tokens: a fork the owner resolved (alternative turned down: keep 12px). (RH-7, RH-12)
+- **SR-2 Type.** Agent title 11px, weight 400, and 600 when the row is unread or needs the owner; meta line (branch, date) 11px; workspace name 13px (`--type-rail`), weight 600, `--text-primary`. The 11px step is a new step below the type scale's lowest (12px), declared as tokens: a fork the owner resolved (alternative turned down: keep 12px). Meta and workspace name each went up 1px on 2026-11-07 (owner: "name workspace, branch name đẩy lên 1px font size đi"). (RH-7, RH-12)
 - **SR-3 No mark in the rail.** No agent row and no folded workspace header in the project rail draws a status mark or a per-status circle. (RH-25)
 - **SR-4 Status through ink and motion.** The branch icon and branch text take the row's status ink: needs-input and unread `--ink-need`, failed `--ink-fail`, done `--ink-ok`, working `--status-working`, ended and idle faint. The date stays faint on every row. A needs-input row keeps the needs-you tint; unread has no tint. A working row's branch is a dim line with a bright band gliding across it (1.8s) and its date is replaced by three dots that rise in turn. These animations run only while the working state exists and stop under reduced motion. (RH-1, RH-8, RH-21, RH-22)
 - **SR-5 Workspace header.** The header is sticky at the top of the scroll area while its agents scroll under it; there is no indent and no guide line; a short horizontal line joins the logo to the name; a workspace without a logo shows the fallback folder at 13px inside the 16px box; a folded workspace shows its total agent count as a small circle on the logo's corner and nothing per status; an open workspace shows no count; an empty workspace is one header line with no "No sessions" line. (RH-9, RH-10, RH-15, RH-23)
@@ -37,7 +37,7 @@ Each decision of the ledger, quoted in short, with the requirement that carries 
 | RH-4 "orca" | SR-10 | Research recorded in the ledger; no layout copied |
 | RH-5 "q5-b" / "dùng bộ mới như trong mock" | SR-7, SR-3 | W21 sweep: three surfaces on the new component, rail has none |
 | RH-6 (default) one component, a size token per surface | SR-7 | One component draws every shape; each surface's size is a token |
-| RH-7 "name workspace cho màu white" | SR-2 | Computed colour `--text-primary`, 12px, 600 |
+| RH-7 "name workspace cho màu white" | SR-2 | Computed colour `--text-primary`, 13px (since 2026-11-07), 600 |
 | RH-8 (default) unread title 600, no tint | SR-4, SR-2 | Computed weight 600 and no tint on an unread row; tint only on needs-input |
 | RH-9 "bỏ thanh rail này … thẳng hàng với workspace name" / "line ngang" | SR-5, SR-1 | Measured text x equals name x; no guide line; header pinned while scrolling; logo-to-name line present |
 | RH-10 "số agent … 1 góc của logo" / "chỉ khi header gập" | SR-5 | Folded header shows the corner count and nothing per status; open shows none |
@@ -61,7 +61,7 @@ Each decision of the ledger, quoted in short, with the requirement that carries 
 
 - Hover and focus actions (pin, archive, more) over the trailing edge of a 32px row.
 - Animation budget (DL-20) with many working rows and the radiating ring on needs-input marks elsewhere; pause while the window is hidden.
-- Contrast of the 11px and 10px text and of the `--ink-*` steps on every theme.
+- Contrast of the 11px text and of the `--ink-*` steps on every theme.
 - Search field and Archived section: do they follow SR-1 and SR-2?
 - The mark's size on the strip tab, pane header and dock, set through a token and eye-reviewed at build.
 - Docs that name the old marks (`DL-27.3`, `RCP-15`, `docs/internals/agent-rail.md`); the user guide only if a visible label changes.

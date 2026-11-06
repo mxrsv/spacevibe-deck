@@ -204,15 +204,16 @@
   --leading-dialog: 24px;
   --leading-body: 20px;
   /* RL-2, RL-6 (2026-11-06): the project rail's name rung, one below the 14 chrome rung it
-     amends for the rail only. Its meta lines stay on --type-meta. */
+     amends for the rail only: checkout rows, Search, and since 2026-11-07 the workspace name. */
   --type-rail: 13px;
   --leading-rail: 18px;
   --leading-meta: 16px;
   /* RH-12 (2026-11-06): an agent row's two lines sit below the 12 rung, a fork the owner
-     resolved (alternative turned down: keep 12). Title 11, meta 10, one 14 leading for both, and
-     the folded count's digit at 8 (SR-5). The rail's workspace name stays on --type-meta. */
+     resolved (alternative turned down: keep 12). Title 11, one 14 leading for both lines, and the
+     folded count's digit at 8 (SR-5). The meta line (branch, age) went 10 → 11 and the workspace
+     name 12 → 13 (--type-rail), owner 2026-11-07: "đẩy lên 1px font size". */
   --type-rail-title: 11px;
-  --type-rail-meta: 10px;
+  --type-rail-meta: 11px;
   --type-rail-count: 8px;
   --leading-rail-line: 14px;
   --weight-regular: 400;

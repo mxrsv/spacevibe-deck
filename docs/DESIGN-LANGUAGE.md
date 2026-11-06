@@ -289,9 +289,10 @@ only the pre-JS fallbacks.
   6. the rail project label, which reaches the 14px title rung through `--type-project`
      ([rail stylesheet](../src/styles/04a-agent-rail.css));
   7. the project rail's agent rows (RH-12, a fork the owner resolved with the alternative of
-     keeping 12 turned down): the title at 11px (`--type-rail-title`), the meta line at 10px
-     (`--type-rail-meta`), both on a 14px `--leading-rail-line`, and the folded workspace's count
-     digit at 8px (`--type-rail-count`). The workspace name stays on `--type-meta` (12px, 600).
+     keeping 12 turned down): the title at 11px (`--type-rail-title`), the meta line at 11px
+     (`--type-rail-meta`, up from 10 on 2026-11-07, owner), both on a 14px `--leading-rail-line`,
+     and the folded workspace's count digit at 8px (`--type-rail-count`). The workspace name is on
+     `--type-rail` (13px, 600; up from 12 the same day).
 - **DL-4.6** Weights are authored for the macOS variable face. Windows draws static Segoe
   UI with 400, 600 and 700 in the chrome's range, so under `.window--windows`
   [the weight ledger](../src/styles/21-windows-weights.css) maps each authored weight by
