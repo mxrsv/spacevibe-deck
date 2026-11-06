@@ -119,7 +119,10 @@ export function ProjectSection({
     }
   };
   return (
-    <section aria-label={group.label} className="mb-(--space-group-sm) flex flex-col">
+    <section
+      aria-label={group.label}
+      className="mb-(--space-group-sm) flex flex-col gap-(--space-2)"
+    >
       <ProjectRailHeader
         group={group}
         markPath={firstCheckout?.repositoryPath ?? firstCheckout?.path ?? null}
@@ -132,7 +135,8 @@ export function ProjectSection({
           toggleProjectFolded(group.key);
         }}
       />
-      {/* The rows keep their own 2px list gap; the header sits flush on the first of them. */}
+      {/* The rows keep their own 2px list gap, and the header sits 2px above the first of them
+          (owner, 2026-11-07: "gap giữa workspace name và agent item lớn hơn 2px"). */}
       {folded || !hasBody ? null : (
         <div className="flex flex-col gap-(--space-list)">
           <RailRows items={group.items} env={env} named={false} />
