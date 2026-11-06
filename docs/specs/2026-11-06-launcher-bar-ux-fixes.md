@@ -76,16 +76,20 @@ one glyph means two things, and one chip menu holds four jobs.
 
 ### S4: visuals (mock first)
 
-- **LBX-14 One glyph per concept.** A checkout or worktree is the fork glyph and a branch is the
-  branch glyph wherever they appear (results, chip menus, scope icons). The Worktrees and Branches
-  scope glyphs differ at 16px; the pair is picked by eye from 2–3 options. (LUX-6)
+- **LBX-14 One glyph per concept.** A checkout or worktree is the stacked-layers glyph
+  (`Layers01Icon`) and a branch is the branch glyph wherever they appear in the bar (results,
+  chip menus, scope icons), so the Worktrees and Branches scope glyphs differ at 16px from each
+  other and from Projects' folder. The owner picked pair C on the mock. (LUX-6, LUX-16)
 - **LBX-15 Group labels.** When the list holds rows from two or more groups, each group carries a
-  12px label (`Agents`, `Projects`, `Worktrees`, `Branches`). (LUX-6, LUX-14)
+  12px label (`Agents`, `Projects`, `Worktrees`, `Branches`) on a 24 section row; the
+  `New worktree "…"` row stays in the group above it. (LUX-6, LUX-14)
 - **LBX-16 Split chip.** The chip has two press zones. The project zone opens the project menu:
   search, projects, `Open folder…`. The `⎇ branch` zone opens the checkout menu: the checkouts with
-  their status, a remove button on a row's hover or highlight (`⌫` still works), `New worktree…`
-  and `Create only`. A project that is not a repository has no branch zone. Both zones are
-  reachable with Tab. (LUX-7, LUX-14)
+  their status, `New worktree…` and `Create only`. A linked worktree's row shows one `⋯` on hover
+  or highlight, and a right-click opens the same menu, which holds `Remove worktree…`; `⌫` on the
+  row still starts removal (DL-21.11). A project that is not a repository has no branch zone. Both
+  zones are reachable with Tab. Both menus are floating lists: `--popover-bg` and
+  `MENU_ROW_SIZE` rows (DL-3.8, DL-20.9). (LUX-7, LUX-14, LUX-17, LUX-18)
 
 ## Traceability (W20)
 
@@ -110,6 +114,10 @@ one glyph means two things, and one chip menu holds four jobs.
 | LUX-13 | "approve" (Q13) | LBX-3, LBX-5, LBX-7 | AC-5, AC-7 |
 | LUX-14 | "approve" (Q14) | LBX-14, LBX-15, LBX-16 | AC-13 |
 | LUX-15 | "approve" (Q15) | Acceptance, Out of scope | AC-16 |
+| LUX-16 | "làm theo các rec của bạn đi" (pair C) | LBX-14 | AC-17 |
+| LUX-17 | "làm theo các rec của bạn đi" (3a) | LBX-16 | AC-15 |
+| LUX-18 | "làm theo các rec của bạn đi" (build S4) | LBX-14 to LBX-16, Forks | AC-14, AC-15, AC-17 |
+| LUX-19 | "làm theo các rec của bạn đi" (hold the push) | Slices | AC-16 |
 
 ## Acceptance
 
@@ -129,7 +137,8 @@ one glyph means two things, and one chip menu holds four jobs.
 | AC-12 | LCH-4, LCH-5, LCH-7, LCH-8, LW-4, LW-5, LW-6 and the double-click ledger read as amended here, with no second account. |
 | AC-13 | S4 mock in the gallery from the real `CommandBar`, beside the current bar; the owner picks the glyph pair and approves the split chip by eye before S4 code. |
 | AC-14 | Test: a merged list with two groups shows two labels; a list from one group shows none. |
-| AC-15 | Test: the branch zone opens the checkout menu with its remove button; a non-repository project has no branch zone. |
+| AC-15 | Test: the branch zone opens the checkout menu; a linked worktree's `⋯` and a right-click on its row open a menu whose `Remove worktree…` starts the inline confirm; `⌫` still does; the main checkout has no `⋯`; the project zone's menu has no checkouts; a non-repository project has no branch zone. |
+| AC-17 | Test: the Worktrees scope, a worktree result and a checkout row all draw the same glyph, and the Branches scope another. |
 | AC-16 | Every slice: the tests beside each changed file, lint, and the `scripts/` and `src/styles/` suites pass. The owner walks the bar in `electron:dev` after the last slice and approves by eye. No Playwright launch: the AGENTS.md E2E gate is not run, and the report says so. |
 
 ## Slices
@@ -142,13 +151,16 @@ without asking again; S4 stops at its mock.
 | S1 keyboard safety | LBX-1 to LBX-5 | Done (`138f2bda`), owner walk pending |
 | S2 lost capabilities | LBX-6, LBX-7 | Done (`1d3d9ada`), owner walk pending |
 | S3 copy and polish | LBX-8 to LBX-13 | Done (`e3b5f7a3` and the floating-list follow-up), owner walk pending |
-| S4 visuals | LBX-14 to LBX-16 | Mock first; its code is a fork (DL-20.9, DL-21.10, DL-21.11) that needs the owner's yes |
+| S4 visuals | LBX-14 to LBX-16 | In progress: mock picked (C, 3a), build approved (LUX-18) |
 
 ## Forks
 
 - LBX-6 changes which target the tab strip's `+` asks for and passes a new-space target into the
   multi-agent launch, next to tab materialization. The owner approved it as an expected fork
   (LUX-12).
+- S4 brings the chip menus under DL-3.8, DL-20.9 and DL-21.11 and adds a row action. The owner
+  approved it on the mock (LUX-18); the alternative turned down was a remove icon on hover (3b),
+  which DL-21.11 forbids.
 
 ## Out of scope
 
