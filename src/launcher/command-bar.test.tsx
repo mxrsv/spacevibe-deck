@@ -305,15 +305,45 @@ describe("CommandBar filter", () => {
     await view.unmount();
   });
 
-  it("Escape clears the filter first, then closes the launcher", async () => {
+  // LBX-17: Escape first hides the list and keeps the text, then clears it, then closes.
+  it("Escape hides the list, then clears the filter, then closes the launcher", async () => {
     const onClose = vi.fn();
     const view = await mount(<CommandBar {...props({ onClose })} />);
     await type(filter(), "amp");
+    expect(document.querySelector(".command-bar__hits")).not.toBeNull();
+    await press(filter(), { key: "Escape" });
+    expect(document.querySelector(".command-bar__hits")).toBeNull();
+    expect(filter().value).toBe("amp");
     await press(filter(), { key: "Escape" });
     expect(filter().value).toBe("");
     expect(onClose).not.toHaveBeenCalled();
     await press(filter(), { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(1);
+    await view.unmount();
+  });
+
+  it("a press outside the bar hides the list; Enter brings it back and runs nothing", async () => {
+    const p = props();
+    const view = await mount(<CommandBar {...p} />);
+    await type(filter(), "de");
+    expect(document.querySelector(".command-bar__hits")).not.toBeNull();
+    // Inside the bar (the field) the list stays.
+    filter().dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    await settle();
+    expect(document.querySelector(".command-bar__hits")).not.toBeNull();
+    await act(async () => {
+      document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    });
+    await settle();
+    expect(document.querySelector(".command-bar__hits")).toBeNull();
+    expect(filter().value).toBe("de");
+    await press(filter(), { key: "Enter" });
+    expect(document.querySelector(".command-bar__hits")).not.toBeNull();
+    expect(p.onRun).not.toHaveBeenCalled();
+    // An arrow or more typing brings it back too.
+    await press(filter(), { key: "Escape" });
+    await press(filter(), { key: "ArrowDown" });
+    expect(document.querySelector(".command-bar__hits")).not.toBeNull();
     await view.unmount();
   });
 });

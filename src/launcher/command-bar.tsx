@@ -36,6 +36,7 @@ import { CommandBarProjectMenu } from "./command-bar-project-menu";
 import { BAR_RESULTS_ID, barRowId, CommandBarResults } from "./command-bar-results";
 import { CommandBarScopes } from "./command-bar-scopes";
 import { useBarDestination } from "./use-bar-destination";
+import { useMenuDismiss } from "./use-menu-dismiss";
 import {
   DEFAULT_BAR_WORKTREE_HOST,
   useBarWorktrees,
@@ -127,6 +128,10 @@ export function CommandBar(props: CommandBarProps) {
   const [openMenu, setOpenMenu] = useState<"project" | "checkout" | null>(null);
   const [activeScopes, setActiveScopes] = useState<readonly BarScope[]>([]);
   const [highlight, setHighlight] = useState<number | null>(null);
+  // LBX-17: Esc or a press outside the bar hides the result list but keeps what was typed; typing,
+  // an arrow, a scope icon or Enter brings it back.
+  const [listHidden, setListHidden] = useState(false);
+  const bar = useRef<HTMLDivElement>(null);
 
   // The pick restarts from the default whenever the target project or its default changes.
   const pickKey = `${currentPath ?? ""}|${props.defaultPick.join(",")}`;
@@ -151,7 +156,13 @@ export function CommandBar(props: CommandBarProps) {
   const runPlacement = useRef<AgentLaunchPlacement>("target");
 
   const scopes = effectiveScopes(activeScopes);
-  const listOpen = !firstRun && isListOpen(query, activeScopes);
+  const listWanted = !firstRun && isListOpen(query, activeScopes);
+  const listOpen = listWanted && !listHidden;
+  useMenuDismiss(bar, bar, () => {
+    if (!listOpen) return;
+    setListHidden(true);
+    setHighlight(null);
+  });
   const needsRepo =
     openMenu === "checkout" ||
     (listOpen && (scopes.includes("worktrees") || scopes.includes("branches")));
@@ -365,18 +376,21 @@ export function CommandBar(props: CommandBarProps) {
       // LBX-4: a new worktree, named or still waiting for its name, is undone before the bar closes.
       const creating =
         dest.destination.kind === "new-worktree" || dest.destination.kind === "pending-worktree";
-      if (query !== "") setQuery("");
+      if (listOpen) setListHidden(true);
+      else if (query !== "") setQuery("");
       else if (creating && currentPath !== null) {
         fromPending.current = false;
         dest.setDestination({ kind: "existing", path: currentPath });
       } else props.onClose?.();
       return;
     }
-    if (
-      (event.key === "ArrowDown" || event.key === "ArrowUp") &&
-      event.target === filterField.current &&
-      rows.length > 0
-    ) {
+    const arrow = event.key === "ArrowDown" || event.key === "ArrowUp";
+    if (arrow && event.target === filterField.current && listHidden && listWanted) {
+      event.preventDefault();
+      setListHidden(false);
+      return;
+    }
+    if (arrow && event.target === filterField.current && rows.length > 0) {
       event.preventDefault();
       setHighlight(
         reduceMenuKey(shown ?? (event.key === "ArrowDown" ? -1 : 0), event.key, rows.length).index,
@@ -393,8 +407,10 @@ export function CommandBar(props: CommandBarProps) {
     // ⌘↵ (Ctrl+↵ off macOS) runs in the placement the line does not show (LBX-6).
     const other = event.metaKey || event.ctrlKey;
     if (row !== undefined) applyRow(row, other);
+    // LBX-17: a hidden list comes back; what was typed never runs the pick.
+    else if (listHidden && listWanted) setListHidden(false);
     // LBX-1: with the list open and no row highlighted, Enter has nothing to act on.
-    else if (!listOpen) run(picked, other);
+    else if (!listWanted) run(picked, other);
   }
 
   const branchText = dest.chip.branchLabel;
@@ -416,7 +432,7 @@ export function CommandBar(props: CommandBarProps) {
       aria-label="Launcher"
       onKeyDown={onKeyDown}
     >
-      <div class="command-bar__bar">
+      <div class="command-bar__bar" ref={bar}>
         {firstRun ? (
           <>
             <Button
@@ -493,6 +509,7 @@ export function CommandBar(props: CommandBarProps) {
               onInput={(event: Event) => {
                 setQuery((event.target as HTMLInputElement).value);
                 setHighlight(null);
+                setListHidden(false);
                 removal.state.dismiss();
               }}
             />
@@ -502,6 +519,7 @@ export function CommandBar(props: CommandBarProps) {
               onToggle={(scope) => {
                 setActiveScopes(toggleScope(activeScopes, scope));
                 setHighlight(null);
+                setListHidden(false);
               }}
             />
             <Tooltip>

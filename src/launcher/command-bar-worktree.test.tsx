@@ -388,6 +388,20 @@ describe("CommandBar worktree surface", () => {
     await view.unmount();
   });
 
+  // LBX-18: a long checkout list scrolls inside the menu, with its actions fixed under it.
+  it("keeps the checkouts in the part that scrolls and the actions below it", async () => {
+    const view = await mount(<CommandBar {...props()} />);
+    await click(checkoutZone());
+    await settle();
+    const list = document.querySelector(".command-bar-menu--checkout .command-bar-menu__list");
+    const rows = [...document.querySelectorAll("[data-checkout]")];
+    const action = document.querySelector(".command-bar-menu--checkout .command-bar-menu__action");
+    expect(rows.length).toBe(2);
+    expect(rows.every((row) => list?.contains(row))).toBe(true);
+    expect(list?.contains(action as Node)).toBe(false);
+    await view.unmount();
+  });
+
   it("walks the checkout menu with the arrows, and Escape hands the focus back to its zone", async () => {
     const view = await mount(<CommandBar {...props()} />);
     await click(checkoutZone());

@@ -16,10 +16,16 @@
   --command-bar-ink-2: color-mix(in srgb, var(--text-muted) 88%, transparent);
   --command-bar-ink-3: color-mix(in srgb, var(--text-muted) 70%, transparent);
   /* The chip menus are floating lists (DL-20.9): 28 rows. A list drops about 10.5 of them before it
-     scrolls inside itself; the half row shows it scrolls (owner, 2026-11-06: taller dropdowns). */
+     scrolls inside itself; the half row shows it scrolls (owner, 2026-11-06: taller dropdowns).
+     A short window caps every list at 40% of its height instead, so a long dropdown scrolls
+     inside itself and never makes the stage scroll (LBX-18). */
   --command-bar-row: var(--row-28);
   --command-bar-list-rows: 10.5;
-  --command-bar-list: calc(var(--command-bar-row) * var(--command-bar-list-rows));
+  --command-bar-list-cap: 40vh;
+  --command-bar-list: min(
+    calc(var(--command-bar-row) * var(--command-bar-list-rows)),
+    var(--command-bar-list-cap)
+  );
   position: absolute;
   z-index: 25;
   top: 27%;
@@ -179,8 +185,9 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-list);
-  max-height: calc(
-    (var(--row-28) + var(--space-list)) * var(--command-bar-list-rows) + var(--space-8)
+  max-height: min(
+    calc((var(--row-28) + var(--space-list)) * var(--command-bar-list-rows) + var(--space-8)),
+    var(--command-bar-list-cap)
   );
   padding: var(--space-4);
   overflow-y: auto;

@@ -74,6 +74,17 @@ one glyph means two things, and one chip menu holds four jobs.
 - **LBX-13 Specs match the code.** LCH-5 and the double-click ledger no longer describe a
   launch-profile menu. (LUX-9e)
 
+### After the walk
+
+- **LBX-17 The list hides on Esc or a press outside.** Esc, or a press outside the bar (a menu
+  the bar opened counts as inside), hides the result list and keeps the typed text. Typing, an
+  arrow in the field, a scope icon or Enter brings it back; Enter on a hidden list never runs the
+  pick. The next Esc clears the text, the one after closes the bar (LBX-4 in between). (LUX-21)
+- **LBX-18 Dropdowns scroll inside themselves.** The checkout menu's rows sit in a part that
+  scrolls, with `New worktree…` and `Create only` fixed under it, as the project menu's list does.
+  Every list of the bar is capped at the smaller of about 10.5 rows and 40% of the window's
+  height, so no dropdown makes the stage scroll. (LUX-20, LUX-22)
+
 ### S4: visuals (mock first)
 
 - **LBX-14 One glyph per concept.** A checkout or worktree is the stacked-layers glyph
@@ -119,6 +130,8 @@ one glyph means two things, and one chip menu holds four jobs.
 | LUX-18 | "làm theo các rec của bạn đi" (build S4) | LBX-14 to LBX-16, Forks | AC-14, AC-15, AC-17 |
 | LUX-19 | "làm theo các rec của bạn đi" (hold the push) | Slices | AC-16 |
 | LUX-20 | "cần cho height của dropdown xuống lớn hơn đi" | LBX-9, LCH-5 | AC-5, AC-9 |
+| LUX-21 | "khi click outside thì phải hide dropdown hoặc nhấn esc" | LBX-17 | AC-18 |
+| LUX-22 | "nếu dropdown nào dài quá phải cho chúng scroll chứ không được bắt app thành scroll" | LBX-18 | AC-19 |
 
 ## Acceptance
 
@@ -140,6 +153,8 @@ one glyph means two things, and one chip menu holds four jobs.
 | AC-14 | Test: a merged list with two groups shows two labels; a list from one group shows none. |
 | AC-15 | Test: the branch zone opens the checkout menu; a linked worktree's `⋯` and a right-click on its row open a menu whose `Remove worktree…` starts the inline confirm; `⌫` still does; the main checkout has no `⋯`; the project zone's menu has no checkouts; a non-repository project has no branch zone. |
 | AC-17 | Test: the Worktrees scope, a worktree result and a checkout row all draw the same glyph, and the Branches scope another. |
+| AC-18 | Test: Esc hides the list and keeps the text, the next Esc clears it, the next closes; a press outside the bar hides it, a press on the field does not; Enter or an arrow brings it back and runs nothing. |
+| AC-19 | Test: the checkout rows sit inside the menu's scrolling list and its actions outside it; in the owner walk, a repository with many worktrees scrolls the menu, not the stage. |
 | AC-16 | Every slice: the tests beside each changed file, lint, and the `scripts/` and `src/styles/` suites pass. The owner walks the bar in `electron:dev` after the last slice and approves by eye. No Playwright launch: the AGENTS.md E2E gate is not run, and the report says so. |
 
 ## Slices

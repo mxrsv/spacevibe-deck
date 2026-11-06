@@ -147,111 +147,114 @@ export function CommandBarCheckoutMenu(props: CommandBarCheckoutMenuProps) {
       aria-label="Checkouts"
       onKeyDown={onKeyDown}
     >
-      {checkouts.map((checkout) => {
-        const target = checkout.worktree;
-        const confirm = target === undefined ? null : removalConfirm(target);
-        if (confirm !== null && target !== undefined && confirming === checkout.path) {
+      {/* A long list scrolls inside itself; the actions under the rule stay put. */}
+      <div class="command-bar-menu__list">
+        {checkouts.map((checkout) => {
+          const target = checkout.worktree;
+          const confirm = target === undefined ? null : removalConfirm(target);
+          if (confirm !== null && target !== undefined && confirming === checkout.path) {
+            return (
+              <RowRemoveConfirm
+                key={checkout.path}
+                name={checkout.label}
+                confirm={confirm}
+                detail={confirmDetail(target, removal.defaultBranch)}
+                busy={removal.state.busy === checkout.path}
+                onConfirm={removal.state.confirm}
+                onCancel={removal.state.cancel}
+              />
+            );
+          }
+          const message = removal.state.messages[checkout.path];
+          const block =
+            target === undefined
+              ? null
+              : (removalBlockReason(target, removal.activePath) ??
+                (removal.state.frozen.has(checkout.path) ? FROZEN_REASON : null));
+          const removable = target !== undefined && !checkout.isMain;
           return (
-            <RowRemoveConfirm
-              key={checkout.path}
-              name={checkout.label}
-              confirm={confirm}
-              detail={confirmDetail(target, removal.defaultBranch)}
-              busy={removal.state.busy === checkout.path}
-              onConfirm={removal.state.confirm}
-              onCancel={removal.state.cancel}
-            />
-          );
-        }
-        const message = removal.state.messages[checkout.path];
-        const block =
-          target === undefined
-            ? null
-            : (removalBlockReason(target, removal.activePath) ??
-              (removal.state.frozen.has(checkout.path) ? FROZEN_REASON : null));
-        const removable = target !== undefined && !checkout.isMain;
-        return (
-          <Fragment key={checkout.path}>
-            <div class="command-bar-menu__item">
-              <Button
-                variant="ghost"
-                size="sm"
-                role="menuitem"
-                className={ROW_CLASS}
-                data-menu-row=""
-                aria-current={checkout.path === props.checkoutPath ? "true" : undefined}
-                data-checkout={target === undefined ? undefined : checkout.path}
-                data-removable={target === undefined ? undefined : block === null ? "" : "no"}
-                title={block ?? undefined}
-                onClick={() => props.onPickCheckout(checkout.path)}
-                onContextMenu={(event: MouseEvent) => {
-                  // DL-21.11: a right-click opens the row's ⋯ menu, after focusing the row.
-                  if (!removable) return;
-                  event.preventDefault();
-                  (event.currentTarget as HTMLElement).focus();
-                  setActionsFor(checkout.path);
-                }}
-              >
-                <DeckIcon icon={WORKTREE_GLYPH} size={GLYPH_ROW} />
-                <span class="command-bar-menu__name">{checkout.label}</span>
-                {target === undefined ? null : (
-                  <WorktreeStatusMarks status={target} defaultBranch={removal.defaultBranch} />
-                )}
-                {checkout.path === props.checkoutPath ? (
-                  <DeckIcon icon={Tick02Icon} size={GLYPH_ROW} class="command-bar-menu__end" />
-                ) : checkout.isMain ? null : (
-                  <span class="command-bar-menu__end command-bar__meta">worktree</span>
-                )}
-              </Button>
-              {removable ? (
-                <span
-                  class="command-bar-menu__more"
-                  data-open={actionsFor === checkout.path ? "" : undefined}
+            <Fragment key={checkout.path}>
+              <div class="command-bar-menu__item">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  role="menuitem"
+                  className={ROW_CLASS}
+                  data-menu-row=""
+                  aria-current={checkout.path === props.checkoutPath ? "true" : undefined}
+                  data-checkout={target === undefined ? undefined : checkout.path}
+                  data-removable={target === undefined ? undefined : block === null ? "" : "no"}
+                  title={block ?? undefined}
+                  onClick={() => props.onPickCheckout(checkout.path)}
+                  onContextMenu={(event: MouseEvent) => {
+                    // DL-21.11: a right-click opens the row's ⋯ menu, after focusing the row.
+                    if (!removable) return;
+                    event.preventDefault();
+                    (event.currentTarget as HTMLElement).focus();
+                    setActionsFor(checkout.path);
+                  }}
                 >
-                  <DropdownMenu
-                    open={actionsFor === checkout.path}
-                    onOpenChange={(open: boolean) => setActionsFor(open ? checkout.path : null)}
-                    onOpenChangeComplete={(open: boolean) => {
-                      if (open || removeWhenClosed.current !== checkout.path) return;
-                      removeWhenClosed.current = null;
-                      removal.state.start(checkout.path);
-                    }}
+                  <DeckIcon icon={WORKTREE_GLYPH} size={GLYPH_ROW} />
+                  <span class="command-bar-menu__name">{checkout.label}</span>
+                  {target === undefined ? null : (
+                    <WorktreeStatusMarks status={target} defaultBranch={removal.defaultBranch} />
+                  )}
+                  {checkout.path === props.checkoutPath ? (
+                    <DeckIcon icon={Tick02Icon} size={GLYPH_ROW} class="command-bar-menu__end" />
+                  ) : checkout.isMain ? null : (
+                    <span class="command-bar-menu__end command-bar__meta">worktree</span>
+                  )}
+                </Button>
+                {removable ? (
+                  <span
+                    class="command-bar-menu__more"
+                    data-open={actionsFor === checkout.path ? "" : undefined}
                   >
-                    <DropdownMenuTrigger
-                      render={
-                        <Button
-                          variant="ghost"
-                          size="icon-xs"
-                          aria-label={`More actions for ${checkout.label}`}
-                        />
-                      }
+                    <DropdownMenu
+                      open={actionsFor === checkout.path}
+                      onOpenChange={(open: boolean) => setActionsFor(open ? checkout.path : null)}
+                      onOpenChangeComplete={(open: boolean) => {
+                        if (open || removeWhenClosed.current !== checkout.path) return;
+                        removeWhenClosed.current = null;
+                        removal.state.start(checkout.path);
+                      }}
                     >
-                      <DeckIcon icon={MoreHorizontalIcon} size={GLYPH_INLINE} />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <RailPopupGuard />
-                      <MenuEntry
-                        icon={Delete02Icon}
-                        disabled={block !== null}
-                        onClick={() => {
-                          removeWhenClosed.current = checkout.path;
-                        }}
+                      <DropdownMenuTrigger
+                        render={
+                          <Button
+                            variant="ghost"
+                            size="icon-xs"
+                            aria-label={`More actions for ${checkout.label}`}
+                          />
+                        }
                       >
-                        Remove worktree…
-                      </MenuEntry>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </span>
-              ) : null}
-            </div>
-            {message === undefined ? null : (
-              <p class="command-bar__row-note command-bar__meta" role="status">
-                {message}
-              </p>
-            )}
-          </Fragment>
-        );
-      })}
+                        <DeckIcon icon={MoreHorizontalIcon} size={GLYPH_INLINE} />
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <RailPopupGuard />
+                        <MenuEntry
+                          icon={Delete02Icon}
+                          disabled={block !== null}
+                          onClick={() => {
+                            removeWhenClosed.current = checkout.path;
+                          }}
+                        >
+                          Remove worktree…
+                        </MenuEntry>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </span>
+                ) : null}
+              </div>
+              {message === undefined ? null : (
+                <p class="command-bar__row-note command-bar__meta" role="status">
+                  {message}
+                </p>
+              )}
+            </Fragment>
+          );
+        })}
+      </div>
       <div class="command-bar-menu__rule" role="separator" />
       <Button
         variant="ghost"
