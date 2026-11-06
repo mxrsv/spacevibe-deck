@@ -14,6 +14,9 @@ export interface AgentChipProps {
   readonly onOpen: () => void;
 }
 
+/** LBX-5: ⇧, or the platform's add-to-selection key (⌘ on macOS, Ctrl on Windows), adds. */
+const isAdditive = (event: MouseEvent): boolean => event.shiftKey || event.metaKey || event.ctrlKey;
+
 /** Icon-only and muted until picked; a picked chip carries its name. */
 export function AgentChip({ agent, on, disabled, command, onPress, onOpen }: AgentChipProps) {
   const glyph = (
@@ -39,10 +42,10 @@ export function AgentChip({ agent, on, disabled, command, onPress, onOpen }: Age
             aria-pressed={on}
             aria-label={agent.label}
             disabled={disabled}
-            onClick={(event: MouseEvent) => onPress(event.shiftKey)}
-            // Shift keeps one meaning, add or remove: two shift-clicks toggle twice, so they never run.
+            onClick={(event: MouseEvent) => onPress(isAdditive(event))}
+            // An add key keeps one meaning, add or remove: two such clicks toggle twice, never run.
             onDblClick={(event: MouseEvent) => {
-              if (!event.shiftKey) onOpen();
+              if (!isAdditive(event)) onOpen();
             }}
           />
         }

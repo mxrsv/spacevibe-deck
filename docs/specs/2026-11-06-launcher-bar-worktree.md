@@ -25,7 +25,7 @@ the natural home.
 - **LW-3 Compact by default.** The result list opens only when the owner types or turns an icon on.
   An icon on with an empty field lists recent items of that scope. (L7)
 - **LW-4 Enter sets the destination.** Enter or a click on a project, existing worktree, branch or
-  `New worktree "x" from <base>` result only sets the destination. Enter on an agent row runs that
+  `New worktree "x" from <base>` result only sets the destination. Enter or a click on an agent row runs that
   agent (LBX-3). `Run` executes; Enter executes only while the result list is closed, and does
   nothing while the list is open with no row highlighted (LBX-1). The create row is not the
   default highlight unless creating is the intent (LBX-2). (L8)

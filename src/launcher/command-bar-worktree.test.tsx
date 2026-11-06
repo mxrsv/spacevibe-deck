@@ -121,6 +121,56 @@ describe("CommandBar worktree surface", () => {
     await view.unmount();
   });
 
+  // LBX-1: the list shows worktrees, so Enter with none highlighted must not run in the checkout.
+  it("Worktrees on and nothing highlighted: Enter runs nothing and changes nothing", async () => {
+    const p = props();
+    const view = await mount(<CommandBar {...p} />);
+    await click(scope("Worktrees"));
+    await press(filter(), { key: "Enter" });
+    expect(p.onRun).not.toHaveBeenCalled();
+    expect(p.onPickProject).not.toHaveBeenCalled();
+    expect(kinds()).toEqual(["worktree", "worktree"]);
+    await view.unmount();
+  });
+
+  // LBX-2: a typo in a repository used to leave the create row highlighted, so Enter, Enter made it.
+  it("a typo with no icon on: Enter, Enter creates no worktree and runs nothing", async () => {
+    const p = props();
+    const view = await mount(<CommandBar {...p} />);
+    await type("codx");
+    expect(kinds()).toEqual(["create-worktree"]);
+    await press(filter(), { key: "Enter" });
+    await press(filter(), { key: "Enter" });
+    await settle();
+    expect(p.worktreeHost.create).not.toHaveBeenCalled();
+    expect(p.onRun).not.toHaveBeenCalled();
+    expect(chipText()).not.toContain("codx");
+    // An arrow still reaches the row, for a user who did mean it.
+    await press(filter(), { key: "ArrowDown" });
+    await press(filter(), { key: "Enter" });
+    expect(chipText()).toContain("codx");
+    await view.unmount();
+  });
+
+  // LBX-4: Esc undoes a new-worktree destination before it closes the bar.
+  it("Esc returns a new worktree to the current checkout, and only the next Esc closes", async () => {
+    const onClose = vi.fn();
+    const p = props({ onClose });
+    const view = await mount(<CommandBar {...p} />);
+    await click(scope("Worktrees"));
+    await type("feat-new");
+    await press(filter(), { key: "Enter" });
+    expect(chipText()).toContain("feat-new");
+    await press(filter(), { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(chipText()).toContain("main");
+    expect(chipText()).not.toContain("feat-new");
+    expect(destination()).toBe("New space in deck");
+    await press(filter(), { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    await view.unmount();
+  });
+
   it("Enter on a worktree row changes the chip and never runs", async () => {
     const p = props();
     const view = await mount(<CommandBar {...p} />);

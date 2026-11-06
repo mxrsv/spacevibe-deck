@@ -34,8 +34,9 @@ one glyph means two things, and one chip menu holds four jobs.
   the rail's `Worktree`). Otherwise it is highlighted only by the arrows or the pointer. (LUX-2)
 - **LBX-3 Enter on an agent row runs it.** ↵ on a highlighted agent row runs that agent alone,
   as a double-click on its chip does, in the shown placement, even when several chips are picked.
-  ↵ on a project, worktree, branch or create row still only sets the destination (LW-4). (LUX-8,
-  LUX-13)
+  ↵ on a project, worktree, branch or create row still only sets the destination (LW-4). A press on
+  a row does what ↵ on it does, so a pressed agent row runs too (build choice, 2026-11-06: one row,
+  one action). (LUX-8, LUX-13)
 - **LBX-4 Esc undoes a new worktree.** Esc clears the field first. With the field empty, Esc
   returns a new-worktree destination (named or still waiting for its name) to the current checkout.
   Only an Esc with neither closes the bar. (LUX-2)

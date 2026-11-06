@@ -68,23 +68,27 @@ async function type(field: HTMLInputElement, value: string): Promise<void> {
   await settle();
 }
 
+type Modifiers = Pick<MouseEventInit, "shiftKey" | "metaKey" | "ctrlKey">;
+
 /** A double-click: the two clicks a browser sends, then the dblclick, with a render between. */
-async function doubleClick(target: HTMLElement, shiftKey = false): Promise<void> {
+async function doubleClick(target: HTMLElement, keys: Modifiers = {}): Promise<void> {
   for (const type of ["click", "click", "dblclick"]) {
     await act(async () => {
-      target.dispatchEvent(new MouseEvent(type, { bubbles: true, shiftKey }));
+      target.dispatchEvent(new MouseEvent(type, { bubbles: true, ...keys }));
     });
     await settle();
   }
 }
 
-/** A click with the shift key held, which `click()` cannot send. */
-async function shiftClick(target: HTMLElement): Promise<void> {
+/** A click with a modifier held, which `click()` cannot send. */
+async function modClick(target: HTMLElement, keys: Modifiers): Promise<void> {
   await act(async () => {
-    target.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
+    target.dispatchEvent(new MouseEvent("click", { bubbles: true, ...keys }));
   });
   await settle();
 }
+
+const shiftClick = (target: HTMLElement): Promise<void> => modClick(target, { shiftKey: true });
 
 describe("CommandBar picking", () => {
   it("starts with the default pick and a Run button that is only a glyph", async () => {
@@ -118,6 +122,18 @@ describe("CommandBar picking", () => {
     expect(pressed()).toEqual(["Claude Code", "Amp"]);
     await shiftClick(chip("Amp"));
     expect(pressed()).toEqual(["Claude Code"]);
+    await view.unmount();
+  });
+
+  it("⌘-click and Ctrl-click add and remove like shift (LBX-5)", async () => {
+    const view = await mount(<CommandBar {...props()} />);
+    await modClick(chip("Amp"), { metaKey: true });
+    expect(pressed()).toEqual(["Codex", "Amp"]);
+    await modClick(chip("Claude Code"), { ctrlKey: true });
+    // `pressed()` reads the chips in Settings order.
+    expect(pressed()).toEqual(["Claude Code", "Codex", "Amp"]);
+    await modClick(chip("Amp"), { metaKey: true });
+    expect(pressed()).toEqual(["Claude Code", "Codex"]);
     await view.unmount();
   });
 
@@ -172,10 +188,11 @@ describe("CommandBar run", () => {
     await view.unmount();
   });
 
-  it("a shift double-click toggles twice and runs nothing", async () => {
+  it("a shift or ⌘ double-click toggles twice and runs nothing", async () => {
     const p = props();
     const view = await mount(<CommandBar {...p} />);
-    await doubleClick(chip("Amp"), true);
+    await doubleClick(chip("Amp"), { shiftKey: true });
+    await doubleClick(chip("Amp"), { metaKey: true });
     expect(p.onRun).not.toHaveBeenCalled();
     expect(pressed()).toEqual(["Codex"]);
     await view.unmount();
@@ -234,18 +251,46 @@ describe("CommandBar filter", () => {
     await view.unmount();
   });
 
-  // LW-4 (changed from "Enter runs the matching agent"): Enter on a result only picks it.
-  it("Enter picks the first matching agent without running, a second Enter on the empty field runs", async () => {
+  // LBX-3 (changed from LW-4's "Enter only picks"): an agent row is the last choice, so it runs.
+  it("Enter on a typed agent's row runs that agent alone, even with a group picked", async () => {
     const p = props();
     const view = await mount(<CommandBar {...p} />);
+    await shiftClick(chip("Claude Code"));
+    expect(pressed()).toEqual(["Claude Code", "Codex"]);
     await type(filter(), "amp");
     await press(filter(), { key: "Enter" });
-    expect(p.onRun).not.toHaveBeenCalled();
-    expect(pressed()).toEqual(["Amp"]);
-    expect(filter().value).toBe("");
-    await press(filter(), { key: "Enter" });
+    expect(p.onRun).toHaveBeenCalledTimes(1);
     expect(p.onRun).toHaveBeenCalledWith(["amp"]);
+    expect(filter().value).toBe("");
     expect(p.onPickProject).not.toHaveBeenCalled();
+    await view.unmount();
+  });
+
+  // LBX-1: a typo that matches nothing used to run the pick while the chips row stood empty.
+  it("Enter on a filter that matches nothing runs nothing", async () => {
+    const p = props();
+    const view = await mount(<CommandBar {...p} />);
+    await type(filter(), "codx");
+    expect(document.querySelectorAll(".command-bar__chip").length).toBe(0);
+    await press(filter(), { key: "Enter" });
+    expect(p.onRun).not.toHaveBeenCalled();
+    expect(p.onPickProject).not.toHaveBeenCalled();
+    await view.unmount();
+  });
+
+  it("Enter with a scope icon on and no row highlighted runs nothing; an arrow then picks", async () => {
+    const p = props();
+    const view = await mount(<CommandBar {...p} />);
+    await click(
+      document.querySelector('.command-bar__scope[aria-label="Projects"]') as HTMLElement,
+    );
+    await press(filter(), { key: "Enter" });
+    expect(p.onRun).not.toHaveBeenCalled();
+    expect(p.onPickProject).not.toHaveBeenCalled();
+    await press(filter(), { key: "ArrowDown" });
+    await press(filter(), { key: "Enter" });
+    expect(p.onPickProject).toHaveBeenCalledWith("/w/bench-api");
+    expect(p.onRun).not.toHaveBeenCalled();
     await view.unmount();
   });
 

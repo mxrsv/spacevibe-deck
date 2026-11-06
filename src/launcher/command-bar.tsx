@@ -162,20 +162,31 @@ export function CommandBar(props: CommandBarProps) {
         explicitScope: activeScopes.length > 0,
       }).filter((row) => repoPath !== null || !WORKTREE_ROWS.includes(row.kind))
     : [];
+  // LW-7: from "New worktree…" until a row or checkout is chosen, a typed new name is the target.
+  const fromPending = useRef(false);
+  // LBX-2: a typo must not leave `New worktree "…"` as the row Enter takes, so the create row is
+  // the default highlight only when creating is what the user is doing.
+  const createIntent =
+    fromPending.current || activeScopes.includes("worktrees") || activeScopes.includes("branches");
+  // Naming a worktree from "New worktree…" puts the create row first, ahead of any agent the name
+  // happens to match, so Enter never starts that agent instead.
+  const createAt = rows.findIndex((row) => row.kind === "create-worktree");
+  const firstDefault =
+    fromPending.current && createAt >= 0
+      ? createAt
+      : rows.findIndex((row) => row.kind !== "create-worktree" || createIntent);
   // Typing highlights the first row; an empty field highlights nothing until an arrow moves it.
   const shown =
     rows.length === 0
       ? null
       : highlight !== null
         ? Math.min(highlight, rows.length - 1)
-        : query.trim() === ""
+        : query.trim() === "" || firstDefault < 0
           ? null
-          : 0;
+          : firstDefault;
   const awaitingName = dest.destination.kind === "pending-worktree";
   const canRun = !firstRun && !pending && !awaitingName && picked.length > 0;
   const newWorktree = dest.destination.kind === "new-worktree" ? dest.destination : null;
-  // LW-7: from "New worktree…" until a row or checkout is chosen, a typed new name is the target.
-  const fromPending = useRef(false);
   const createRow = rows.find((row) => row.kind === "create-worktree");
   const createName = createRow?.kind === "create-worktree" ? createRow.name : null;
   const destKind = dest.destination.kind;
@@ -256,7 +267,7 @@ export function CommandBar(props: CommandBarProps) {
     filterField.current?.focus();
   };
 
-  /** LW-4: a result only sets state; it never runs. */
+  /** LW-4: a result only sets state, except an agent row, which runs that agent (LBX-3). */
   function applyRow(row: BarRow): void {
     if (row.kind === "cleanup") {
       if (removal.state.bulkOpen) removal.state.confirmBulk();
@@ -272,8 +283,16 @@ export function CommandBar(props: CommandBarProps) {
     if (action.type === "noop") return;
     if (action.type === "pick-agent") {
       if (agents.find((agent) => agent.id === action.id)?.missing === true) return;
+      // Picking the agent is the last choice the row stands for, so the row runs it alone, as a
+      // double-click on its chip does.
       setPickState({ key: pickKey, ids: togglePick(picked, action.id, false) });
-    } else if (action.destination.kind === "existing") {
+      setQuery("");
+      setActiveScopes([]);
+      setHighlight(null);
+      run([action.id]);
+      return;
+    }
+    if (action.destination.kind === "existing") {
       chooseCheckout(action.destination.path);
     } else {
       dest.setDestination(action.destination);
@@ -301,8 +320,11 @@ export function CommandBar(props: CommandBarProps) {
       event.preventDefault();
       event.stopPropagation();
       setHighlight(null);
+      // LBX-4: a new worktree, named or still waiting for its name, is undone before the bar closes.
+      const creating =
+        dest.destination.kind === "new-worktree" || dest.destination.kind === "pending-worktree";
       if (query !== "") setQuery("");
-      else if (fromPending.current && currentPath !== null) {
+      else if (creating && currentPath !== null) {
         fromPending.current = false;
         dest.setDestination({ kind: "existing", path: currentPath });
       } else props.onClose?.();
@@ -327,7 +349,8 @@ export function CommandBar(props: CommandBarProps) {
     event.preventDefault();
     const row = shown === null ? undefined : rows[shown];
     if (row !== undefined) applyRow(row);
-    else run(picked);
+    // LBX-1: with the list open and no row highlighted, Enter has nothing to act on.
+    else if (!listOpen) run(picked);
   }
 
   const branchText = dest.chip.branchLabel;
