@@ -214,6 +214,8 @@
      name 12 → 13 (--type-rail), owner 2026-11-07: "đẩy lên 1px font size". */
   --type-rail-title: 11px;
   --type-rail-meta: 11px;
+  /* The age at an agent row's end, one step under the meta line (owner, 2026-11-07). */
+  --type-rail-date: 10px;
   --type-rail-count: 8px;
   --leading-rail-line: 14px;
   --weight-regular: 400;

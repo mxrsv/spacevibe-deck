@@ -290,7 +290,8 @@ only the pre-JS fallbacks.
      ([rail stylesheet](../src/styles/04a-agent-rail.css));
   7. the project rail's agent rows (RH-12, a fork the owner resolved with the alternative of
      keeping 12 turned down): the title at 11px (`--type-rail-title`), the meta line at 11px
-     (`--type-rail-meta`, up from 10 on 2026-11-07, owner), both on a 14px `--leading-rail-line`,
+     (`--type-rail-meta`, up from 10 on 2026-11-07, owner) with the row's age one step under at
+     10px (`--type-rail-date`, owner the same day), both lines on a 14px `--leading-rail-line`,
      and the folded workspace's count digit at 8px (`--type-rail-count`). The workspace name is on
      `--type-rail` (13px, 600; up from 12 the same day).
 - **DL-4.6** Weights are authored for the macOS variable face. Windows draws static Segoe
@@ -400,8 +401,10 @@ only the pre-JS fallbacks.
 - **DL-21.1** Selection is a full wash on `--tab-active-bg` at `--radius-control`: no
   accent bar, border, `--accent` fill or shadow. One signifier for the active tab, rail
   item, settings category, board row and workspace row. A tab-strip chip's wash follows its
-  `--radius-tab` corner and has no frame (DL-18.10). One scoped exception: the Electron card
-  rail's focused agent row is an inverted fill (DL-27.22). A selected item that also has
+  `--radius-tab` corner and has no frame (DL-18.10). Two scoped exceptions: the Electron card
+  rail's focused agent row is an inverted fill (DL-27.22), and the project rail's agent rows add
+  a 1px inset `--control-frame` on hover and on selection, over the usual washes, so the row the
+  pointer or the selection is on stands out (owner, 2026-11-07). A selected item that also has
   keyboard focus (a roving-tabindex group puts Tab on it) paints one step stronger than the
   wash, `--tab-active-focus-bg` (`--tab-active-bg` mixed 10% toward the text); otherwise focus
   would paint nothing.

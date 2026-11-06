@@ -25,6 +25,7 @@ import { copyText } from "./project-rail-commands";
 import { MenuEntry, RailPopupGuard, REVEAL, Tip } from "./project-rail-menu-parts";
 import {
   FOLDER_ONLY,
+  ROW_DATE,
   ROW_ITEM,
   ROW_LAYOUT,
   ROW_LOGO,
@@ -100,7 +101,12 @@ export function RememberedRailRow({ row, onResume, onForget }: RememberedRailRow
             ) : null}
           </span>
         </span>
-        <span className="w-(--row-end-w) shrink-0 text-right text-(length:--type-rail-meta) leading-(--leading-rail-line) text-(--text-faint)">
+        <span
+          className={cn(
+            "w-(--row-end-w) shrink-0 text-right leading-(--leading-rail-line) text-(--text-faint)",
+            ROW_DATE,
+          )}
+        >
           <SavedAge savedAt={pane.savedAt} />
         </span>
         <span className="sr-only">Resume this conversation</span>

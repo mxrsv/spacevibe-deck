@@ -30,7 +30,15 @@ function StateAge({ changedAt }: { readonly changedAt: number }) {
  * variant (`remembered-row.tsx`).
  */
 export const ROW_LAYOUT =
-  "flex h-(--row-32) w-full min-w-0 items-center gap-(--space-icon-label) rounded-(--radius-control) px-(--space-pad-row) text-left";
+  "flex h-(--row-32) w-full min-w-0 items-center gap-(--space-icon-label) rounded-(--radius-control) px-(--space-pad-row) text-left hover:inset-ring hover:inset-ring-(--control-frame) focus-visible:inset-ring focus-visible:inset-ring-(--control-frame)";
+/**
+ * The selected agent row keeps the hover's 1px frame on top of its wash, so the row stands out
+ * from the rail (owner, 2026-11-07: DL-21.1's scoped exception for the project rail's agent rows).
+ * Inset, so the frame never moves the row.
+ */
+export const ROW_SELECTED_FRAME = "inset-ring inset-ring-(--control-frame)";
+/** The age at a row's end: one step under the meta line (owner, 2026-11-07). */
+export const ROW_DATE = "text-(length:--type-rail-date)";
 /**
  * The row's wrapper. It is indented so the logo starts where the workspace name does and the
  * hover and selected ground covers only the row's own content, not the indent (owner,
@@ -149,7 +157,7 @@ export function ProjectRailRow({
       }}
     >
       {editing && rename !== undefined ? (
-        <div className={cn(ROW_LAYOUT, "bg-(--tab-active-bg)")}>
+        <div className={cn(ROW_LAYOUT, "bg-(--tab-active-bg)", ROW_SELECTED_FRAME)}>
           <RowLogo entry={entry} />
           <ProjectRailRenameField
             initial={entry.kind === "agent" ? (entry.tabName ?? "") : ""}
@@ -181,6 +189,7 @@ export function ProjectRailRow({
             className={cn(
               ROW_LAYOUT,
               stateClasses(focused),
+              focused && ROW_SELECTED_FRAME,
               item.status === "needs-input" && !focused && STATE_NEEDS_YOU,
             )}
           >
@@ -209,7 +218,12 @@ export function ProjectRailRow({
                   {item.checkout.labelled ? item.branch : FOLDER_ONLY}
                 </span>
                 <SetupFailedMark path={item.checkout.path} />
-                <span className="ml-auto flex shrink-0 items-center gap-1 text-(--text-faint)">
+                <span
+                  className={cn(
+                    "ml-auto flex shrink-0 items-center gap-1 text-(--text-faint)",
+                    ROW_DATE,
+                  )}
+                >
                   {pinned ? <DeckIcon icon={Pin02Icon} size={GLYPH_INLINE} /> : null}
                   {working ? (
                     <span className="rail-dots" aria-hidden="true">
