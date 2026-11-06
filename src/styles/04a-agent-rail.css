@@ -74,11 +74,11 @@
      declared anyway so a later `width` cannot reopen it. */
   box-sizing: border-box;
   align-items: center;
-  /* DL-27.17: folder owns the outer column. The 15px icon centres in its 17px slot, so 5px of
-     padding here plus the rail's 8px puts it at 14px from the sidebar edge (DL-27.28, mock D). */
+  /* DL-27.17: folder owns the outer column. The 15px icon centres in its 17px slot, so 3px of
+     padding here plus the rail's 4px puts it at 8px from the sidebar edge (2026-11-06). */
   grid-template-columns: minmax(0, 1fr) 17px;
   gap: 7px;
-  padding: 6px 4px 2px 5px;
+  padding: 6px 4px 2px 3px;
   /* The HUG: this header belongs to the card directly under it, so it sits
      2px off it — the 6px padding-bottom + `.asr-cluster`'s gap, pulled back by
      this margin (2026-09-10). Spent as a negative margin rather than out of
@@ -310,12 +310,12 @@
 .asr-wt__head {
   display: grid;
   /* The rail's standing percentage-plus-padding trap: no global `border-box`
-     reset, and this box carries both a grid and a 31px inset. */
+     reset, and this box carries both a grid and a 29px inset. */
   box-sizing: border-box;
   grid-template-columns: minmax(0, 1fr) 17px 17px;
   align-items: center;
   gap: 7px;
-  padding: 2px 4px 1px 31px;
+  padding: 2px 4px 1px 29px;
 }
 
 /* A second and later group needs the break the project header gets above it,
@@ -445,7 +445,7 @@
      below its content, so a long name would widen the row again. */
   box-sizing: border-box;
   min-width: 0;
-  padding: 5px 8px 6px 7px;
+  padding: 5px 8px 6px 5px;
   border: 0;
   border-radius: var(--radius-control);
   background: transparent;
