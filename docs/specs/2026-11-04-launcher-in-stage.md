@@ -73,7 +73,8 @@ The owner's CLI corpus (measured 2026-08-16) shows why that common case matters:
     - every workspace in history in recency order, in a list about 10.5 rows tall (LUX-20) that scrolls
       inside itself;
     - a 1px separator;
-    - **Open folder…** (⌘O) and **New worktree…**, fixed below the list.
+    - **Open folder…** (⌘O) and **Clone repository…** (LBX-21), fixed below the list; **New
+      worktree…** lives in the branch zone's menu (LBX-16).
   - **Project menu, keys and marks:** typing filters all of history and marks the match; ↑↓ moves
     the highlight and keeps it in view, ↵ picks, Esc closes. The current project carries a check,
     and an older one shows its age.

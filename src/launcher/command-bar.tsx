@@ -565,6 +565,10 @@ export function CommandBar(props: CommandBarProps) {
                   setOpenMenu(null);
                   props.onOpenFolder();
                 }}
+                onClone={() => {
+                  setOpenMenu(null);
+                  props.onClone();
+                }}
                 onClose={closeProjectMenu}
               />
             ) : null}

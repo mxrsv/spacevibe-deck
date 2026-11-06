@@ -93,6 +93,9 @@ one glyph means two things, and one chip menu holds four jobs.
   ahead and behind leave the row and live in the count's tip; a row with no change of its own
   shows no count. The host computes it with `git diff --shortstat --merge-base` in the same probe
   as the other marks. (LUX-24)
+- **LBX-21 Clone from the project menu.** The project zone's menu offers `Clone repository…` under
+  `Open folder…`, opening the same stage form the rail's `+` menu and the first-run bar open.
+  (LUX-25)
 
 ### S4: visuals (mock first)
 
@@ -143,6 +146,7 @@ one glyph means two things, and one chip menu holds four jobs.
 | LUX-22 | "nếu dropdown nào dài quá phải cho chúng scroll chứ không được bắt app thành scroll" | LBX-18 | AC-19 |
 | LUX-23 | "thêm chữ worktree này làm gì" | LBX-19 | AC-20 |
 | LUX-24 | "ok vậy update đi" (after "có nên bỏ commit không": +/− lines, commits only in the tip) | LBX-20 | AC-20, AC-21 |
+| LUX-25 | "hiện tại tôi chưa thấy chức năng mở project từ clone git nhỉ ?" | LBX-21 | AC-22 |
 
 ## Acceptance
 
@@ -169,6 +173,7 @@ one glyph means two things, and one chip menu holds four jobs.
 | AC-19 | Test: the checkout rows sit inside the menu's scrolling list and its actions outside it; in the owner walk, a repository with many worktrees scrolls the menu, not the stage. |
 | AC-20 | Test: the checkout rows read `main` and `feat-a`, with no `worktree` word and no commit count. |
 | AC-21 | Test: the host counts a worktree's added and removed lines (committed and not) since it left the default branch, not what the default branch gained; a row shows `+N −M` in the diff colours with the commits ahead and behind only in its tip, and a row without own changes shows no count. |
+| AC-22 | Test: the project menu lists `Open folder…` then `Clone repository…`, and the latter closes the menu and opens the clone form. |
 
 ## Slices
 

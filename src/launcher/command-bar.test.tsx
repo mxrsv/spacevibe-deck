@@ -376,14 +376,23 @@ describe("CommandBar project menu", () => {
     await view.unmount();
   });
 
-  it("runs Open folder from the menu", async () => {
+  it("runs Open folder and Clone repository from the menu (LBX-21)", async () => {
     const p = props();
     const view = await mount(<CommandBar {...p} />);
     await click(projectChip());
-    const actions = [...document.querySelectorAll<HTMLElement>(".command-bar-menu__action")];
-    expect(actions.map((action) => action.textContent)).toEqual(["Open folder…⌘O"]);
-    await click(actions[0]);
+    const actions = (): HTMLElement[] => [
+      ...document.querySelectorAll<HTMLElement>(".command-bar-menu__action"),
+    ];
+    expect(actions().map((action) => action.textContent)).toEqual([
+      "Open folder…⌘O",
+      "Clone repository…",
+    ]);
+    await click(actions()[0]);
     expect(p.onOpenFolder).toHaveBeenCalledTimes(1);
+    expect(search()).toBeNull();
+    await click(projectChip());
+    await click(actions()[1]);
+    expect(p.onClone).toHaveBeenCalledTimes(1);
     expect(search()).toBeNull();
     await view.unmount();
   });

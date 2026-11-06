@@ -1,4 +1,9 @@
-import { FolderOpenIcon, Search01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
+import {
+  Download04Icon,
+  FolderOpenIcon,
+  Search01Icon,
+  Tick02Icon,
+} from "@hugeicons/core-free-icons";
 import type { RefObject } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Chord } from "../ui/blocks/chord";
@@ -22,6 +27,8 @@ export interface CommandBarProjectMenuProps {
   readonly currentPath: string | null;
   readonly onPick: (path: string) => void;
   readonly onOpenFolder: () => void;
+  /** Clone a repository into a new project; absent hides the action. */
+  readonly onClone?: () => void;
   readonly openFolderKeys: readonly string[];
   /** Escape, or a press outside the menu and its anchor. */
   readonly onClose: () => void;
@@ -38,7 +45,7 @@ const ACTION_CLASS = `command-bar-menu__action ${MENU_ROW_SIZE}`;
 
 /**
  * LCH-5, LBX-16: the project zone's menu. A search that takes focus on open, every project under
- * it in a list that scrolls inside itself, then a rule and `Open folder…`. Typing filters all of
+ * it in a list that scrolls inside itself, then a rule, `Open folder…` and `Clone repository…`. Typing filters all of
  * history; the arrows move a highlight kept in view, Enter picks. Checkouts live in the branch
  * zone's menu.
  */
@@ -146,6 +153,13 @@ export function CommandBarProjectMenu(props: CommandBarProjectMenuProps) {
           <Chord keys={props.openFolderKeys} />
         </span>
       </Button>
+      {/* LBX-21: a project that is not on this machine yet starts here too, not only on the rail. */}
+      {props.onClone === undefined ? null : (
+        <Button variant="ghost" size="sm" className={ACTION_CLASS} onClick={props.onClone}>
+          <DeckIcon icon={Download04Icon} size={GLYPH_ROW} />
+          Clone repository…
+        </Button>
+      )}
     </div>
   );
 }
