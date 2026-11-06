@@ -1,4 +1,4 @@
-import { Refresh01Icon, SidebarLeft01Icon } from "@hugeicons/core-free-icons";
+import { ArrowShrink01Icon, Refresh01Icon, SidebarLeft01Icon } from "@hugeicons/core-free-icons";
 import { useEffect, useRef } from "preact/hooks";
 import {
   changesController,
@@ -17,6 +17,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../controls/tooltip";
 import {
   cardKey,
   dockChangesList,
+  dockFoldedCards,
+  foldDockCards,
   pruneDockFoldedCards,
   selectDockFile,
   unfoldDockCard,
@@ -151,6 +153,8 @@ function DockChangesBody({
   const openFile = (entry: ChangeEntry): void => {
     void controller.openFile(root, absolutePath(root, entry.path), true).then(selectDockFile);
   };
+  const cardKeys = entries.map((entry) => cardKey(root, entry.path));
+  const allFolded = cardKeys.every((key) => dockFoldedCards.value.has(key));
   return (
     <div ref={body} className="flex h-full min-h-0 flex-col">
       {live?.failure ? <Note failure>{failureLine(live.failure)}</Note> : null}
@@ -183,6 +187,22 @@ function DockChangesBody({
             <TooltipContent side="left">{listLabel}</TooltipContent>
           </Tooltip>
         ) : null}
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Collapse all"
+                disabled={allFolded}
+                onClick={() => foldDockCards(cardKeys)}
+              />
+            }
+          >
+            <DeckIcon icon={ArrowShrink01Icon} />
+          </TooltipTrigger>
+          <TooltipContent side="left">Collapse all</TooltipContent>
+        </Tooltip>
         <Tooltip>
           <TooltipTrigger
             render={

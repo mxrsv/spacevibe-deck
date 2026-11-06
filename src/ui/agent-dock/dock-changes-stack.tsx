@@ -111,11 +111,8 @@ function Card({ root, entry, initial, controller, ports, reads }: CardProps) {
   const label = folded ? "Unfold" : "Fold";
   const menu = useFileMenu();
   const absolute = absolutePath(root, entry.path);
-  // A press on the path adds a preview tab (DOCK-6) and the diffs stay on screen; the open icon
-  // and the menu's Open keep the tab and show it.
-  const preview = (): void => {
-    void controller.openFileInBackground(root, absolute, false);
-  };
+  // A press on the path folds the card like the rest of the header (L6); the open icon and the
+  // menu's Open are the way to the file.
   const keep = (): void => {
     void controller.openFile(root, absolute, true).then(selectDockFile);
   };
@@ -129,7 +126,7 @@ function Card({ root, entry, initial, controller, ports, reads }: CardProps) {
       className="dock-card relative overflow-clip rounded-(--radius-tab) bg-(--card-bg)"
     >
       <div
-        className="group/card-header sticky top-0 z-10 box-border flex h-(--row-24) items-center gap-(--space-icon-label) bg-(--card-bg) pr-(--space-pad-row) pl-1"
+        className="group/card-header sticky top-0 z-10 box-border flex cursor-pointer h-(--row-24) items-center gap-(--space-icon-label) bg-(--card-bg) pr-(--space-pad-row) pl-1"
         // `box-border`: the row height includes the bottom rule, as a list row's does; there is
         // no global box-sizing reset. The path button `shrink`s so its folder part can clip.
         // The header's one verb is the fold: a press anywhere but on a button folds the card. The
@@ -156,7 +153,7 @@ function Card({ root, entry, initial, controller, ports, reads }: CardProps) {
           title={entry.path}
           disabled={entry.status === "deleted"}
           className="h-auto min-w-0 shrink gap-0 rounded-sm px-1 py-0 text-xs hover:bg-transparent hover:underline focus-visible:bg-transparent"
-          onClick={preview}
+          onClick={() => toggleDockCardFold(key)}
         >
           <CardPath entry={entry} />
         </Button>

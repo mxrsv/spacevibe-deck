@@ -15,17 +15,17 @@ import { ViewModeToggle } from "../../files/ui/view-mode-toggle";
 import { Button } from "../controls/button";
 import { DeckIcon, GLYPH_INLINE } from "../controls/deck-icon";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../controls/tooltip";
-import { dockTreePane } from "./agent-dock-state";
+import { dockTreePane, dockTreeWidth } from "./agent-dock-state";
 import { crumbsFor, foldersTo } from "./dock-file-crumbs";
 import { StripCell } from "./dock-strip-cell";
 import { DockFileTree } from "./dock-file-tree";
+import { DockTreeGrip } from "./dock-tree-grip";
 
 /**
  * Below this body width a side pane gives way: the file tree starts hidden (DOCK-6), and the
  * Changes view has no list toggle at all (DOCK-10). The editor and the stack keep the room.
  */
 export const TREE_PANE_MIN_BODY = 560;
-const TREE_PANE_WIDTH = "w-65";
 /** Crumbs shown before the earlier folders fold into one. */
 const VISIBLE_CRUMBS = 3;
 
@@ -203,7 +203,11 @@ export function DockFileBody({ controller, workspacePath, canCreate }: DockFileB
           <FilePanel controller={controller} workspacePath={workspacePath} chrome="none" />
         </div>
         {treeOpen ? (
-          <div className={`${TREE_PANE_WIDTH} shrink-0 bg-(--card-bg)`}>
+          <div
+            className="relative shrink-0 bg-(--card-bg)"
+            style={{ width: `${dockTreeWidth.value}px` }}
+          >
+            <DockTreeGrip />
             <DockFileTree
               controller={controller}
               workspacePath={workspacePath}

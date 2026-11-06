@@ -54,6 +54,11 @@ export function selectDockFile(): void {
  */
 export const dockTreePane = signal<boolean | null>(null);
 
+/** The tree pane's width beside a file (px) and the least it keeps; one value for every file tab. */
+export const TREE_PANE_DEFAULT = 260;
+export const TREE_PANE_MIN = 180;
+export const dockTreeWidth = signal(TREE_PANE_DEFAULT);
+
 /** The Changes view's own list pane beside the card stack (DOCK-10); off until the user asks. */
 export const dockChangesList = signal(false);
 
@@ -80,6 +85,11 @@ export function unfoldDockCard(key: string): void {
   }
 }
 
+/** Fold every card in `keys`: the Changes header's one press. */
+export function foldDockCards(keys: readonly string[]): void {
+  dockFoldedCards.value = new Set([...dockFoldedCards.value, ...keys]);
+}
+
 /**
  * Forget the folds of `root`'s cards whose file left the list, so a file that comes back starts
  * unfolded. Other roots' folds stay: this read says nothing about them.
@@ -97,6 +107,7 @@ export function resetAgentDockState(): void {
   dockView.value = DEFAULT_VIEW;
   dockSurface.value = "view";
   dockTreePane.value = null;
+  dockTreeWidth.value = TREE_PANE_DEFAULT;
   dockChangesList.value = false;
   dockFoldedCards.value = new Set();
   dockWideRequested.value = false;
