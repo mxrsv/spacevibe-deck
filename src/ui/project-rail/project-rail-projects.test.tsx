@@ -45,6 +45,7 @@ import {
   mount,
   openMenuByRightClick,
   pick,
+  pickFromRowMenu,
   pinHost,
   press,
   row,
@@ -388,7 +389,7 @@ describe("Archived section", () => {
     await settle();
     expect(sectionHead("Archived")).toBeNull();
 
-    click(item("pane:12")?.querySelector('button[aria-label^="Archive"]'));
+    await pickFromRowMenu("pane:12", "Archive");
     expect(rowIds()).not.toContain("pane:12");
     expect(text(sectionHead("Archived"))).toBe("Archived1");
     expect(sectionHead("Archived")?.getAttribute("aria-expanded")).toBe("false");
@@ -415,18 +416,15 @@ describe("Archived section", () => {
   it("offers Unarchive in place of Archive and Pin, and brings the row back", async () => {
     mount();
     await settle();
-    click(item("pane:12")?.querySelector('button[aria-label^="Archive"]'));
+    await pickFromRowMenu("pane:12", "Archive");
     click(sectionHead("Archived"));
 
-    const archived = item("pane:12");
-    expect(archived?.querySelector('button[aria-label^="Archive"]')).toBeNull();
-    expect(archived?.querySelector('button[aria-label^="Pin"]')).toBeNull();
     expect(text(row("pane:12"))).toContain("main");
     await openMenuByRightClick("pane:12");
     expect(menuLabels()).toEqual(["Copy path", "Copy branch", "Unarchive", "Close"]);
     await closeMenu();
 
-    click(archived?.querySelector('button[aria-label^="Unarchive"]'));
+    await pickFromRowMenu("pane:12", "Unarchive");
 
     expect(sectionHead("Archived")).toBeNull();
     const main = host.querySelector("section[aria-label=main]");
@@ -441,7 +439,7 @@ describe("Archived section", () => {
     const onFocusPane = vi.fn();
     mount({ onFocusPane });
     await settle();
-    click(item("pane:12")?.querySelector('button[aria-label^="Archive"]'));
+    await pickFromRowMenu("pane:12", "Archive");
     click(sectionHead("Archived"));
 
     click(row("pane:12"));
@@ -463,7 +461,7 @@ describe("keyboard", () => {
   it("walks headers, rows and section heads, opens a section on Enter and jumps with Home and End", async () => {
     mount();
     await settle();
-    click(item("pane:12")?.querySelector('button[aria-label^="Archive"]'));
+    await pickFromRowMenu("pane:12", "Archive");
     const stops = () => [
       ...host.querySelectorAll<HTMLElement>(
         "[data-rail-project],[data-rail-section],[data-rail-row]",
@@ -491,10 +489,9 @@ describe("keyboard", () => {
   it("hands the keyboard to the next row when the row it stood on archives", async () => {
     mount();
     await settle();
-    const archive = item("pane:12")?.querySelector<HTMLElement>('button[aria-label^="Archive"]');
-    act(() => archive?.focus());
+    act(() => row("pane:12")?.focus());
 
-    click(archive);
+    await pickFromRowMenu("pane:12", "Archive");
 
     expect(rowIds()[0]).toBe("pane:21");
     expect(document.activeElement).toBe(row("pane:21"));
@@ -505,7 +502,7 @@ describe("keyboard", () => {
     await settle();
     act(() => row("pane:11")?.focus());
 
-    click(item("pane:11")?.querySelector('button[aria-label^="Archive"]'));
+    await pickFromRowMenu("pane:11", "Archive");
 
     expect(document.activeElement).toBe(headers()[1]);
     expect(text(headers()[1])).toContain("api");

@@ -65,36 +65,6 @@ export function ProjectRailRowActions({
   const renameWhenClosed = useRef(false);
   return (
     <div className={cn(rowActionsGround(selected), REVEAL)}>
-      {commands.pin === undefined ? null : (
-        <Tip
-          label={pinLabel}
-          button={
-            <Button
-              variant="ghost"
-              size="icon-xs"
-              tabIndex={tabIndex}
-              aria-label={`${pinLabel} ${title}`}
-              onClick={commands.pin}
-            />
-          }
-        >
-          <DeckIcon icon={pinned ? PinOffIcon : Pin02Icon} />
-        </Tip>
-      )}
-      <Tip
-        label={archiveLabel}
-        button={
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            tabIndex={tabIndex}
-            aria-label={`${archiveLabel} ${title}`}
-            onClick={commands.archive}
-          />
-        }
-      >
-        <DeckIcon icon={archiveIcon} />
-      </Tip>
       <DropdownMenu
         open={menuOpen}
         onOpenChange={onMenuOpenChange}

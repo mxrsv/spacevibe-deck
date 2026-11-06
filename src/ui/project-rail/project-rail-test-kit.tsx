@@ -236,6 +236,12 @@ export async function pick(label: string): Promise<void> {
   await activate(menuItems().find((entry) => text(entry) === label));
 }
 
+/** Open a row's More menu and choose an entry: the row's only route to Pin and Archive. */
+export async function pickFromRowMenu(id: string, label: string): Promise<void> {
+  await activate(item(id)?.querySelector<HTMLElement>('button[aria-label^="More"]'));
+  await pick(label);
+}
+
 /** Registers the per-test setup every suite of the rail shares. Call once at the top of a suite. */
 export function installRailHarness(): void {
   beforeEach(() => {
