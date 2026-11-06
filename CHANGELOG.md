@@ -12,7 +12,11 @@ the release PR, and frozen at the tag — never an auto-generated commit list.
   agent or creates a worktree; Esc undoes a new worktree before it closes the bar. Over a live space
   you choose **Beside** or **New space** (⌘↵ runs in the other one), and the tab strip's `+` starts
   at New space. A not-installed agent opens Settings → Agents, the field says what it searches, and
-  results drop over the agent chips.
+  results drop over the agent chips, labelled by group.
+- **The launcher's chip has a project half and a branch half.** The project half picks the
+  project; the branch half lists the checkouts with their status, **New worktree…** and **Create
+  only**, and a worktree's `⋯` (or a right-click) removes it. A worktree has one icon everywhere in
+  the launcher.
 - **A quieter, denser agent list in the new project rail.** Each agent is a single 32px row with no
   status icon: its text lines up with the workspace name, an unread or waiting agent has a bold
   title and a coloured branch line, a running agent's branch shimmers with three dots in place of
