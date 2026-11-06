@@ -5,6 +5,7 @@ import { DeckIcon, GLYPH_INLINE, type DeckIconSize } from "../controls/deck-icon
 import { WorkspaceIcon } from "../workspace-icon";
 import { stateClasses } from "../blocks/recipe-classes";
 import type { RailGroup } from "../rail-view-model";
+import { focusStop } from "./project-rail-focus";
 import { ProjectRailHeaderActions } from "./project-rail-header-actions";
 import type { ProjectCommands } from "./project-rail-project-commands";
 import { ProjectRailRemoveDialog } from "./project-rail-remove-dialog";
@@ -53,6 +54,7 @@ export function ProjectRailHeader({
       className="group/item sticky top-0 z-1 bg-(--sidebar-bg)"
       onContextMenu={(event: MouseEvent) => {
         event.preventDefault();
+        focusStop(event, "[data-rail-project]");
         setMenuOpen(true);
       }}
     >

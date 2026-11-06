@@ -132,7 +132,7 @@ const SelectItem = withRef(function SelectItem({
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "relative flex h-(--row-32) w-full items-center gap-2 rounded-(--radius-control) pr-(--control-h-32) pl-(--space-pad-row) text-sm text-(--text-primary) outline-hidden select-none focus:bg-(--state-hover-bg) data-highlighted:bg-(--state-hover-bg) data-disabled:pointer-events-none data-disabled:opacity-(--state-disabled-opacity) [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-(--icon-16) *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
+        "relative flex h-(--row-28) w-full items-center gap-2 rounded-(--radius-control) pr-(--control-h-32) pl-(--space-pad-row) text-(length:--type-meta) text-(--text-primary) outline-hidden select-none focus:bg-(--state-hover-bg) data-highlighted:bg-(--state-hover-bg) data-disabled:pointer-events-none data-disabled:opacity-(--state-disabled-opacity) [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-(--icon-14) *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
         className,
       )}
       {...props}

@@ -37,7 +37,7 @@ const PopoverContent = withRef(function PopoverContent({
         <PopoverPrimitive.Popup
           data-slot="popover-content"
           className={cn(
-            "z-50 flex w-72 origin-(--transform-origin) flex-col gap-(--space-in-lg) rounded-(--radius-surface) bg-(--popover-bg) p-(--space-12) text-sm text-(--text-primary) shadow-(--elev-1) outline-hidden duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
+            "z-50 flex w-72 origin-(--transform-origin) flex-col gap-(--space-in-lg) rounded-(--radius-surface) bg-(--popover-bg) p-(--space-12) text-(length:--type-meta) text-(--text-primary) shadow-(--elev-1) outline-hidden duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0",
             className,
           )}
           {...props}
@@ -54,7 +54,7 @@ const PopoverHeader = withRef(function PopoverHeader({
   return (
     <div
       data-slot="popover-header"
-      className={cn("flex flex-col gap-0.5 text-sm", className)}
+      className={cn("flex flex-col gap-0.5 text-(length:--type-meta)", className)}
       {...props}
     />
   );

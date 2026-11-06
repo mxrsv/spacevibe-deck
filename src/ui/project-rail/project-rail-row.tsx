@@ -135,6 +135,8 @@ export function ProjectRailRow({
         // The field keeps the native menu (cut, copy, paste).
         if (!editing) {
           event.preventDefault();
+          // The menu belongs to the row the keyboard now stands on, as for a focused row.
+          hit.current?.focus({ preventScroll: true });
           setMenuOpen(true);
         }
       }}

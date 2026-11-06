@@ -29,7 +29,7 @@ import { focusCheckout } from "../worktree-card";
 import { whereOf } from "../worktree-card-row";
 import { actionGroups, type CardActions } from "../worktree-card-menus";
 import type { CheckoutActionGroups } from "./project-rail-commands";
-import { recoverRailFocus } from "./project-rail-focus";
+import { focusStop, recoverRailFocus } from "./project-rail-focus";
 import { RailPopupGuard, REVEAL, Tip } from "./project-rail-menu-parts";
 
 /** The shipped menu's non-agent rows, drawn with the rail's own glyphs. */
@@ -123,6 +123,7 @@ export function ProjectRailCheckout({
       onContextMenu={(event: MouseEvent) => {
         if (groups.length > 0) {
           event.preventDefault();
+          focusStop(event, "[data-rail-checkout]");
           setMenuOpen(true);
         }
       }}

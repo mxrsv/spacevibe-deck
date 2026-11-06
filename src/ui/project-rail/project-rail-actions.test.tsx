@@ -192,6 +192,18 @@ describe("row menu", () => {
     await closeMenu();
   });
 
+  it("focuses an unfocused row when its menu opens from a right-click", async () => {
+    mount();
+    await settle();
+    act(() => row("pane:12")?.focus());
+    expect(document.activeElement).not.toBe(row("pane:21"));
+
+    await openMenuByRightClick("pane:21");
+    await closeMenu();
+
+    expect(document.activeElement).toBe(row("pane:21"));
+  });
+
   it("leaves out what nothing wires, and says Unpin for a pinned row", async () => {
     mount();
     await settle();

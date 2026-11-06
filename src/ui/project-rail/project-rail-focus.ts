@@ -57,3 +57,13 @@ export function recoverRailFocus(): void {
   memory = null;
   next?.focus();
 }
+
+/** A right-click focuses the stop it lands on, so its menu opens for a row the keyboard stands on. */
+export function focusStop(event: Event, selector: string): void {
+  if (event.target instanceof Element) {
+    event.target
+      .closest("[data-rail-item]")
+      ?.querySelector<HTMLElement>(selector)
+      ?.focus({ preventScroll: true });
+  }
+}

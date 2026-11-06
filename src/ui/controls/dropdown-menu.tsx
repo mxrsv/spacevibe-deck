@@ -16,7 +16,7 @@ const MENU_SURFACE =
 
 /** RCP-21: a menu row is 32, padded 8, with its 16 glyph 8 from its label. */
 const MENU_ROW =
-  "relative flex h-(--row-32) shrink-0 items-center gap-2 whitespace-nowrap rounded-(--radius-control) px-(--space-pad-row) text-sm text-(--text-primary) outline-hidden transition-colors duration-(--duration) select-none focus:bg-(--state-hover-bg) data-highlighted:bg-(--state-hover-bg) data-disabled:pointer-events-none data-disabled:opacity-(--state-disabled-opacity) [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:text-(--text-muted) [&_svg:not([class*='size-'])]:size-(--icon-16)";
+  "relative flex h-(--row-28) shrink-0 items-center gap-2 whitespace-nowrap rounded-(--radius-control) px-(--space-pad-row) text-(length:--type-meta) text-(--text-primary) outline-hidden transition-colors duration-(--duration) select-none focus:bg-(--state-hover-bg) data-highlighted:bg-(--state-hover-bg) data-disabled:pointer-events-none data-disabled:opacity-(--state-disabled-opacity) [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:text-(--text-muted) [&_svg:not([class*='size-'])]:size-(--icon-14)";
 
 function DropdownMenu({ ...props }: Omit<MenuPrimitive.Root.Props, "ref">) {
   return <MenuPrimitive.Root data-slot="dropdown-menu" {...props} />;
