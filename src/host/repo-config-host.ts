@@ -41,3 +41,55 @@ export function writeRepoConfig(
     branchPrefix,
   });
 }
+
+export interface CopyReport {
+  readonly copied: readonly string[];
+  readonly existing: readonly string[];
+  readonly refused: readonly { readonly pattern: string; readonly reason: string }[];
+  readonly notIgnored: readonly string[];
+}
+
+export type RepoSetupPrepared =
+  | { readonly kind: "none" | "unsupported-platform"; readonly copy: CopyReport }
+  | {
+      readonly kind: "invalid";
+      readonly errors: RepoConfigSnapshot["errors"];
+      readonly copy: CopyReport;
+    }
+  | {
+      readonly kind: "needs-trust";
+      readonly runId: string;
+      readonly root: string;
+      readonly commands: readonly string[];
+      readonly source: "shared" | "local" | "imported";
+      readonly copy: CopyReport;
+    }
+  | { readonly kind: "ready"; readonly runId: string; readonly copy: CopyReport };
+
+export interface RepoSetupOutcome {
+  readonly state: "running" | "ok" | "failed" | "denied";
+  readonly exitCode?: number;
+  readonly at: number;
+}
+
+/** Copies the shared files and answers what setup needs; runs nothing. */
+export function prepareRepoSetup(args: {
+  repoPath: string;
+  worktreePath: string;
+  copyShared: boolean;
+}): Promise<RepoSetupPrepared> {
+  const { repoPath, worktreePath, copyShared } = args;
+  return invoke<RepoSetupPrepared>("repo_setup_prepare", { repoPath, worktreePath, copyShared });
+}
+
+/** Names a run main issued; the commands never travel back. */
+export function decideRepoSetup(
+  runId: string,
+  allow: boolean,
+): Promise<{ ok: true; persisted: boolean } | { ok: false }> {
+  return invoke("repo_setup_decide", { runId, allow });
+}
+
+export function repoSetupOutcomes(): Promise<Record<string, RepoSetupOutcome>> {
+  return invoke<Record<string, RepoSetupOutcome>>("repo_setup_outcomes");
+}

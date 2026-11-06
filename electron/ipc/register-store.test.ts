@@ -34,6 +34,12 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
 
+describe("main-only stores", () => {
+  it("[sec] the renderer cannot open the repo setup trust store", async () => {
+    await expect(Store.load("repo-setup.json")).rejects.toThrow("Unknown store file");
+  });
+});
+
 describe("session index across renderer/store IPC", () => {
   it("finds concurrent window writes without a renderer-maintained label index", async () => {
     const [first, second] = await Promise.all([

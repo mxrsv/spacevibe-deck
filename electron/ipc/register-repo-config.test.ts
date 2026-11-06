@@ -33,6 +33,18 @@ describe("repo config IPC", () => {
     ).rejects.toThrow("not available");
   });
 
+  it("keeps the setup channels behind the switch too, without building the service", async () => {
+    const registration = registerRepoConfig({ snapshot: () => ({ repoConfig: false }) });
+    for (const channel of [
+      CHANNELS.repoSetupPrepare,
+      CHANNELS.repoSetupDecide,
+      CHANNELS.repoSetupOutcomes,
+    ]) {
+      await expect(call(channel, { runId: "x", allow: true })).rejects.toThrow("not available");
+    }
+    expect(registration.setupService).toBeTypeOf("function");
+  });
+
   it("writes then answers with the re-read config when the switch is on", async () => {
     registerRepoConfig({ snapshot: () => ({ repoConfig: true }) });
     const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "rcipc-")));
