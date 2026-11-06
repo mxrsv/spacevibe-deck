@@ -200,7 +200,9 @@ export function ProjectRailRow({
                 data-rail-title
                 className={cn(
                   ROW_TITLE,
-                  archived ? "text-(--text-muted)" : "text-(--text-primary)",
+                  // Grey, so the workspace name above stays the one white line (owner, 2026-11-07);
+                  // an archived row steps one fainter to stay apart.
+                  archived ? "text-(--text-faint)" : "text-(--text-muted)",
                   loud && "font-semibold",
                 )}
               >

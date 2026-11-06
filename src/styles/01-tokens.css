@@ -65,6 +65,10 @@
   --text-primary: var(--fg);
   --text-muted: color-mix(in srgb, var(--fg) 52%, var(--bg));
   --text-faint: color-mix(in srgb, var(--fg) 34%, var(--bg));
+  /* The one ink above --text-primary: pure white on a dark theme, pure black on a light one (the
+     theme's --tone). Only the project rail's workspace name wears it (owner, 2026-11-07: "name
+     workspace cho màu white hẳn đi"; DL-3.4). */
+  --text-strongest: var(--tone);
 
   /* The only font token in chrome. There is deliberately no --mono companion:
      the monospace face belongs to the terminal (DL-4.1), and the terminal

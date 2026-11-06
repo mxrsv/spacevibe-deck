@@ -207,7 +207,10 @@ only the pre-JS fallbacks.
 - **DL-3.4** `--text-primary` carries keys and values; `--text-muted` carries secondary
   value text and a group label heading a list of rows; `--text-faint` carries
   descriptions, hints, column headers and disabled states. Inside `.agent-board` a group
-  label is `--text-faint` at `--type-meta` (DL-34.5).
+  label is `--text-faint` at `--type-meta` (DL-34.5). One step sits above `--text-primary`:
+  `--text-strongest` (the theme's `--tone`: pure white on a dark theme, pure black on a light
+  one), worn only by the project rail's workspace name, whose agent titles are `--text-muted`
+  (owner, 2026-11-07).
 - **DL-3.5** The text tones have app-wide WCAG contrast floors: `--text-primary` ≥ 8:1,
   `--text-muted` ≥ 6:1, `--text-faint` ≥ 4.5:1, each measured on every surface it may sit
   on (`--bg`, `--sidebar-bg`, `--chrome-1`, `--chrome-2`, `--tab-active-bg`, plus

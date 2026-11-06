@@ -95,7 +95,7 @@ export function ProjectRailHeader({
             </span>
           ) : null}
         </span>
-        <span className="min-w-0 truncate text-(length:--type-rail) leading-(--leading-rail) font-semibold text-(--text-primary)">
+        <span className="min-w-0 truncate text-(length:--type-rail) leading-(--leading-rail) font-semibold text-(--text-strongest)">
           {group.label}
         </span>
         <DeckIcon
