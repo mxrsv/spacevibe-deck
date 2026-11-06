@@ -84,6 +84,9 @@ one glyph means two things, and one chip menu holds four jobs.
   scrolls, with `New worktree…` and `Create only` fixed under it, as the project menu's list does.
   Every list of the bar is capped at the smaller of about 10.5 rows and 40% of the window's
   height, so no dropdown makes the stage scroll. (LUX-20, LUX-22)
+- **LBX-19 No `worktree` tag.** A checkout row carries its glyph, name, status marks and, for the
+  current one, a check; no `worktree` word, since every row of the menu is a checkout and the
+  main checkout is told apart by having no `⋯`. (LUX-23)
 
 ### S4: visuals (mock first)
 
@@ -132,6 +135,8 @@ one glyph means two things, and one chip menu holds four jobs.
 | LUX-20 | "cần cho height của dropdown xuống lớn hơn đi" | LBX-9, LCH-5 | AC-5, AC-9 |
 | LUX-21 | "khi click outside thì phải hide dropdown hoặc nhấn esc" | LBX-17 | AC-18 |
 | LUX-22 | "nếu dropdown nào dài quá phải cho chúng scroll chứ không được bắt app thành scroll" | LBX-18 | AC-19 |
+| AC-20 | Test: the checkout rows read `main` and `feat-a1` (name and marks), with no `worktree` word. |
+| LUX-23 | "thêm chữ worktree này làm gì" | LBX-19 | AC-20 |
 
 ## Acceptance
 

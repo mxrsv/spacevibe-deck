@@ -30,8 +30,8 @@ the natural home.
   nothing while the list is open with no row highlighted (LBX-1). The create row is not the
   default highlight unless creating is the intent (LBX-2). (L8)
 - **LW-5 The chip is the destination.** The chip `project ⎇ branch` is where the run happens. Its
-  `⎇ branch` zone opens the checkout menu (LBX-16): the checkouts of the project (linked ones
-  tagged `worktree`) and a `New worktree…` row. Choosing a new worktree makes the chip read
+  `⎇ branch` zone opens the checkout menu (LBX-16): the checkouts of the project (untagged: every row
+  is a checkout, LBX-19) and a `New worktree…` row. Choosing a new worktree makes the chip read
   `⎇ <branch> · new`; Esc returns it to the current checkout (LBX-4). `Run` creates the worktree,
   then launches the picked agents in it. A `Create only` row in that menu creates it without
   launching; the bar itself has no `Create only` button (LBX-10). The branch name is typed into the

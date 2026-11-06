@@ -364,12 +364,13 @@ describe("CommandBar worktree surface", () => {
     await view.unmount();
   });
 
-  it("the branch zone lists checkouts tagged worktree and New worktree… focuses the filter", async () => {
+  it("the branch zone lists the checkouts, untagged, and New worktree… focuses the filter", async () => {
     const view = await mount(<CommandBar {...props()} />);
     await click(checkoutZone());
     await settle();
     const items = [...document.querySelectorAll<HTMLElement>('[role="menuitem"][data-checkout]')];
-    expect(items.map((el) => el.textContent)).toEqual(["main", "feat-a1worktree"]);
+    // LBX-19: no "worktree" tag; the marks are the only text after a name.
+    expect(items.map((el) => el.textContent)).toEqual(["main", "feat-a1"]);
     // The current checkout holds the focus, so the arrows start from it.
     expect(document.activeElement).toBe(items[0]);
     const actions = [...document.querySelectorAll<HTMLElement>(".command-bar-menu__action")];

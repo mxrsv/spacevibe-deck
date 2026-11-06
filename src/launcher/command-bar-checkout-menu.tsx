@@ -28,7 +28,7 @@ import "./command-bar.css";
 export interface CommandBarCheckout {
   readonly path: string;
   readonly label: string;
-  /** The repository's main checkout: listed untagged, every other one is a `worktree`. */
+  /** The repository's main checkout: it has no `⋯`, since it cannot be removed. */
   readonly isMain: boolean;
   /** The host's status for the row; absent shows no marks and offers no removal. */
   readonly worktree?: CleanupWorktree;
@@ -199,11 +199,10 @@ export function CommandBarCheckoutMenu(props: CommandBarCheckoutMenuProps) {
                   {target === undefined ? null : (
                     <WorktreeStatusMarks status={target} defaultBranch={removal.defaultBranch} />
                   )}
+                  {/* LBX-19: every row here is a checkout, so a row carries no "worktree" tag. */}
                   {checkout.path === props.checkoutPath ? (
                     <DeckIcon icon={Tick02Icon} size={GLYPH_ROW} class="command-bar-menu__end" />
-                  ) : checkout.isMain ? null : (
-                    <span class="command-bar-menu__end command-bar__meta">worktree</span>
-                  )}
+                  ) : null}
                 </Button>
                 {removable ? (
                   <span
