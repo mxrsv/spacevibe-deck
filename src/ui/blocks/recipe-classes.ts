@@ -33,6 +33,13 @@ export function stateClasses(selected: boolean): string {
 }
 
 /**
+ * RCP-21: the size of a row in any floating list, read by the menu and the select alike so the
+ * two never drift: 28 high, 12px text, its 14 glyph 8 from the label.
+ */
+export const MENU_ROW_SIZE =
+  "h-(--row-28) text-(length:--type-meta) [&_svg:not([class*='size-'])]:size-(--icon-14)";
+
+/**
  * RCP-19: hover actions overlay a row's end on a ground that is the row's own colour, so a long
  * title never shows through and the cluster draws no box of its own: its left edge fades in, and
  * only the button under the pointer paints a wash. The pointer on the cluster is off the row's

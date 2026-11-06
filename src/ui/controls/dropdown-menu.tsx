@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { cn } from "@/lib/cn";
+import { MENU_ROW_SIZE } from "../blocks/recipe-classes";
 import { ArrowRight01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
 import { DeckIcon } from "./deck-icon";
 import { withRef } from "./with-ref";
@@ -14,9 +15,8 @@ import { withRef } from "./with-ref";
 const MENU_SURFACE =
   "flex flex-col gap-(--space-list) rounded-(--radius-surface) bg-(--popover-bg) p-(--space-4) text-(--text-primary) shadow-(--elev-1) duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:overflow-hidden data-closed:fade-out-0";
 
-/** RCP-21: a menu row is 32, padded 8, with its 16 glyph 8 from its label. */
-const MENU_ROW =
-  "relative flex h-(--row-28) shrink-0 items-center gap-2 whitespace-nowrap rounded-(--radius-control) px-(--space-pad-row) text-(length:--type-meta) text-(--text-primary) outline-hidden transition-colors duration-(--duration) select-none focus:bg-(--state-hover-bg) data-highlighted:bg-(--state-hover-bg) data-disabled:pointer-events-none data-disabled:opacity-(--state-disabled-opacity) [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:text-(--text-muted) [&_svg:not([class*='size-'])]:size-(--icon-14)";
+/** RCP-21: a menu row is padded 8 and sized by `MENU_ROW_SIZE`. */
+const MENU_ROW = `${MENU_ROW_SIZE} relative flex shrink-0 items-center gap-2 whitespace-nowrap rounded-(--radius-control) px-(--space-pad-row) text-(--text-primary) outline-hidden transition-colors duration-(--duration) select-none focus:bg-(--state-hover-bg) data-highlighted:bg-(--state-hover-bg) data-disabled:pointer-events-none data-disabled:opacity-(--state-disabled-opacity) [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:text-(--text-muted)`;
 
 function DropdownMenu({ ...props }: Omit<MenuPrimitive.Root.Props, "ref">) {
   return <MenuPrimitive.Root data-slot="dropdown-menu" {...props} />;

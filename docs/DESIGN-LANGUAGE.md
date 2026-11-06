@@ -603,7 +603,7 @@ A list the user adds to and deletes from (user-declared agents) is still made of
 A popover is a small screen anchored to a chrome button, made of rows. It is the Prompt Board
 popover and the rail worktree card's segment and actions menus (`docs/internals/agent-rail.md`).
 
-- **DL-13.1** A popover is a `--chrome-2` surface at `--radius-surface` (DL-20.1) on `--elev-1`,
+- **DL-13.1** A popover is a `--popover-bg` surface (RCP-21) at `--radius-surface` (DL-20.1) on `--elev-1`,
   anchored to its trigger; the token carries the dark themes' 1px edge (RCP-11). Inside the rail
   it takes the card's `--asr-card-radius` (6px).
 - **DL-13.2** Esc, an outside click or completing the action dismisses it, and focus returns to

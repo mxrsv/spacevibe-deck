@@ -91,6 +91,10 @@ every check.
   - **Icon box:** 28, 24 or 20 square (`--icon-box-28`, `--icon-box-24`, `--icon-box-20`), radius
     4, 4 or 3, no fill until hover, holding a glyph of 16, 14 or 12 (`--icon-16`, `--icon-14`,
     `--icon-12`). The 20 box offers a 24 hit area.
+  - **Where each box goes (owner, 2026-11-06).** A button over a list row (the hover actions of
+    RCP-19) is the 20 box with a 12 glyph. A toolbar button beside a field (New, Organize) is the
+    24 box with a 14 glyph. Both are `ghost`: a framed or filled button there is a drift from
+    MPR-3, and its box shows only on hover or keyboard focus.
   - **Glyph size follows the box.** A Hugeicons glyph's `size` prop admits only 12, 14 and 16
     (`DeckGlyphSize` in [`deck-icon.tsx`](../../src/ui/controls/deck-icon.tsx)), so any other size
     fails the typecheck. The Phosphor sizes 13 and 15 (`DeckIconSize`) leave with the last
@@ -241,10 +245,17 @@ every check.
   - **End cell:** a remembered row ends in a fixed 32 cell (`--row-end-w`) where the age and the
     resume icon swap without moving anything. Ages print short: "yesterday" is "1d".
   - **Quiet:** a remembered row has no needs-you tint and no fail ink.
-- **RCP-19 Row actions.** Hover actions overlay the row's end on an opaque ground, the surface with
-  the row's own state on top, so a long title never shows through.
+- **RCP-19 Row actions.** Hover actions overlay the row's end on a ground of the row's own colour
+  (`--ground`: the hover wash on the surface, or `--tab-active-bg` when selected), so a long title
+  never shows through. The cluster draws no box of its own: its left edge fades in over 12, and
+  only the button under the pointer paints a wash (RCP-4). The pointer on the cluster is off the
+  row's hit target, so the row's wash is gone and the ground drops to the bare surface with it.
+  - **One More button per row** (owner, 2026-11-06). A live row, a remembered row and a project
+    header lay a `⋯` over the end, plus the header's `+`. Pin, Archive, Resume, Copy and Forget are
+    entries of its menu, never buttons of their own, and the same menu opens from a right-click.
+  - A right-click focuses the row it lands on before the menu opens, so an unfocused row behaves
+    as the focused one does.
   - A folded project's count steps aside on hover and focus.
-  - On a remembered row the actions sit before the age cell.
   - A checkout line ends without a `+` (DL-27.28).
 - **RCP-20 Stage bar and pane header.**
   - **Tabs:** 28 high. The minimum width is the sum of the tab's parts plus a 40 title
@@ -258,7 +269,11 @@ every check.
   - **Update action:** one 28 box capped at 200 (`--update-max-w`): available (primary),
     downloading (a framed status with a meter and %, not pressable), ready (primary).
 - **RCP-21 Floating surfaces.**
-  - **Menu:** 4 inset, 32 items 2 apart; a long list scrolls inside itself, about 6.5 rows tall.
+  - **Menu:** 4 inset, 28 items 2 apart (owner, 2026-11-06), 12px text and a 14 glyph
+    (`MENU_ROW_SIZE`, one constant for the menu and the select); a long list scrolls inside
+    itself, about 6.5 rows tall. Its popup, the select's list, a popover and a modal share
+    `--popover-bg`: the rail's surface lifted 5% toward the tone on a dark theme, white on a
+    light one, so a floating layer reads apart from the rail. The tooltip keeps `--tooltip-bg`.
   - **Tooltip:** no arrow, since Deck is flat; inverted (`--tooltip-bg` is `--fg`, `--tooltip-fg`
     is `--bg`), 12px, padding 6 by 10.
   - **Panel footer:** a 32 strip on `--tab-rest-bg`, a step in the ground.
