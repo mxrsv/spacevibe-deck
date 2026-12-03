@@ -13,6 +13,22 @@ landing's translated copy (R1).
 Read [docs/internals/overview.md](docs/internals/overview.md) before your first change. The
 documentation index is [docs/README.md](docs/README.md).
 
+## Map
+
+- **UI, styles, layout:** [DESIGN-LANGUAGE.md](docs/DESIGN-LANGUAGE.md) (a Part I invariant is a fork), [ui-conventions.md](docs/internals/ui-conventions.md), R11–R12 in [Repo rules](#repo-rules), [Layout and CSS traps](docs/internals/traps.md#layout-and-css).
+- **Main process, PTYs, window coordinator, close/quit:** [overview.md](docs/internals/overview.md#load-bearing-seams-r4) and [terminal.md](docs/internals/terminal.md); these seams are [forks](#forks).
+- **IPC or persistence:** [the bridge](docs/internals/overview.md#the-bridge-and-its-contract), [persistence](docs/internals/overview.md#persistence), R6 in [Repo rules](#repo-rules), [Data and contracts traps](docs/internals/traps.md#data-and-contracts).
+- **A product surface (rail, spaces, files, session restore, analytics):** its page in the table under [Current direction](#current-direction).
+- **Release, updater, packaging, signing:** [release.md](docs/operations/release.md); config changes are [forks](#forks), and [`landing-sync`](.claude/skills/landing-sync/SKILL.md) runs before the cut.
+- **Build, CI, tests:** [development.md](docs/operations/development.md). **User-visible change:** its guide in [docs/user/](docs/user/) and translations, per [Documentation](#documentation).
+- **"Fork" here means a decision for the owner, not a git fork:** [Forks](#forks) lists them. **Night shift:** [Unattended routine](#unattended-routine).
+- **Ownership:** this repo holds the app, the analytics Worker in [backend/](backend/README.md) and the landing in [marketing/landing-prototype/](marketing/landing-prototype/), each deployed on its own; sibling `spacevibe-*` repos are off limits.
+- **Code:** [electron/](electron/) is the main process; [src/](src/) is the Preact renderer, reaching the host only through [src/host/](src/host/); [src/ui/](src/ui/) and [src/styles/](src/styles/) hold the chrome.
+- **Code (tooling):** [scripts/](scripts/) holds the policy tests and dev scripts; [src/gallery/](src/gallery/) holds prototypes that shipping code must not import (R7).
+- **Done check:** [`scripts/check-changed.sh`](scripts/check-changed.sh) on the files you touched, plus `npm test -- scripts/ src/styles/` as the [pre-push](.githooks/pre-push) hook runs; a new feature or UI flow also needs [`test-deck-app`](.claude/skills/test-deck-app/SKILL.md). Details: [Verification and commands](#verification-and-commands).
+- **Traps:** read the area's section of [traps.md](docs/internals/traps.md) before editing it; the costliest are in [Known traps](#known-traps).
+- **Specs:** [docs/specs/](docs/specs/), one per scope; its state sits in a `Status:` line near the top, not a `## Status` section. Local plans: [Documentation](#documentation).
+
 ## Current direction
 
 - **Auto-update is a core requirement.** A release is not complete if distribution falls back
