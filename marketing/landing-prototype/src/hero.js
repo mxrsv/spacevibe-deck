@@ -19,7 +19,7 @@ import { mountTopbarDownload, renderTopbar } from "./topbar.js";
 
 /**
  * The hero (2026-10-10): the copy column on the dark ground, then the window
- * standing on the painting below it — the desk the page has always had. The
+ * standing directly on the page, with no painting behind it (owner, 2026-10-12). The
  * owner kept that order over a spread with the product beside the copy: whole
  * and at one scale, the window reads as the app, and a cut or magnified one
  * read as a broken layout.
@@ -102,8 +102,6 @@ export function renderHero(copy) {
 
           <div class="hero-stage">
             <div class="hero-desk">
-              <div class="hero-desk__art" aria-hidden="true"></div>
-
               <figure class="a-appwin a-appwin--tree hero-window" role="img" aria-label="${STAGE_ARIA_LABEL}">
                 <div class="a-appwin__body">
                   ${renderTreeRail(sessionRail, sessionUsage)}

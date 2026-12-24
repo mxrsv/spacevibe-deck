@@ -1,8 +1,7 @@
 /* ---- The hero (2026-10-10) ----
-   The copy column on the dark ground, then the desk: a band of painting with
-   the whole window standing on it, at one scale. The selectors that override
-   `.a-appwin` carry it too (`.a-appwin.hero-…`), so they do not depend on this
-   sheet loading after appwin.css. */
+   The copy column on the dark ground, then the whole window, at one scale. The
+   selectors that override `.a-appwin` carry it too (`.a-appwin.hero-…`), so they
+   do not depend on this sheet loading after appwin.css. */
 
 /* Centred over the centred window (owner, 2026-10-11). The install unit is
    centred as one block; inside it the command still reads from the left. */
@@ -40,14 +39,11 @@
 }
 
 /* ---- The desk ----
-   A public-domain oil painting standing in for the desktop wallpaper the
-   window sits on. It gives the window a plane to cast a shadow onto, and its
-   lit centre is what separates a near-black window from a near-black page. */
+   No painting: the window stands directly on the page ground. The desk is only
+   the window's width and the anchor Pause sits against, in the band above it. */
 
 .hero-stage {
   position: relative;
-  /* The bottom pad keeps the painting from ending flush on the frame's rule,
-     where it read as sliced by the line rather than sitting above it. */
   padding: 0 var(--a-cell-pad) clamp(2rem, 4.5vh, 3.5rem);
 }
 
@@ -56,48 +52,16 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  overflow: hidden;
-  /* Deeper at the top: the rim above the window is the one place the painting
-     gets to be a picture rather than a border, and it is where Pause sits.
-     The bottom rim is what the window's shadow falls onto. */
-  padding: clamp(3.25rem, 7.2vw, 7rem) clamp(1.5rem, 3.6vw, 3.4rem) clamp(1.4rem, 3.2vw, 2.8rem);
-  border: 1px solid rgb(255 255 255 / 16%);
-  border-bottom: none;
-  border-radius: 18px 18px 0 0;
-  background: var(--a-surface-1);
-  isolation: isolate;
+  /* The window's own max-width, so Pause lines up with its right edge. */
+  width: 100%;
+  max-width: 56rem;
+  margin-inline: auto;
+  padding-top: 3.25rem;
 }
 
-/* The hero plate (`--plate-image`, tokens.css), barely graded: the one lit
-   plane above the fold. */
-.hero-desk__art {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background: var(--plate-image) 50% 50% / cover no-repeat;
-  filter: saturate(0.88) brightness(0.98) contrast(1.02);
-}
-
-/* Fall-off at the rim, so a flat rectangle of photograph does not read as a
-   screenshot pasted onto the page. */
-.hero-desk::after {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  background: radial-gradient(
-    128% 116% at 50% 34%,
-    transparent 0 58%,
-    rgb(10 12 11 / 16%) 88%,
-    rgb(10 12 11 / 30%) 100%
-  );
-  content: "";
-  pointer-events: none;
-}
-
-/* A near-black window on a lit plate needs a real cast shadow and a dark
-   hairline, or it reads as a hole cut in the painting. */
+/* A near-black window on a near-black page: the light hairline marks its edge
+   and a real cast shadow keeps it from reading as a hole in the page. */
 .a-appwin.hero-window {
-  border-color: rgb(0 0 0 / 42%);
   border-radius: 11px;
   box-shadow:
     0 3rem 5.5rem -1.2rem rgb(0 0 0 / 62%),
@@ -105,21 +69,13 @@
 }
 
 .hero-desk .hero-pause {
-  top: 1rem;
-  right: 1rem;
+  top: 0;
+  right: 0;
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .hero-window {
     animation: hero-lift 760ms var(--hero-enter) 260ms both;
-  }
-}
-
-/* Below this width the desk's side padding eats the window's own width
-   instead, so it drops to a rim. */
-@media (max-width: 60rem) {
-  .hero-desk {
-    padding-inline: 1.1rem;
   }
 }
 
@@ -134,20 +90,12 @@
     justify-content: center;
   }
 
-  /* Still a rim of painting on every side for the shadow to fall on; the top
-     one stays deep enough to hold Pause clear of the window. */
   .hero-desk {
-    padding: 3rem 0.85rem 0.85rem;
-    border-radius: 12px 12px 0 0;
+    padding-top: 2.75rem;
   }
 
   .a-appwin.hero-window {
     border-radius: 7px;
-  }
-
-  .hero-desk .hero-pause {
-    top: 0.5rem;
-    right: 0.6rem;
   }
 
   /* appwin-tree.css floors the rail's type at 7-8.5px; the beat plays in the
