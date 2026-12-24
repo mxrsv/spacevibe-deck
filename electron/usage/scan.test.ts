@@ -105,6 +105,29 @@ describe("scanAll", () => {
     expect(shrunkTotal).toBe(7);
   });
 
+  it("reuses warm records without changing earlier snapshots on append or compaction", async () => {
+    const home = tempHome();
+    const file = claudeHome(home, assistantLine("1", 10));
+    const first = await scanAll(emptyCache(), home, NOW);
+    const initial = buildSnapshot(first, NOW);
+    const warm = await scanAll(first.cache, home, NOW);
+    expect(warm.cache.files.get(file)).toBe(first.cache.files.get(file));
+
+    appendFileSync(file, assistantLine("2", 5));
+    pin(file, T0 + 1000);
+    const grown = await scanAll(warm.cache, home, NOW);
+    expect(grown.cache.files.get(file)).not.toBe(warm.cache.files.get(file));
+    expect(buildSnapshot(first, NOW)).toEqual(initial);
+    expect(buildSnapshot(warm, NOW)).toEqual(initial);
+
+    const beforeCompaction = buildSnapshot(grown, NOW);
+    const old = await scanAll(grown.cache, home, NOW + 3 * 24 * 60 * 60 * 1000);
+    expect(old.cache.files.get(file)?.compacted).toBe(true);
+    expect(grown.cache.files.get(file)?.compacted).toBe(false);
+    expect(buildSnapshot(grown, NOW)).toEqual(beforeCompaction);
+    expect(buildSnapshot(old, NOW).buckets).toEqual(beforeCompaction.buckets);
+  });
+
   it("drops a file that vanishes from the corpus — the data follows the disk", async () => {
     const home = tempHome();
     const file = claudeHome(home, assistantLine("1", 10));

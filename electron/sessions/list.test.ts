@@ -1,7 +1,9 @@
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as claude from "../resume/claude";
+import { SESSIONS_MAX_LIMIT } from "./model";
 import { clearSessionsCache, listSessions } from "./list";
 import { CLAUDE_RESTORE_SCAN, readClaudeRecord } from "../resume/claude";
 import type { FileCandidate } from "../resume/head";
@@ -36,7 +38,10 @@ describe("listSessions", () => {
     clearSessionsCache();
   });
 
-  afterEach(() => rmSync(home, { recursive: true, force: true }));
+  afterEach(() => {
+    vi.restoreAllMocks();
+    rmSync(home, { recursive: true, force: true });
+  });
 
   it("sorts newest first across agents", async () => {
     claudeSession(home, "older", "/a", "first", T0);
@@ -104,5 +109,35 @@ describe("listSessions", () => {
     expect(snapshot.entries).toEqual([]);
     expect(snapshot.totals.claude).toBe(0);
     expect(snapshot.totals.codex).toBe(0);
+  });
+
+  it("forgets superseded fingerprints instead of retaining every file revision", async () => {
+    claudeSession(home, "sid", "/work", "first title", T0);
+    await listSessions(home);
+    claudeSession(home, "sid", "/work", "second title", T0 + 1000);
+    await listSessions(home);
+    // Restored metadata must not resurrect a historical cache entry.
+    claudeSession(home, "sid", "/work", "third title", T0);
+    expect((await listSessions(home)).entries[0].title).toBe("third title");
+  });
+
+  it("bounds retained paths across scans of different transcript sets", async () => {
+    const capacity = 2 * SESSIONS_MAX_LIMIT;
+    const files = Array.from({ length: capacity + 1 }, (_, index) => ({
+      filePath: path.join(home, `${index}.jsonl`),
+      mtimeMs: T0,
+      size: 1,
+    }));
+    const listing = vi.spyOn(claude, "listClaudeFiles");
+    const read = vi.fn(() => null);
+    const readers = { claude: read, codex: () => null };
+    for (let offset = 0; offset < files.length; offset += SESSIONS_MAX_LIMIT) {
+      listing.mockReturnValue(files.slice(offset, offset + SESSIONS_MAX_LIMIT));
+      await listSessions(home, SESSIONS_MAX_LIMIT, readers);
+    }
+    expect(read).toHaveBeenCalledTimes(capacity + 1);
+    listing.mockReturnValue([files[0]]);
+    await listSessions(home, 1, readers);
+    expect(read).toHaveBeenCalledTimes(capacity + 2);
   });
 });

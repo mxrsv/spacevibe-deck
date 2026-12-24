@@ -14,7 +14,7 @@
  */
 import { CLAUDE_RESTORE_SCAN, listClaudeFiles, readClaudeRecord } from "../resume/claude";
 import { CODEX_RESTORE_SCAN, listCodexFiles, readCodexRecord } from "../resume/codex";
-import { fileCacheKey, type FileCandidate, type SessionRecord } from "../resume/head";
+import { type FileCandidate, type SessionRecord } from "../resume/head";
 import {
   SESSIONS_DEFAULT_LIMIT,
   SESSIONS_MAX_LIMIT,
@@ -44,10 +44,32 @@ const DEFAULT_READERS: SessionReaders = {
   codex: (file) => readCodexRecord(file, CODEX_HISTORY_SCAN),
 };
 
-/** `path + mtime + size` → the record read from it. A miss is the ONLY thing
- *  that opens a file. `null` is cached too: a transcript that names no session
- *  will not name one on the next open either. */
-const enriched = new Map<string, SessionRecord | null>();
+/** Keep one version per path, bounded even as different histories are opened. */
+const MAX_CACHED_FILES = 2 * SESSIONS_MAX_LIMIT;
+interface CachedRecord {
+  readonly mtimeMs: number;
+  readonly size: number;
+  readonly record: SessionRecord | null;
+}
+const enriched = new Map<string, CachedRecord>();
+
+function cachedRecord(
+  file: FileCandidate,
+  read: (file: FileCandidate) => SessionRecord | null,
+): SessionRecord | null {
+  const cached = enriched.get(file.filePath);
+  if (cached !== undefined && cached.mtimeMs === file.mtimeMs && cached.size === file.size) {
+    return cached.record;
+  }
+  const record = read(file);
+  enriched.delete(file.filePath);
+  enriched.set(file.filePath, { mtimeMs: file.mtimeMs, size: file.size, record });
+  if (enriched.size > MAX_CACHED_FILES) {
+    const oldest = enriched.keys().next().value;
+    if (oldest !== undefined) enriched.delete(oldest);
+  }
+  return record;
+}
 
 export function clearSessionsCache(): void {
   enriched.clear();
@@ -109,14 +131,7 @@ async function collect(
       sinceBreath = 0;
       await breathe();
     }
-    const key = fileCacheKey(file);
-    let record: SessionRecord | null;
-    if (enriched.has(key)) {
-      record = enriched.get(key) ?? null;
-    } else {
-      record = read(file);
-      enriched.set(key, record);
-    }
+    const record = cachedRecord(file, read);
     if (record === null) {
       continue;
     }

@@ -56,15 +56,12 @@ function compacted(record: FileRecord, nowMs: number): FileRecord {
   if (record.compacted || nowMs - record.mtimeMs <= COMPACT_AFTER_MS) {
     return record;
   }
-  const entries = record.entries;
-  record.entries = new Map();
-  for (const contribution of entries.values()) {
-    addTotal(record.totals, contribution.bucketStartMs, contribution.model, contribution.counters);
+  const totals = record.totals.map((entry) => ({ ...entry, counters: { ...entry.counters } }));
+  for (const contribution of record.entries.values()) {
+    addTotal(totals, contribution.bucketStartMs, contribution.model, contribution.counters);
   }
-  sortTotals(record.totals);
-  record.cumulative = null;
-  record.compacted = true;
-  return record;
+  sortTotals(totals);
+  return { ...record, entries: new Map(), totals, cumulative: null, compacted: true };
 }
 
 /** Deep-copy a record so the cached original stays intact for comparison. */
@@ -109,7 +106,7 @@ function scanFile(
   // The compaction check still runs: a file scanned fresh today only crosses
   // the 48 h line on a later poll where nothing moved.
   if (previous !== undefined && previous.mtimeMs === mtime && previous.size === size) {
-    return { kind: "updated", record: compacted(cloneRecord(previous), nowMs) };
+    return { kind: "updated", record: compacted(previous, nowMs) };
   }
 
   const identity = fileIdentity(filePath);
@@ -193,7 +190,7 @@ async function scanInto(
       files.set(key, outcome.record);
       accounted += 1;
     } else if (prior !== undefined) {
-      files.set(key, cloneRecord(prior));
+      files.set(key, prior);
     }
   }
   return accounted;
@@ -207,7 +204,7 @@ async function scanInto(
 function carryOver(previous: UsageCache, agent: UsageAgent, files: Map<string, FileRecord>): void {
   for (const [key, record] of previous.files) {
     if (record.agent === agent) {
-      files.set(key, cloneRecord(record));
+      files.set(key, record);
     }
   }
 }
@@ -221,6 +218,8 @@ function sourceState(accounted: number, candidates: number): UsageSourceState {
 }
 
 function recordsEqual(left: FileRecord, right: FileRecord): boolean {
+  // Warm records are shared; only changed records need a content comparison.
+  if (left === right) return true;
   return (
     JSON.stringify({ ...left, entries: [...left.entries] }) ===
     JSON.stringify({ ...right, entries: [...right.entries] })
