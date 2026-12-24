@@ -1,0 +1,293 @@
+/* Miniature Deck window (spec THM-2). Colours come only from published theme variables. */
+
+.stm-stage {
+  container: stm-stage / inline-size;
+  --stm-mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+.stm-stage-win {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  min-height: 340px;
+  overflow: hidden;
+  border: 1px solid var(--seam-raised);
+  border-radius: var(--radius-surface);
+  background: var(--bg);
+  color: var(--text-primary);
+  font-size: var(--type-meta);
+}
+
+.stm-stage-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 6px;
+  border-right: 1px solid var(--sidebar-seam);
+  background: var(--sidebar-bg);
+}
+
+.stm-stage-project {
+  display: flex;
+  justify-content: space-between;
+  padding: 2px 6px 6px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.stm-stage-faint {
+  color: var(--text-faint);
+  font-weight: 400;
+}
+
+.stm-stage-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px;
+  border-radius: var(--radius-tab);
+}
+
+.stm-stage-row.is-active {
+  background: var(--tab-active-bg);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.stm-stage-row.is-hover {
+  background: var(--state-hover-bg);
+}
+
+.stm-stage-mark {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.stm-stage-row__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.stm-stage-row__name,
+.stm-stage-row__meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stm-stage-row__name {
+  color: var(--text-primary);
+}
+
+.stm-stage-row__meta {
+  color: var(--text-muted);
+  font-size: var(--type-micro);
+}
+
+.stm-stage-row:last-child .stm-stage-row__meta {
+  color: var(--text-faint);
+}
+
+.stm-stage-agent {
+  font-size: var(--type-micro);
+}
+
+.stm-stage-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.stm-stage-tabs {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--hair);
+  background: var(--chrome-1);
+}
+
+.stm-stage-tab {
+  padding: 6px 10px;
+  color: var(--text-muted);
+}
+
+.stm-stage-tab.is-active {
+  background: var(--tab-active-bg);
+  box-shadow: inset 0 -2px 0 var(--accent);
+  color: var(--text-primary);
+}
+
+.stm-stage-input {
+  align-self: center;
+  margin-left: auto;
+  padding: 2px 10px;
+  border: 1px solid var(--hair-strong);
+  border-radius: var(--radius-tab);
+  background: var(--input-bg);
+  color: var(--text-faint);
+}
+
+.stm-stage-panes {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 1px;
+  padding: 6px;
+  background: var(--bg);
+}
+
+.stm-stage-term,
+.stm-stage-ed {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--seam-recessed);
+  border-radius: var(--radius-tight);
+  font-family: var(--stm-mono);
+  font-size: var(--type-micro);
+  line-height: 1.5;
+}
+
+.stm-stage-panes > :nth-child(2) {
+  border-top: 1px solid var(--seam-split);
+}
+
+.stm-stage-term {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 6px 8px;
+  background: var(--term-background);
+  color: var(--term-foreground);
+}
+
+.stm-stage-term__text > div {
+  overflow: hidden;
+  white-space: pre;
+}
+
+.stm-stage-sel {
+  background: var(--term-selection);
+}
+
+.stm-stage-cursor {
+  background: var(--term-cursor);
+  color: var(--term-cursorAccent);
+  animation: stm-stage-blink 1.1s steps(2, start) infinite;
+}
+
+@keyframes stm-stage-blink {
+  to {
+    background: transparent;
+    color: inherit;
+  }
+}
+
+.stm-stage-ansi {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 2px;
+  margin-top: 6px;
+}
+
+.stm-stage-ansi span {
+  height: 7px;
+  border-radius: 1px;
+}
+
+.stm-stage-ed {
+  padding: 4px 0;
+  background: var(--ed-background);
+  color: var(--ed-foreground);
+}
+
+.stm-stage-ed__line {
+  display: flex;
+  box-shadow: inset 2px 0 0 transparent;
+}
+
+.stm-stage-ed__line.is-active {
+  background: var(--ed-activeLine);
+}
+
+.stm-stage-ed__line.is-add {
+  background: color-mix(in srgb, var(--ed-addition) 16%, transparent);
+  box-shadow: inset 2px 0 0 var(--ed-addition);
+}
+
+.stm-stage-ed__line.is-del {
+  background: color-mix(in srgb, var(--ed-deletion) 16%, transparent);
+  box-shadow: inset 2px 0 0 var(--ed-deletion);
+}
+
+.stm-stage-ed__line.is-mod {
+  background: color-mix(in srgb, var(--ed-modified) 16%, transparent);
+  box-shadow: inset 2px 0 0 var(--ed-modified);
+}
+
+.stm-stage-ed__num {
+  flex: none;
+  width: 26px;
+  padding-right: 8px;
+  color: var(--ed-gutter);
+  text-align: right;
+}
+
+.stm-stage-ed__code {
+  overflow: hidden;
+  white-space: pre;
+}
+
+.stm-stage-ed__sel {
+  background: var(--ed-selection);
+}
+
+/* Focus modes: one pane takes the whole column. */
+.stm-stage[data-focus="terminal"] .stm-stage-win,
+.stm-stage[data-focus="editor"] .stm-stage-win {
+  min-height: 300px;
+}
+
+@container stm-stage (min-width: 760px) {
+  .stm-stage[data-focus="all"] .stm-stage-panes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+}
+
+@container stm-stage (max-width: 420px) {
+  .stm-stage-win {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stm-stage-rail {
+    flex-direction: row;
+    overflow: hidden;
+    border-right: 0;
+    border-bottom: 1px solid var(--sidebar-seam);
+  }
+
+  .stm-stage-project,
+  .stm-stage-row__meta,
+  .stm-stage-agent {
+    display: none;
+  }
+
+  .stm-stage-row {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .stm-stage-input {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stm-stage-cursor {
+    animation: none;
+  }
+}

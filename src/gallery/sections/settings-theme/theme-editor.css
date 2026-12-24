@@ -1,0 +1,372 @@
+/* Token editor (spec THM-9, THM-10, FBK-4/5). Achromatic chrome; accent only on focus. */
+
+.stm-editor {
+  container: stm-editor / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.stm-editor-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.stm-editor-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px 4px 4px;
+  border: 0;
+  border-radius: var(--radius-tab);
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--type-meta);
+  cursor: pointer;
+}
+
+.stm-editor-back:hover {
+  background: var(--state-hover-bg);
+  color: var(--text-primary);
+}
+
+.stm-editor-title {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 180px;
+}
+
+.stm-editor-name {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 2px 6px;
+  margin-left: -6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-tab);
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--type-title);
+  font-weight: 600;
+}
+
+.stm-editor-name:hover {
+  border-color: var(--hair);
+}
+
+.stm-editor-name:focus-visible,
+.stm-editor-hex:focus-visible,
+.stm-editor-alpha input:focus-visible,
+.stm-editor-tab:focus-visible,
+.stm-editor-back:focus-visible,
+.stm-editor-ansi__cell:focus-visible,
+.stm-editor-swatch:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.stm-editor-name[aria-invalid="true"] {
+  border-color: var(--text-muted);
+}
+
+.stm-editor-sub,
+.stm-editor-note {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--type-meta);
+}
+
+.stm-editor-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.stm-editor-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+@container stm-editor (min-width: 820px) {
+  .stm-editor-body {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+  }
+
+  .stm-editor-side {
+    position: sticky;
+    top: 12px;
+  }
+}
+
+.stm-editor-side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.stm-editor-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.stm-editor-tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-control);
+}
+
+.stm-editor-tab {
+  padding: 4px 12px;
+  border: 0;
+  border-radius: var(--radius-tab);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--type-meta);
+  cursor: pointer;
+  transition: background var(--duration) var(--ease);
+}
+
+.stm-editor-tab:hover {
+  background: var(--state-hover-bg);
+}
+
+.stm-editor-tab.is-active {
+  background: var(--tab-active-bg);
+  color: var(--text-primary);
+}
+
+.stm-editor-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  width: 180px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-control, 6px);
+  background: var(--input-bg);
+  color: var(--text-muted);
+}
+
+.stm-editor-search:focus-within {
+  border-color: var(--hair-strong);
+  outline: 2px solid var(--text-muted);
+  outline-offset: 1px;
+}
+
+.stm-editor-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  appearance: none;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.stm-editor-search input::placeholder {
+  color: var(--text-faint);
+}
+
+.stm-editor-group {
+  display: flex;
+  flex-direction: column;
+  padding: 6px 0;
+  border-top: 1px solid var(--hair);
+}
+
+.stm-editor-h {
+  margin: 4px 0 2px;
+  color: var(--text-faint);
+  font-size: var(--type-micro);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.stm-editor-row {
+  display: grid;
+  grid-template-columns: minmax(96px, 1fr) 28px 96px 64px 22px;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: var(--type-body);
+}
+
+.stm-editor-row__label {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stm-editor-row__error {
+  grid-column: 1 / -1;
+  color: var(--text-primary);
+  font-size: var(--type-micro);
+}
+
+.stm-editor-row__error::before {
+  content: "! ";
+  font-weight: 700;
+}
+
+.stm-editor-swatch {
+  position: relative;
+  width: 28px;
+  height: 20px;
+  overflow: hidden;
+  border: 1px solid var(--hair-strong);
+  border-radius: var(--radius-tab);
+  background: repeating-conic-gradient(var(--hair-strong) 0 25%, transparent 0 50%) 0 0 / 8px 8px;
+  cursor: pointer;
+}
+
+.stm-editor-swatch__fill {
+  position: absolute;
+  inset: 0;
+}
+
+.stm-editor-swatch input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.stm-editor-hex,
+.stm-editor-alpha input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 3px 6px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-tab);
+  background: var(--input-bg);
+  color: var(--text-primary);
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: var(--type-meta);
+}
+
+.stm-editor-hex.is-invalid {
+  border-color: var(--text-primary);
+  border-style: dashed;
+}
+
+.stm-editor-alpha {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--text-muted);
+  font-size: var(--type-meta);
+}
+
+.stm-editor-reset {
+  color: var(--text-muted);
+}
+
+.stm-editor-reset:hover {
+  background: var(--state-hover-bg);
+  color: var(--text-primary);
+}
+
+.stm-editor-reset[hidden] {
+  display: none;
+}
+
+.stm-editor-ansi {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 4px;
+  margin: 6px 0 8px;
+}
+
+.stm-editor-ansi__cell {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  padding: 4px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-tab);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--type-micro);
+  cursor: pointer;
+}
+
+.stm-editor-ansi__cell:hover {
+  background: var(--state-hover-bg);
+}
+
+.stm-editor-ansi__cell.is-selected {
+  border-color: var(--hair-strong);
+  background: var(--tab-active-bg);
+  color: var(--text-primary);
+}
+
+.stm-editor-ansi__chip {
+  height: 18px;
+  border: 1px solid var(--hair);
+  border-radius: 3px;
+}
+
+.stm-editor-ansi__name {
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stm-editor-contrast {
+  padding: 10px 12px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-surface);
+}
+
+.stm-editor-contrast__ok,
+.stm-editor-contrast__list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 0;
+  color: var(--text-muted);
+  font-size: var(--type-meta);
+}
+
+.stm-editor-contrast__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stm-editor-contrast__list li span {
+  flex: 1;
+  color: var(--text-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stm-editor-tab {
+    transition: none;
+  }
+}

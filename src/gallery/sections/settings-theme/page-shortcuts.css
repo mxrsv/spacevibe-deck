@@ -1,0 +1,97 @@
+/* Shortcuts page of the settings + theme mock (FBK-2). */
+.stm-keys-chord {
+  min-width: 10ch;
+}
+
+/* Armed: a neutral wash and ring, not an accent fill (DL-3.7). */
+.stm-keys-chord.is-armed {
+  border-color: var(--text-muted);
+  background: var(--state-hover-bg);
+  color: var(--text-primary);
+  outline: 2px solid var(--text-muted);
+  outline-offset: 1px;
+}
+
+.stm-keys-filter {
+  width: 220px;
+}
+
+.stm-keys-warn {
+  display: inline-flex;
+  color: var(--yellow);
+}
+
+.stm-keys-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.stm-keys-empty {
+  margin: 0;
+  padding: 12px 14px;
+  color: var(--text-faint);
+  font-size: var(--type-meta);
+}
+
+.stm-keys-notes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  min-height: 22px;
+  margin: 8px 2px 14px;
+  font-size: var(--type-meta);
+}
+
+.stm-keys-note {
+  flex: 1 1 240px;
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.stm-keys-note.is-quiet {
+  visibility: hidden;
+}
+
+.stm-keys-note--error {
+  color: var(--red);
+}
+
+.stm-keys-try {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-faint);
+}
+
+.stm-keys-try__chip {
+  padding: 2px 8px;
+  border: 1px solid var(--hair-strong);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  cursor: pointer;
+  transition: background var(--duration) var(--ease);
+}
+
+.stm-keys-try__chip:hover {
+  background: var(--state-hover-bg);
+  color: var(--text-primary);
+}
+
+.stm-keys-try__chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stm-keys-try__chip {
+    transition: none;
+  }
+}

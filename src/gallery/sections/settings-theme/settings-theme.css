@@ -1,0 +1,177 @@
+/*
+ * Settings + theme overhaul mock (gallery only). The frame reuses the
+ * settings-redesign prototype's shell classes; this file adds what the spec
+ * adds: search results line, dimmed non-matches, toasts, the confirmation
+ * dialog. Everything inside `.stm-frame` reads stored theme values only.
+ */
+
+.stm-frame {
+  position: relative;
+}
+
+.stm-dim {
+  opacity: 0.38;
+}
+
+.stm-mark {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  color: inherit;
+}
+
+.stm-count {
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: var(--state-hover-bg);
+  color: var(--text-muted);
+  font-size: var(--type-micro);
+  font-variant-numeric: tabular-nums;
+}
+
+.stm-results {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 24px;
+  border-bottom: 1px solid var(--hair);
+  background: var(--chrome-2);
+  color: var(--text-muted);
+  font-size: var(--type-meta);
+}
+
+.stm-results__clear {
+  margin-left: auto;
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.stm-results__clear:hover {
+  text-decoration: underline;
+}
+
+.stm-toasts {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(340px, calc(100% - 32px));
+}
+
+.stm-toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--seam-raised);
+  border-radius: var(--radius-surface);
+  background: var(--chrome-2);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--bg) 60%, transparent);
+  font-size: var(--type-body);
+}
+
+.stm-toast--warning svg {
+  color: var(--yellow);
+}
+
+.stm-toast--error svg {
+  color: var(--red);
+}
+
+.stm-toast__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.stm-toast__text span {
+  color: var(--text-muted);
+  font-size: var(--type-meta);
+}
+
+.stm-toast__x {
+  border: 0;
+  background: none;
+  color: var(--text-faint);
+  cursor: pointer;
+}
+
+.stm-toast__x:hover {
+  color: var(--text-primary);
+}
+
+.stm-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--bg) 62%, transparent);
+}
+
+.stm-dialog {
+  width: min(420px, calc(100% - 32px));
+  padding: 18px;
+  border: 1px solid var(--seam-raised);
+  border-radius: var(--radius-surface);
+  background: var(--chrome-2);
+  color: var(--text-primary);
+}
+
+.stm-dialog h3 {
+  margin: 0 0 6px;
+  font-size: var(--type-title);
+  font-weight: 600;
+}
+
+.stm-dialog p {
+  margin: 0 0 8px;
+  color: var(--text-muted);
+}
+
+.stm-dialog ul {
+  margin: 0 0 14px;
+  padding-left: 18px;
+  color: var(--text-muted);
+  font-size: var(--type-meta);
+}
+
+.stm-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Editing a theme is a drill-in: the rail steps aside so the token list and the stage sit side by side. */
+.stm-frame--editing .srd-rail {
+  display: none;
+}
+
+.stm-frame--editing .srd-body {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Pages whose root is a plain wrapper keep the fieldset's rhythm (intro, then groups). */
+.stm-keys,
+.stm-projects-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.stm-projects {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}

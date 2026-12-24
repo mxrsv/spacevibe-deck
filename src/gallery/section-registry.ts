@@ -38,6 +38,9 @@ const SeamSection = lazy(() => import("./sections/seam-section").then((m) => m.S
 const SettingsExploreSection = lazy(() =>
   import("./sections/settings-explore").then((m) => m.SettingsExploreSection),
 );
+const SettingsThemeSection = lazy(() =>
+  import("./sections/settings-theme").then((m) => m.SettingsThemeSection),
+);
 const SettingsDirectionSection = lazy(() =>
   import("./sections/settings-direction").then((m) => m.SettingsDirectionSection),
 );
@@ -88,6 +91,7 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   /* Registered 2026-10-10: the Settings exploration round (docs/plans/2026-10-04-settings-redesign.md);
      remove once the owner picks a direction and it is promoted into the real Settings. */
   { id: "settings-explore", label: "★ settings · exploration", Section: SettingsExploreSection },
+  { id: "settings-theme", label: "★ settings · themes & options", Section: SettingsThemeSection },
   { id: "tokens", label: "direction tokens", Section: TokensSection },
   { id: "rows", label: "config rows", Section: RowsSection },
   {

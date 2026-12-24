@@ -1,0 +1,272 @@
+/*
+ * Appearance page of the settings + theme mock: theme picker (list | cards),
+ * contrast notice. Settings chrome is achromatic (DL-3.7): selection is a neutral
+ * wash; accent appears only on focus rings. The one place another theme's colours
+ * show is inline on the swatch/mini-window, which is the point of a picker.
+ * Gallery only; classes are prefixed `stm-appearance-*`.
+ */
+
+.stm-appearance-layout {
+  gap: 24px;
+}
+
+.stm-appearance-current {
+  color: var(--text-muted);
+  font-size: var(--type-body);
+}
+
+.stm-appearance-picker {
+  padding: 4px 14px 10px;
+}
+
+.stm-appearance-picker.is-following [role="radiogroup"] {
+  opacity: 0.5;
+}
+
+.stm-appearance-grouplabel {
+  display: block;
+  padding: 10px 4px 4px;
+  color: var(--text-faint);
+  font-size: var(--type-micro);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.stm-appearance-note {
+  margin: 6px 4px 0;
+  color: var(--text-faint);
+  font-size: var(--type-meta);
+}
+
+/* ── list ── */
+
+.stm-appearance-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 5px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--type-body);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background var(--duration) var(--ease),
+    color var(--duration) var(--ease);
+}
+
+.stm-appearance-item:hover:not(:disabled) {
+  background: var(--state-hover-bg);
+}
+
+.stm-appearance-item.is-selected {
+  border-color: var(--hair-strong);
+  background: var(--tab-active-bg);
+  color: var(--text-primary);
+}
+
+.stm-appearance-item:focus-visible,
+.stm-appearance-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.stm-appearance-item:disabled,
+.stm-appearance-card:disabled {
+  cursor: default;
+}
+
+.stm-appearance-item__name {
+  flex: 1;
+  min-width: 0;
+}
+
+.stm-appearance-item__tag {
+  color: var(--text-faint);
+  font-size: var(--type-meta);
+}
+
+.stm-appearance-chip {
+  position: relative;
+  display: grid;
+  flex: none;
+  grid-template-rows: 6px 1fr;
+  width: 54px;
+  height: 30px;
+  overflow: hidden;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-tight);
+}
+
+.stm-appearance-chip__band {
+  display: block;
+}
+
+.stm-appearance-chip__aa {
+  position: absolute;
+  bottom: 2px;
+  left: 6px;
+  font-size: var(--type-meta);
+  font-weight: 600;
+  line-height: 1;
+}
+
+.stm-appearance-chip__dots {
+  position: absolute;
+  right: 5px;
+  bottom: 4px;
+  display: flex;
+  gap: 2px;
+}
+
+.stm-appearance-chip__dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+}
+
+/* ── cards ── */
+
+.stm-appearance-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+  gap: 10px;
+  padding: 4px 0 6px;
+}
+
+.stm-appearance-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 6px 8px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--type-body);
+  cursor: pointer;
+  transition:
+    background var(--duration) var(--ease),
+    border-color var(--duration) var(--ease);
+}
+
+.stm-appearance-card:hover:not(:disabled) {
+  background: var(--state-hover-bg);
+}
+
+.stm-appearance-card.is-selected {
+  border-color: var(--hair-strong);
+  background: var(--tab-active-bg);
+  color: var(--text-primary);
+}
+
+.stm-appearance-card__name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 3px;
+}
+
+.stm-appearance-card__name em {
+  color: var(--text-faint);
+  font-size: var(--type-micro);
+  font-style: normal;
+}
+
+.stm-appearance-card__name svg {
+  margin-left: auto;
+}
+
+.stm-appearance-mini {
+  display: flex;
+  height: 72px;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: var(--radius-tight);
+}
+
+.stm-appearance-mini__rail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 4px;
+  width: 26%;
+  padding: 7px 5px;
+  border-right: 1px solid transparent;
+}
+
+.stm-appearance-mini__rail i {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+}
+
+.stm-appearance-mini__rail i:first-child {
+  height: 8px;
+}
+
+.stm-appearance-mini__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.stm-appearance-mini__tab {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 11px;
+  padding: 0 5px;
+}
+
+.stm-appearance-mini__tab i {
+  display: block;
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+.stm-appearance-mini__term {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 6px;
+}
+
+.stm-appearance-mini__term i {
+  display: block;
+  height: 3px;
+  border-radius: 2px;
+}
+
+/* ── notices and popover ── */
+
+.stm-appearance-contrast {
+  margin: 8px 4px 2px;
+  padding: 0 0 0 16px;
+  color: var(--text-muted);
+  font-size: var(--type-meta);
+}
+
+.stm-appearance-contrast li::marker {
+  color: var(--yellow);
+}
+
+.stm-appearance-files {
+  min-width: 190px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stm-appearance-item,
+  .stm-appearance-card {
+    transition: none;
+  }
+}

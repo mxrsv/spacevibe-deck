@@ -1,0 +1,26 @@
+.stm-notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-surface);
+  background: var(--state-hover-bg);
+  color: var(--text-muted);
+  font-size: var(--type-meta);
+}
+
+.stm-notice svg {
+  flex: none;
+  color: var(--text-faint);
+}
+
+.stm-notice--warning svg {
+  color: var(--yellow);
+}
+
+.stm-notice__text {
+  flex: 1;
+  min-width: 0;
+}
