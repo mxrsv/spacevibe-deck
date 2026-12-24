@@ -8,9 +8,6 @@ import { activeTabIndex } from "../../terminal/tabs-store";
 import { SIDEBAR_COLUMN_WIDTH } from "../../ui/panel-resize";
 import { SidebarToggle } from "../../ui/sidebar-toggle";
 import { DockToggle } from "../../ui/dock/dock-toggle";
-import { SidebarActions } from "../../ui/sidebar-actions";
-import { DockTabs } from "../../ui/dock/dock-tabs";
-import { DOCK_TABS } from "../../ui/dock/dock-tab-registry";
 import { DEFAULT_SETTINGS } from "../../settings/settings-schema";
 
 import { UpdateAction } from "../../updater/update-action";
@@ -26,6 +23,7 @@ import {
 import { SEED_ATTENTION, SEED_LAYOUT } from "../seed-data";
 import { SectionHead, Specimen, StateLabel } from "../specimen";
 import { WindowsControlsSpecimens } from "./chrome-windows-controls";
+import { IconSizePrototype } from "./icon-size-prototype";
 
 /** Every phase the update pill can be in, `hidden` excluded — it renders nothing. */
 const UPDATE_PHASES: readonly Exclude<UpdatePhase, "hidden">[] = [
@@ -47,7 +45,9 @@ export function ChromeSection() {
   // different owner (DL-18.9). Local, so toggling it in the gallery cannot
   // write the running app's settings.
   const railCollapsed = useSignal(false);
-  const workingAttention = SEED_ATTENTION.find((summary) => summary.kind === "working");
+  if (new URLSearchParams(window.location.search).get("prototype") === "icons") {
+    return <IconSizePrototype />;
+  }
   return (
     <>
       <SectionHead
@@ -191,36 +191,9 @@ export function ChromeSection() {
         </div>
       </Specimen>
 
-      <Specimen
-        name="Neutral feature glyph emphasis"
-        note="draft · 15px high-contrast neutral glyph · hover and selection stay neutral"
-        surface="chrome-1"
-      >
-        <div class="gx-icon-trial">
-          <div class="gx-icon-trial__dock">
-            <DockTabs items={DOCK_TABS} active="explorer" onSelect={NOOP} />
-          </div>
-          <div class="gx-icon-trial__rail">
-            <SidebarActions
-              sessionsAvailable
-              promptsOpen={false}
-              promptsUnavailable={null}
-              onOpenBrowser={NOOP}
-              onOpenUsage={NOOP}
-              onOpenExplorer={NOOP}
-              onOpenSessions={NOOP}
-              onOpenPrompts={NOOP}
-              onOpenSettings={NOOP}
-            />
-          </div>
-          <span class="gx-icon-trial__spinner">
-            <StateLabel>agent working</StateLabel>
-            {workingAttention !== undefined ? (
-              <AgentAttentionMark summary={workingAttention} label="Neutral icon treatment" />
-            ) : null}
-          </span>
-        </div>
-      </Specimen>
+      <a href="?section=chrome&prototype=icons&variant=24">
+        Compare navigation icon sizes · current / 24px / 26px
+      </a>
 
       <Specimen
         name="WorkspaceSpinner · PresetThumb"

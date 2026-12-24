@@ -1,0 +1,220 @@
+/* PROTOTYPE ONLY. These scoped geometry overrides deliberately audition sizes
+   outside DeckIcon's shipping contract, without changing production controls.
+   Promotion requires updating the owning tokens/primitive and DL patterns. */
+.gx-icon-size {
+  padding-bottom: 56px;
+}
+
+.gx-icon-size[data-variant="24"] {
+  --trial-icon: 24px;
+}
+.gx-icon-size[data-variant="26"] {
+  --trial-icon: 26px;
+}
+
+.gx-icon-size__controls,
+.gx-icon-size__controls > div,
+.gx-icon-size__controls label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.gx-icon-size__controls {
+  justify-content: space-between;
+}
+.gx-icon-size__controls button,
+.gx-icon-size__controls select,
+.gx-icon-size__switcher button {
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 1px solid var(--gx-line);
+  border-radius: 8px;
+  background: var(--gx-panel);
+  color: var(--gx-text);
+  font: inherit;
+  cursor: pointer;
+}
+.gx-icon-size__controls button[aria-pressed="true"] {
+  background: var(--gx-bright);
+  color: var(--gx-bg);
+}
+.gx-icon-size__controls button:hover,
+.gx-icon-size__switcher button:hover {
+  border-color: var(--gx-bright);
+}
+.gx-icon-size__controls :focus-visible,
+.gx-icon-size__switcher :focus-visible {
+  outline: 2px solid var(--gx-bright);
+  outline-offset: 2px;
+}
+.gx-icon-size__readout {
+  color: var(--gx-text);
+  line-height: 1.6;
+}
+.gx-icon-size__scroll {
+  overflow-x: auto;
+}
+.gx-icon-size__shell {
+  height: 430px;
+  min-width: 780px;
+}
+.gx-icon-size__shell .window {
+  width: 100%;
+  height: 100%;
+}
+.gx-icon-size__brand {
+  font-size: var(--type-title);
+}
+.gx-icon-size__sidebar {
+  grid-column: 1;
+  grid-row: 2 / -1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 12px;
+  background: var(--sidebar-bg);
+}
+.gx-icon-size__projects {
+  flex: 1;
+  overflow-y: auto;
+}
+.gx-icon-size__projects h2,
+.gx-icon-size__panel-content h2 {
+  font-size: var(--type-title);
+  font-weight: 500;
+  margin: 12px 0;
+}
+.gx-icon-size__projects p {
+  font-size: var(--type-meta);
+  color: var(--text-muted);
+}
+.gx-icon-size__session {
+  padding: 9px 8px;
+  font-size: var(--type-body);
+  border-radius: var(--radius-control);
+}
+.gx-icon-size__session.is-active {
+  background: var(--tab-active-bg);
+}
+.gx-icon-size__session span {
+  display: block;
+  margin-top: 5px;
+  color: var(--text-muted);
+  font-size: var(--type-meta);
+}
+.gx-icon-size__stage {
+  grid-column: 2;
+  grid-row: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.gx-icon-size__strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--frame-h);
+  padding: 0 10px;
+  font-size: var(--type-meta);
+}
+.gx-icon-size__secondary {
+  display: flex;
+  gap: 4px;
+}
+.gx-icon-size__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 225px;
+  flex: 1;
+  min-height: 0;
+}
+.gx-icon-size__terminal {
+  overflow: auto;
+  margin: 0;
+  padding: 18px 14px;
+  font: 13px/1.65 var(--board-font);
+}
+.gx-icon-size__panel {
+  min-width: 0;
+  background: var(--sidebar-bg);
+  border-left: 1px solid var(--seam-divider);
+}
+.gx-icon-size__panel > header {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: var(--frame-h);
+  padding: 4px 10px;
+}
+.gx-icon-size__panel-content {
+  padding: 6px 14px;
+  font-size: var(--type-body);
+}
+.gx-icon-size__panel-content ul {
+  list-style: none;
+  padding: 0;
+  line-height: 2.3;
+}
+.gx-icon-size__panel-content p {
+  color: var(--text-muted);
+  font-size: var(--type-meta);
+  line-height: 1.6;
+}
+.gx-icon-size__panel-content hr {
+  border: 0;
+  border-top: 1px solid var(--hair);
+}
+
+/* Colors and weights are inherited from the real controls in every variant. */
+.gx-icon-size:not([data-variant="current"]) :is(.sidebar-actions__tool, .dock-tabs__chip) {
+  box-sizing: border-box;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+}
+.gx-icon-size:not([data-variant="current"])
+  :is(.sidebar-actions__tool, .dock-tabs__chip)
+  > .deck-icon {
+  width: var(--trial-icon);
+  height: var(--trial-icon);
+}
+.gx-icon-size:not([data-variant="current"]) :is(.sidebar-actions__tools, .dock-tabs) {
+  gap: 4px;
+}
+.gx-icon-size .sidebar-actions__tools {
+  flex-wrap: wrap;
+}
+.gx-icon-size:not([data-variant="current"]) .gx-icon-size__secondary .iconbtn {
+  width: 28px;
+  height: 28px;
+}
+.gx-icon-size:not([data-variant="current"]) .gx-icon-size__secondary .deck-icon {
+  width: 16px;
+  height: 16px;
+}
+.gx-icon-size__switcher {
+  position: fixed;
+  bottom: 38px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px;
+  border: 1px solid var(--gx-line);
+  border-radius: 12px;
+  background: var(--gx-bg);
+  color: var(--gx-bright);
+}
+.gx-icon-size__switcher span {
+  min-width: 145px;
+  text-align: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gx-icon-size * {
+    transition: none;
+  }
+}
