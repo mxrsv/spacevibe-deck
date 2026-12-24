@@ -39,10 +39,14 @@
   margin: 0 0 20px;
 }
 
-/* The previous session's offer: one raised row above the composer, quieter
-   than it (DL-32.1) — no accent fill, the reopen is a secondary action. */
+/* The previous session's offer: one short raised chip above the composer,
+   quieter than it (DL-32.1) — no accent fill, the reopen is a secondary
+   action. It hugs its content instead of spanning the page (owner,
+   2026-10-20). */
 .nt-last-session {
   display: flex;
+  width: fit-content;
+  max-width: 100%;
   align-items: center;
   gap: 10px;
   margin: 0 0 24px;
@@ -56,7 +60,7 @@
 
 .nt-last-session__text {
   display: flex;
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
   align-items: baseline;
   gap: 8px;

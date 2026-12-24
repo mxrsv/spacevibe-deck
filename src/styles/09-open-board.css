@@ -167,34 +167,35 @@
   color: var(--text-primary);
   background: var(--state-hover-bg);
 }
-/* The standing "Star on GitHub" row (2026-08-19, owner). A resting call to
-   action, NOT a state marker: the accent tint here is DL-3.1's "interactive",
-   the same reading `.home-action--primary`'s solid fill already has on this
-   screen, and nothing on the board is ever marked active this way. It is
-   quieter than the primary action above it (a 10% wash, not a fill) and
-   louder than `.board-home__resume` below it, which is the order the board's
-   own actions come in. */
+/* The standing "Star on GitHub" row (2026-08-19, owner; raised 2026-10-20, owner:
+   "make the star button stand out"). A resting call to action, NOT a state
+   marker: the accent tint here is DL-3.1's "interactive", the same reading
+   `.home-action--primary`'s solid fill already has on this screen, and nothing
+   on the board is ever marked active this way. It stays below the primary
+   action (a 20% wash with a full-accent edge, not a fill) and above
+   `.board-home__resume`. DL-1.3 rules out a glow, so the lift comes from the
+   edge, the wash, the larger hit area and the heavier label. */
 .board-home__star {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin-top: 14px;
-  padding: 6px 12px;
-  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  margin-top: 18px;
+  padding: 8px 16px;
+  border: 1px solid var(--accent);
   border-radius: var(--radius-tab);
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
   color: var(--text-primary);
   font: inherit;
-  font-size: var(--type-meta);
-  font-weight: 590;
+  font-size: var(--type-body);
+  font-weight: 600;
   cursor: pointer;
   transition:
     background var(--duration) var(--ease),
     border-color var(--duration) var(--ease);
 }
 .board-home__star:hover:not(:disabled) {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  border-color: var(--text-primary);
+  background: color-mix(in srgb, var(--accent) 32%, transparent);
 }
 .board-home__star:focus-visible {
   outline: 2px solid var(--accent);

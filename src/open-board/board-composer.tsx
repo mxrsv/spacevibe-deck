@@ -181,6 +181,12 @@ export function BoardComposer(props: BoardComposerProps) {
       aria-busy={busy}
     >
       <div class="nt-board__content" ref={rootRef} onKeyDown={handleKeyDown}>
+        {/* The one thing Deck ever asks for. It leads the page (owner,
+            2026-10-20) because at the foot, below the recents, it was never
+            seen; it still stands on its own row rather than joining the
+            actions — starting a task is the work, this is not. */}
+        <GithubStarButton variant="board" disabled={busy} />
+
         {/* Launch reopens nothing on its own (2026-09-27); the previous
             session waits here instead, above the composer and quieter than
             it (DL-32.1), until it is reopened, dismissed or anything else
@@ -358,11 +364,6 @@ export function BoardComposer(props: BoardComposerProps) {
             </ul>
           </div>
         ) : null}
-
-        {/* The one thing Deck ever asks for — kept from `OpenBoardHome`, and
-            still on its own row rather than joining the actions: starting a
-            task is the work, this is not. */}
-        <GithubStarButton variant="board" disabled={busy} />
       </div>
     </main>
   );

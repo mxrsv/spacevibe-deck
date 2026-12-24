@@ -8,13 +8,19 @@
 .nt-agent-launcher {
   margin-top: 28px;
 }
-.nt-agent-launcher__destination {
+/* The folder choice is a short button, not a full-width bar (owner, 2026-10-20):
+   the box hugs the picker and the drop hint sits beside it. */
+.nt-agent-launcher__destination-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  gap: 4px 16px;
   margin-bottom: 18px;
-  padding: 12px 16px;
+}
+.nt-agent-launcher__destination {
+  min-width: 0;
+  max-width: 100%;
+  padding: 6px 16px;
   border-radius: var(--radius-surface);
   background: color-mix(in srgb, var(--chrome-1) 65%, var(--bg));
   box-shadow: inset 0 0 0 1px var(--hair);
@@ -180,7 +186,6 @@
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-/* Recents and the GitHub ask recede below the primary folder/agent choice. */
 .nt-board--agents .board-home__recents {
   width: 100%;
   margin-top: 26px;
@@ -189,24 +194,12 @@
   padding: 0 8px 8px;
   color: var(--text-muted);
 }
-.nt-board--agents .board-home__star {
-  padding: 4px 8px;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-  color: var(--text-faint);
-  font-size: var(--type-micro);
-  font-weight: 400;
-}
-.nt-board--agents .board-home__star-mark {
-  color: inherit;
-}
-.nt-board--agents .board-home__star:hover:not(:disabled) {
-  background: transparent;
-  color: var(--text-muted);
-}
-.nt-board--agents .board-home__star:hover .board-home__star-text {
-  text-decoration: underline;
+/* The GitHub ask is the one standing call to action (owner, 2026-10-20: it was
+   a faint 10px link at the foot and got missed). It keeps the full
+   button from `09-open-board.css`; only its place is set here: the first row
+   of the page, with the gap below it. It renders nothing once starred. */
+.nt-board .board-home__star {
+  margin: 0 0 24px;
 }
 .nt-board--folder-over .nt-agent-launcher__destination {
   background: var(--chrome-2);
@@ -228,11 +221,6 @@
   pointer-events: none;
 }
 @container (max-width: 440px) {
-  .nt-agent-launcher__destination {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 4px;
-  }
   .nt-board--agents .board-home__recents .row__meta {
     flex-wrap: wrap;
     gap: 3px 8px;

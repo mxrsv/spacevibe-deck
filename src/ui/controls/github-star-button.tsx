@@ -1,4 +1,4 @@
-import { GithubLogo, Star } from "@phosphor-icons/react";
+import { Star } from "@phosphor-icons/react";
 import { useSignal, useSignalEffect } from "@preact/signals";
 import {
   ensureGithubStarChecked,
@@ -13,8 +13,8 @@ export interface GithubStarButtonProps {
   /**
    * `board` is the Open Board's standing call to action — a row of its own
    * under the primary actions. `header` is the Settings header's control,
-   * shaped exactly like `Back` beside it because DL-3.7 keeps that whole
-   * surface achromatic.
+   * shaped like `Back` beside it, but the one control on that achromatic
+   * surface (DL-3.7) that carries `--accent`.
    */
   readonly variant: GithubStarVariant;
   readonly disabled?: boolean;
@@ -68,7 +68,7 @@ export function GithubStarButton({ variant, disabled }: GithubStarButtonProps) {
         disabled={inert}
         onClick={() => void handleClick()}
       >
-        <DeckIcon icon={GithubLogo} size={ROW_ICON} />
+        <DeckIcon icon={Star} size={ROW_ICON} class="settings-screen__star-mark" />
         {busy.value ? "Starring…" : "Star on GitHub"}
       </button>
     );

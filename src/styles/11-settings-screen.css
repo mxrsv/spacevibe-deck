@@ -188,21 +188,22 @@
    borrows `.settings-screen__back`'s shape deliberately: the two are one
    leading cluster, and the header is not a split row — the traffic lights own
    the far left and a lone control on the far right would read as a close.
-   Achromatic (DL-3.7), so the ask carries no hue of its own on this surface;
-   `--text-primary` at rest is the whole emphasis it gets, one step above the
-   muted `Back` next to it. */
+   Since 2026-10-20 (owner: make it stand out) it is the one control here that
+   carries `--accent`, the same interactive tint the board's star row uses; the
+   rest of the screen stays achromatic (DL-3.7). */
 .settings-screen__star {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   margin-right: auto;
   padding: 4px 10px;
-  border: 1px solid var(--hair);
+  border: 1px solid var(--accent);
   border-radius: var(--radius-tab);
-  background: var(--state-hover-bg);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
   color: var(--text-primary);
   font-family: var(--ui-font);
   font-size: var(--type-meta);
+  font-weight: 600;
   cursor: pointer;
   /* DL-21.5: state changes ride the shared motion pair. */
   transition:
@@ -212,13 +213,17 @@
 }
 
 .settings-screen__star:hover {
-  border-color: var(--hair-strong);
-  background: var(--chrome-2);
+  border-color: var(--text-primary);
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
 .settings-screen__star:focus-visible {
-  outline: 2px solid var(--text-muted);
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
+}
+
+.settings-screen__star-mark {
+  color: var(--accent);
 }
 
 /* Two columns: the rail is fixed, the section area owns all scrolling

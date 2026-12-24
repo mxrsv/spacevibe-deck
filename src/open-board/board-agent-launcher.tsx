@@ -22,15 +22,17 @@ export function BoardAgentLauncher(props: BoardComposerProps) {
   ];
   return (
     <section class="nt-agent-launcher" aria-label="Choose an agent">
-      <div class="nt-agent-launcher__destination">
-        <WorkspacePicker
-          value={workspace}
-          paths={props.alive.map((recent) => recent.path)}
-          homeDir={props.homeDir}
-          disabled={busy}
-          onSelect={props.onSelectWorkspace}
-          onPickFolder={props.onPickFolder}
-        />
+      <div class="nt-agent-launcher__destination-row">
+        <div class="nt-agent-launcher__destination">
+          <WorkspacePicker
+            value={workspace}
+            paths={props.alive.map((recent) => recent.path)}
+            homeDir={props.homeDir}
+            disabled={busy}
+            onSelect={props.onSelectWorkspace}
+            onPickFolder={props.onPickFolder}
+          />
+        </div>
         {/* Only a host that resolves dropped paths promises the drop. */}
         {props.canDropFolder ? (
           <span class="nt-agent-launcher__hint">or drop a folder here</span>
