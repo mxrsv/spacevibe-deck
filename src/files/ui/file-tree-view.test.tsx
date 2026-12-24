@@ -10,6 +10,7 @@ import {
   setListing,
   setListingError,
   setRootExpanded,
+  surfaceFor,
   toggleDirectory,
 } from "../file-surface-store";
 import type { FileSurfaceController } from "../file-surface-controller";
@@ -22,6 +23,7 @@ function fakeController(overrides: Partial<FileSurfaceController> = {}): FileSur
   return {
     init: vi.fn(async () => {}),
     openFile: vi.fn(async () => {}),
+    openFileInBackground: vi.fn(async () => {}),
     activateFile: vi.fn(),
     toggleDirectory: vi.fn(),
     toggleRoot: vi.fn(),
@@ -628,5 +630,128 @@ describe("the root row's action cluster (DL-19.9)", () => {
       parent: `${WS}/src`,
       kind: "file",
     });
+  });
+});
+
+describe("the Show hidden files toggle (DL-19.9)", () => {
+  const SEEDED: DirEntry[] = [
+    { name: ".env", path: `${WS}/.env`, directory: false, outOfRoot: false },
+    { name: ".git", path: `${WS}/.git`, directory: true, outOfRoot: false },
+    { name: "src", path: `${WS}/src`, directory: true, outOfRoot: false },
+  ];
+  const toggle = (): HTMLButtonElement =>
+    host.querySelector<HTMLButtonElement>('[aria-label="Show hidden files"]')!;
+  const names = (): (string | null | undefined)[] =>
+    rows().map((row) => row.querySelector(".file-tree__name")?.textContent);
+
+  it("lists dot-entries when on and hides them again when off, never .git", async () => {
+    await mountTree(fakeController(), { listing: SEEDED });
+    expect(names()).toEqual(["r", "src"]);
+
+    act(() => toggle().click());
+    await frame();
+    expect(surfaceFor(WS).showHidden).toBe(true);
+    expect(toggle().getAttribute("aria-pressed")).toBe("true");
+    // `.git` stays out: the fixed exclusion list beats the filter.
+    expect(names()).toEqual(["r", "src", ".env"]);
+
+    act(() => toggle().click());
+    await frame();
+    expect(surfaceFor(WS).showHidden).toBe(false);
+    expect(toggle().getAttribute("aria-pressed")).toBe("false");
+    expect(names()).toEqual(["r", "src"]);
+  });
+
+  it("restates the watch scope once per flip through refreshTree", async () => {
+    const controller = fakeController();
+    await mountTree(controller, { listing: SEEDED });
+
+    act(() => toggle().click());
+    expect(controller.refreshTree).toHaveBeenCalledTimes(1);
+    expect(controller.refreshTree).toHaveBeenCalledWith(WS);
+    act(() => toggle().click());
+    expect(controller.refreshTree).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not toggle the root on Enter, and flips the filter once", async () => {
+    const controller = fakeController();
+    await mountTree(controller, { listing: SEEDED });
+
+    act(() => {
+      toggle().focus();
+      toggle().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      // A real Enter on a button also fires its click.
+      toggle().click();
+    });
+
+    expect(controller.toggleRoot).not.toHaveBeenCalled();
+    expect(surfaceFor(WS).showHidden).toBe(true);
+    expect(controller.refreshTree).toHaveBeenCalledTimes(1);
+  });
+
+  it("is present when the host cannot create", async () => {
+    await mountTree(fakeController(), { listing: SEEDED, canCreate: false });
+
+    expect(toggle()).not.toBeNull();
+    expect(host.querySelector('[aria-label="New file"]')).toBeNull();
+  });
+});
+
+describe("the Show ignored files toggle (IGN13, IGN14)", () => {
+  const SEEDED: DirEntry[] = [
+    { name: "coverage", path: `${WS}/coverage`, directory: true, outOfRoot: false },
+    { name: "src", path: `${WS}/src`, directory: true, outOfRoot: false },
+    { name: ".env", path: `${WS}/.env`, directory: false, outOfRoot: false },
+  ];
+  const toggle = (): HTMLButtonElement =>
+    host.querySelector<HTMLButtonElement>('[aria-label="Show ignored files"]')!;
+  const names = (): (string | null | undefined)[] =>
+    rows().map((row) => row.querySelector(".file-tree__name")?.textContent);
+
+  async function mountWithVerdict(controller = fakeController()): Promise<void> {
+    await mountTree(controller, { listing: null });
+    act(() => setListing(WS, WS, SEEDED, new Set(["coverage", ".env"])));
+    await frame();
+  }
+
+  it("hides ignored entries, then shows them dimmed with a description", async () => {
+    await mountWithVerdict();
+    expect(names()).toEqual(["r", "src"]);
+
+    act(() => toggle().click());
+    await frame();
+    expect(surfaceFor(WS).showIgnored).toBe(true);
+    expect(toggle().getAttribute("aria-pressed")).toBe("true");
+    // .env is ignored AND hidden: it needs Show hidden files too (IGN12).
+    expect(names()).toEqual(["r", "coverage", "src"]);
+    const dimmed = rows().filter((row) => row.classList.contains("is-ignored"));
+    expect(dimmed.map((row) => row.getAttribute("aria-description"))).toEqual(["Ignored"]);
+    expect(rows()[2].getAttribute("aria-description")).toBeNull();
+  });
+
+  it("restates the watch scope through refreshTree on every flip", async () => {
+    const controller = fakeController();
+    await mountWithVerdict(controller);
+
+    act(() => toggle().click());
+    act(() => toggle().click());
+    expect(controller.refreshTree).toHaveBeenCalledTimes(2);
+    expect(controller.refreshTree).toHaveBeenCalledWith(WS);
+  });
+
+  it("does not toggle the root on Enter, and an ignored row keeps its handlers", async () => {
+    const controller = fakeController();
+    await mountWithVerdict(controller);
+    act(() => {
+      toggle().focus();
+      toggle().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      toggle().click();
+    });
+    await frame();
+    expect(controller.toggleRoot).not.toHaveBeenCalled();
+    expect(surfaceFor(WS).showIgnored).toBe(true);
+
+    act(() => rows()[1].click());
+    expect(controller.toggleDirectory).toHaveBeenCalledWith(WS, `${WS}/coverage`);
   });
 });

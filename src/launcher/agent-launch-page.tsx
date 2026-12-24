@@ -1,43 +1,62 @@
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
-import { ArrowLeft, Columns, Gear } from "@phosphor-icons/react";
+import { Alert02Icon } from "@hugeicons/core-free-icons";
 import type { AgentOption } from "../lib/agent-catalog";
-import type { QuickAgentChoice } from "../settings/quick-agent-choices";
-import type { AgentLaunchTarget } from "../terminal/agent-launch-target";
-import { AgentLaunchCards } from "./agent-launch-cards";
-import { QuickAgentEditor } from "./quick-agent-editor";
-import { DeckIcon } from "../ui/controls/deck-icon";
+import type { LaunchCommandChoices } from "../lib/launch-command";
+import { tildify } from "../lib/process-info";
+import type { AgentLaunchTarget, LaunchCommandOverride } from "../terminal/agent-launch-target";
+import { AgentLaunchCards, type CardPreview, type CardPreviewSource } from "./agent-launch-cards";
+import { eventInOpenLaunchPopover } from "./agent-launch-page-store";
+import { AgentLaunchContext, type AgentLaunchContextProps } from "./agent-launch-context";
+import { LaunchCommandPreview } from "./launch-command-preview";
+import { DeckIcon, GLYPH_ROW } from "../ui/controls/deck-icon";
 import "./agent-launch-page.css";
+import { BACK_GLYPH } from "../ui/blocks/back-glyph";
 
 export interface AgentLaunchPageProps {
   readonly target: AgentLaunchTarget;
+  /** The context row: workspace, checkout and placement chip (DL-32.6). */
+  readonly contextRow: AgentLaunchContextProps;
   readonly agents: readonly AgentOption[];
+  /**
+   * Each installed agent's launch commands, from the app's settings: the page
+   * never reads settings itself. Keyed by agent id; the Terminal card has none.
+   */
+  readonly commands: Readonly<Record<string, LaunchCommandChoices>>;
   readonly resolved: boolean;
   readonly pending: boolean;
+  /** Why the last launch failed before its pane existed; null when it did not. */
   readonly error: string | null;
+  /** Repeats the failed launch: the same agent, placement and profile pick. */
+  readonly onRetry: () => void;
   readonly active?: boolean;
-  readonly onRun: (agentId: string) => void;
+  /** The override is set only while the agent's profile pick differs from its default. */
+  readonly onRun: (agentId: string, override?: LaunchCommandOverride) => void;
   /**
    * Run in a space of its own. Offered only when the target is a split — a
    * folder with no tab starts one anyway, so there is nothing to choose.
    */
-  readonly onRunInNewSpace?: (agentId: string) => void;
-  /**
-   * Every agent with its pinned state, and the toggle that writes it. Offered
-   * together: the grid ends with `Add agent`, which opens the editor.
-   */
-  readonly choices?: readonly QuickAgentChoice[];
-  readonly onToggleChoice?: (agentId: string) => void;
+  readonly onRunInNewSpace?: (agentId: string, override?: LaunchCommandOverride) => void;
   readonly onBack: () => void;
   readonly onSettings: () => void;
 }
 
+const PREVIEW_ID = "agent-launch-preview";
+
 /** DL-32.6: a transient stage page; no dialog, tab slot or PTY ownership. */
 export function AgentLaunchPage(props: AgentLaunchPageProps) {
   const root = useRef<HTMLElement>(null);
-  const [editing, setEditing] = useState(false);
   const active = props.active !== false;
-  const { choices, onToggleChoice } = props;
-  const canEdit = choices !== undefined && onToggleChoice !== undefined;
+  // A pointer and keyboard focus can each rest on a card; the pointer is the
+  // more recent intent, so it wins while it is over one.
+  const [pointer, setPointer] = useState<CardPreview | null>(null);
+  const [focus, setFocus] = useState<CardPreview | null>(null);
+  const preview = pointer ?? focus;
+  const onPreview = (source: CardPreviewSource, next: CardPreview | null): void =>
+    source === "pointer" ? setPointer(next) : setFocus(next);
+  const { context, homeDir } = props.contextRow;
+  const activeCommand = (agentId: string): string | null =>
+    props.commands[agentId]?.default ?? null;
+  const newSpace = props.target.kind === "split" ? props.onRunInNewSpace : undefined;
   useLayoutEffect(() => {
     if (!active) return;
     const control = root.current?.querySelector<HTMLElement>(
@@ -45,11 +64,6 @@ export function AgentLaunchPage(props: AgentLaunchPageProps) {
     );
     (control ?? root.current)?.focus();
   }, [active, props.resolved]);
-  const folder =
-    props.target.workspacePath
-      .replace(/[\\/]+$/, "")
-      .split(/[\\/]/)
-      .pop() || props.target.workspacePath;
   return (
     <section
       class="agent-launch-page"
@@ -57,42 +71,35 @@ export function AgentLaunchPage(props: AgentLaunchPageProps) {
       tabIndex={-1}
       aria-label="Quick agent launcher"
       onKeyDownCapture={(event) => {
-        if (active && event.key === "Escape" && !event.isComposing) {
+        // An open popover answers its own Escape before the page does.
+        if (
+          active &&
+          event.key === "Escape" &&
+          !event.isComposing &&
+          !eventInOpenLaunchPopover(event.target)
+        ) {
           event.preventDefault();
           event.stopPropagation();
-          if (editing) {
-            setEditing(false);
-            root.current?.querySelector<HTMLElement>("[data-launch-add]")?.focus();
-          } else {
-            props.onBack();
-          }
+          props.onBack();
         }
       }}
     >
       <div class="agent-launch-page__inner">
-        <button class="agent-launch-page__back" onClick={props.onBack}>
-          <DeckIcon icon={ArrowLeft} size={15} /> Back <kbd>Esc</kbd>
+        <button class="sbtn sbtn--lead agent-launch-page__back" onClick={props.onBack}>
+          <DeckIcon icon={BACK_GLYPH} size={GLYPH_ROW} /> Back <kbd>Esc</kbd>
         </button>
-        <header class="agent-launch-page__heading">
-          <span class="agent-launch-page__eyebrow">QUICK LAUNCH</span>
-          <h1>A little more horsepower.</h1>
-          <p>Pick an agent. Keep building, side by side.</p>
-        </header>
-        <div class="agent-launch-page__destination">
-          <span title={props.target.workspacePath}>{folder}</span>
-          {/* With a tab to split the buttons say what each press does, so the
-              row would only repeat them; without one it names the one outcome
-              (RAIL4): a first tab, or a space beside the folder's others when
-              the focused pane is in another checkout. */}
-          {props.target.kind !== "split" && (
-            <span title={props.target.workspacePath}>
-              <DeckIcon icon={Columns} size={14} />
-              {props.target.kind === "new-space" ? "New space" : "New tab"}
-            </span>
-          )}
-        </div>
+        <AgentLaunchContext {...props.contextRow} />
+        {props.error ? (
+          <div class="agent-launch-page__notice" role="alert">
+            <DeckIcon icon={Alert02Icon} size={GLYPH_ROW} />
+            <span class="agent-launch-page__notice-text">{props.error}</span>
+            <button type="button" disabled={props.pending} onClick={props.onRetry}>
+              Retry
+            </button>
+          </div>
+        ) : null}
         {!props.resolved ? <p role="status">Looking for installed agents…</p> : null}
-        {props.resolved && props.agents.length === 0 ? (
+        {props.resolved && props.agents.every((agent) => agent.missing) ? (
           <div class="agent-launch-page__empty">
             <p>No quick agents available.</p>
             <button data-launch-primary onClick={props.onSettings}>
@@ -103,30 +110,21 @@ export function AgentLaunchPage(props: AgentLaunchPageProps) {
         <AgentLaunchCards
           agents={props.agents}
           pending={props.pending}
-          onRun={props.onRun}
-          onRunInNewSpace={props.target.kind === "split" ? props.onRunInNewSpace : undefined}
-          onEditAgents={canEdit ? () => setEditing((open) => !open) : undefined}
-          editing={editing}
+          onRun={(agentId) => props.onRun(agentId)}
+          onRunInNewSpace={newSpace && ((agentId) => newSpace(agentId))}
+          preview={{ describedBy: PREVIEW_ID, shown: preview, onPreview }}
+          terminal
         />
-        {canEdit && editing ? (
-          <QuickAgentEditor choices={choices} onToggle={onToggleChoice} />
-        ) : null}
+        {/* The preview line pins to the page's bottom edge, so it stays the last child. */}
         {props.pending ? <p role="status">Opening agent…</p> : null}
-        {props.error ? (
-          <p class="agent-launch-page__error" role="alert">
-            {props.error}
-          </p>
-        ) : null}
-        <footer class="agent-launch-page__footer">
-          <span>Your terminal is still running.</span>
-          <button
-            onClick={props.onSettings}
-            aria-label="Choose quick agents"
-            title="Choose quick agents"
-          >
-            <DeckIcon icon={Gear} size={15} />
-          </button>
-        </footer>
+        <LaunchCommandPreview
+          id={PREVIEW_ID}
+          subject={preview}
+          commandFor={activeCommand}
+          folder={tildify(context.checkoutPath, homeDir)}
+          folderPath={context.checkoutPath}
+          placement={context.chip}
+        ></LaunchCommandPreview>
       </div>
     </section>
   );

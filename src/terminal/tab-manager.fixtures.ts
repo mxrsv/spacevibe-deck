@@ -118,6 +118,8 @@ export function fakePane(
 
 /** An attention signal a real pane would emit — the tracker adds `observedAt`. */
 export type EmitSignal = (id: number, signal: PaneAttentionSignal) => void;
+/** Escape or Ctrl+C reaching a pane, the way `pane.ts` reports it. */
+export type EmitInterruptKey = (id: number) => void;
 /** Simulates a real focusin/mousedown/keyboard-driven focus landing on a pane. */
 export type FocusPaneDirectly = (id: number) => void;
 
@@ -139,6 +141,7 @@ export function wire(
 ): {
   tm: TabManager;
   emitSignal: EmitSignal;
+  emitInterruptKey: EmitInterruptKey;
   focusPaneDirectly: FocusPaneDirectly;
 } {
   const host = document.createElement("div");
@@ -154,15 +157,24 @@ export function wire(
   // `promptStaging` defaults to TRUE here and FALSE in production
   // (`TASK_PROMPT_STAGING_ENABLED`), so the delivery path keeps its coverage
   // while the shipped surfaces hide it — the `deliverGrab(…, pasteDisabled)`
-  // precedent. `extraDeps` comes last, so a test can still pass false.
-  const tm = createTabManager(host, pty, { createPane, promptStaging: true, ...extraDeps });
+  // precedent. `extraDeps` comes last, so a test can still pass false, and a test
+  // that cares which workspace ⌘T reports passes its own `onOpenTaskLauncher`.
+  const tm = createTabManager(host, pty, {
+    createPane,
+    promptStaging: true,
+    onOpenTaskLauncher: vi.fn<(workspacePath: string | null) => void>(),
+    ...extraDeps,
+  });
   const emitSignal: EmitSignal = (id, signal) => {
     eventsById.get(id)?.onAttentionSignal?.(id, signal);
+  };
+  const emitInterruptKey: EmitInterruptKey = (id) => {
+    eventsById.get(id)?.onInterruptKey?.(id);
   };
   const focusPaneDirectly: FocusPaneDirectly = (id) => {
     panesById.get(id)?.focus();
   };
-  return { tm, emitSignal, focusPaneDirectly };
+  return { tm, emitSignal, emitInterruptKey, focusPaneDirectly };
 }
 
 export function setup(options: {
@@ -177,6 +189,7 @@ export function setup(options: {
   tm: TabManager;
   pty: ReturnType<typeof createMemoryPtyClient>;
   emitSignal: EmitSignal;
+  emitInterruptKey: EmitInterruptKey;
   focusPaneDirectly: FocusPaneDirectly;
 } {
   const pty = createMemoryPtyClient({
@@ -184,8 +197,12 @@ export function setup(options: {
     infos: options.infos,
     ...(options.dirs !== undefined ? { dirs: options.dirs } : {}),
   });
-  const { tm, emitSignal, focusPaneDirectly } = wire(pty, options.deps, options.paneOverrides);
-  return { tm, pty, emitSignal, focusPaneDirectly };
+  const { tm, emitSignal, emitInterruptKey, focusPaneDirectly } = wire(
+    pty,
+    options.deps,
+    options.paneOverrides,
+  );
+  return { tm, pty, emitSignal, emitInterruptKey, focusPaneDirectly };
 }
 
 /**
@@ -201,6 +218,7 @@ export function setupControllable(
   tm: TabManager;
   pty: ReturnType<typeof createMemoryPtyClient>;
   emitSignal: EmitSignal;
+  emitInterruptKey: EmitInterruptKey;
 } {
   const base = createMemoryPtyClient({ nextId: 1 });
   const pty = {
@@ -212,8 +230,8 @@ export function setupControllable(
       });
     },
   };
-  const { tm, emitSignal } = wire(pty, deps);
-  return { tm, pty, emitSignal };
+  const { tm, emitSignal, emitInterruptKey } = wire(pty, deps);
+  return { tm, pty, emitSignal, emitInterruptKey };
 }
 
 export function flush(): Promise<void> {
@@ -221,10 +239,9 @@ export function flush(): Promise<void> {
 }
 
 /**
- * Fake `AgentNotifier` — records every `maybeNotify` call verbatim instead
- * of applying the real enabled/focus/dedupe policy, so a test can assert
- * exactly what TabManager routed through the Task 23 choke point without
- * that policy masking it (and without ever touching the real Tauri API).
+ * Fake `AgentNotifier` — records latch transitions after the production
+ * kind-based dedupe, while leaving enabled/focus/revision policy out of the
+ * test and never touching the real Tauri API.
  */
 export function fakeNotifierSpy(): {
   notifier: AgentNotifier;
@@ -232,8 +249,19 @@ export function fakeNotifierSpy(): {
   prune: ReturnType<typeof vi.fn<(live: readonly number[]) => void>>;
 } {
   const maybeNotify = vi.fn<(n: AttentionNotification) => void>();
-  const prune = vi.fn<(live: readonly number[]) => void>();
-  return { notifier: { maybeNotify, prune }, maybeNotify, prune };
+  const lastAttentionKind = new Map<number, AttentionNotification["kind"]>();
+  const notifyLatchTransition = vi.fn<(n: AttentionNotification) => void>((n) => {
+    const previous = lastAttentionKind.get(n.paneId) ?? "none";
+    lastAttentionKind.set(n.paneId, n.kind);
+    if (n.kind !== "none" && n.kind !== previous) maybeNotify(n);
+  });
+  const prune = vi.fn<(live: readonly number[]) => void>((live) => {
+    const keep = new Set(live);
+    for (const paneId of lastAttentionKind.keys()) {
+      if (!keep.has(paneId)) lastAttentionKind.delete(paneId);
+    }
+  });
+  return { notifier: { maybeNotify, notifyLatchTransition, prune }, maybeNotify, prune };
 }
 
 // init() installs the file-drop listener, which reaches into the Tauri window

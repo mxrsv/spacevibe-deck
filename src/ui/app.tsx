@@ -1,26 +1,45 @@
+import { createMenuActionHandler } from "../terminal/action-availability";
 import { AgentLaunchPage } from "../launcher/agent-launch-page";
+import { installStageLauncherCloseGuard } from "../launcher/stage-launcher-close-guard";
+import { launcherWorktreeRequest } from "../launcher/stage-launcher-worktree-request";
+import { stageLauncherEnabled } from "../launcher/stage-launcher-enabled";
+import { RepoConfigShell } from "../repo-config/repo-config-shell";
+import { StageLauncherBar } from "../launcher/stage-launcher-bar";
+import { StageLauncherForm } from "../launcher/stage-launcher-form";
+import {
+  createStageLauncherActions,
+  missingPaths,
+  settleLaunchMany,
+  startFreshInWorkspace,
+} from "../launcher/stage-launcher-actions";
+import { cloneFinished, dropIntoStageLauncher } from "../launcher/stage-launcher-flows";
+import { closeStageForm, openStageForm, stageForm } from "../launcher/stage-launcher-form-store";
+import { stageBarMode } from "../launcher/stage-launcher-props";
+import { addFolderToRail, rememberOnRail } from "./rail-add-folder";
+import { requestWorktreeForm } from "./project-rail/project-rail-worktree-request";
+import type { AgentLaunchContextProps } from "../launcher/agent-launch-context";
+import {
+  TERMINAL_LAUNCH_ID,
+  type AgentLaunchPlacement,
+  type AgentLaunchTarget,
+} from "../terminal/agent-launch-target";
 import { agentLaunchPage, agentLaunchPageAvailable } from "../launcher/agent-launch-page-store";
+import { createAgentInstallHost } from "../launcher/agent-install-host";
+import { registerAgentInstallHost } from "../launcher/agent-install-store";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
+import { installAttentionBadgeSync } from "./attention/attention-badge-sync";
+import { installNotificationActivation } from "./attention/notification-activation";
 import { useSignal, useSignalEffect } from "@preact/signals";
-import { quickAgentChoices, toggleQuickAgent } from "../settings/quick-agent-choices";
-import { quickAgentOptions } from "../settings/quick-agents";
-import { activeCategory } from "./settings/active-category-store";
+import { launchPageAgents, quickAgentOptions } from "../settings/quick-agents";
+import { openSettingsAt } from "./settings/settings-focus-store";
 import { listen, type UnlistenFn } from "../host/bridge";
 import { getCurrentWindow, currentWindowLabel } from "../host/window-host";
-import { ask, message } from "../host/dialog-host";
+import { ask, message, open as openDialog } from "../host/dialog-host";
 import { installQuitGuard } from "../lib/quit-guard";
-import {
-  confirmClose,
-  QUIT_COPY,
-  UPDATE_COPY,
-  WINDOW_CLOSE_COPY,
-  type ConfirmCopy,
-} from "../terminal/close-guard";
+import { QUIT_COPY, WINDOW_CLOSE_COPY, type ConfirmCopy } from "../terminal/close-guard";
 import {
   flushSettingsSave,
   initSettings,
-  openDockTab,
-  revealDockTab,
   settings,
   settingsLoadState,
   updateSettings,
@@ -29,7 +48,7 @@ import { defaultPtyClient } from "../terminal/pty-client";
 import {
   agentsProbed,
   detectedAgents,
-  ensureAgentsDetected,
+  primeAgentsDetected,
 } from "../terminal/agent-detection-store";
 import type { BootMode } from "../terminal/transfer-client";
 import { applyThemeVars } from "../lib/theme-vars";
@@ -37,12 +56,19 @@ import { BUILT_IN_PRESET, type Preset } from "../lib/preset-schema";
 import { resolveInheritedCwds } from "../terminal/tab-materialize";
 import type { DockTab } from "../settings/settings-schema";
 import { agentOptions, agentProcessMatchers, probeNames } from "../lib/agent-catalog";
-import { resolveTheme } from "../settings/themes";
+import { activeTheme } from "../settings/themes";
+import { textFontSize } from "../settings/gui-zoom";
 import { isShortcutAction } from "../terminal/keymap";
 import { createTabManager, type TabManager } from "../terminal/tab-manager";
 import { activeTabIndex, tabViews } from "../terminal/tabs-store";
+import { startUsagePolling, stopUsagePolling } from "../usage/usage-store";
 import { presetsData, savePreset } from "../presets/presets-store";
-import { recordWorkspaceOpen, removeWorkspaceRecents } from "../open-board/workspaces-store";
+import {
+  recordWorkspaceOpen,
+  removeWorkspaceRecents,
+  shownWorkspaces,
+  workspacesData,
+} from "../open-board/workspaces-store";
 import {
   agentQuickPickerOpen,
   boardOpen,
@@ -53,9 +79,11 @@ import {
   promptsOpen,
   railCardMenuOpen,
   railKeyboardMenuFor,
+  reportChromeMessage,
   reportPersistError,
   saveDialogOpen,
   settingsOpen,
+  usageOpen,
 } from "../chrome/events";
 import { decideLinkTarget, externalAppLabel, resolveExternalApp } from "../lib/link-target";
 import {
@@ -71,20 +99,22 @@ import {
   openInApp,
   workspaceForPath,
 } from "../host/external-apps-host";
-import { MigrationBanner } from "./migration-banner";
-import { isTauriHost, shouldShowNotice } from "../updater/migration-notice";
 import { UsageConsentModal } from "./usage-consent-modal";
 import { ensureTelemetryStateLoaded, usageConsentOpen } from "../telemetry/consent-store";
 import { installUsageCounterEffects } from "../telemetry/usage-counters";
 import { OpenBoard } from "../open-board/open-board";
+import { WorkspaceDrop } from "./workspace-drop";
 import {
   clearDraft,
-  closeQuickLaunch,
   newTaskDraft,
-  quickLaunchOpen,
+  selectDraftWorkspace,
   taskDraftTouched,
 } from "../launcher/launcher-store";
-import { agentLaunchCommand } from "../lib/launch-command";
+import {
+  agentLaunchCommand,
+  agentLaunchCommandChoices,
+  type LaunchCommandChoices,
+} from "../lib/launch-command";
 import type { NewTaskDraft } from "../launcher/new-task-draft";
 import { composeLaunchCommand } from "../launcher/compose-launch-command";
 import { mergeRuntimeDefaults, runtimeFor } from "../launcher/runtime-catalog";
@@ -96,7 +126,8 @@ import {
   type LaunchTaskResult,
 } from "../terminal/task-prompt-send";
 import type { SessionEntry } from "../lib/session-history";
-import { resumeSession } from "../sessions/resume-session";
+import { resumeRememberedPane, resumeSession } from "../sessions/resume-session";
+import { resumeLookup } from "../host/resume-host";
 import { installRecentActivitySync } from "../sessions/recent-activity-sync";
 import { deadProjects, refreshSessions, sessionsSupported } from "../sessions/sessions-store";
 import { PresetEditor } from "../presets/preset-editor";
@@ -111,8 +142,8 @@ import {
   browserOpen,
   browserSurfaceActive,
   closeBrowser,
-  deactivateBrowserSurface,
   initBrowserBridge,
+  openBrowserAt,
 } from "../browser/browser-store";
 import { installSessionTailSync } from "../terminal/session-tail-store";
 import {
@@ -124,7 +155,11 @@ import { useMissionControl } from "./mission-control/use-mission-control";
 import { currentProjectSpaceOrder } from "./spaces/space-order";
 import { autoSpaceName, folderName } from "./spaces/space-model";
 import { missionControlOpen } from "./mission-control/mission-control-store";
-import { composeSurfaceStrip, takeStageForSurface } from "./stage-surface-strip";
+import {
+  composeSurfaceStrip,
+  takeStageForOpenedPage,
+  takeStageForSurface,
+} from "./stage-surface-strip";
 import {
   agentBoardOpen,
   agentBoardSurfaceActive,
@@ -147,6 +182,7 @@ import { defaultPromptAssetsClient } from "../prompts/prompt-assets-client";
 import { TabBar } from "./tab-bar";
 import { DeckToolbar, MISSION_CONTROL_BUTTON_HIDDEN } from "./toolbar/deck-toolbar";
 import { AttentionStripChip } from "./attention/attention-strip-chip";
+import { DevServersStripChip } from "./dev-servers/dev-servers-strip-chip";
 // The sidebar slot's occupant. `RepositoryRail` and `WorkspaceSidebar` are
 // deliberately still in the tree with their tests: each successive rail keeps
 // its predecessor's callback contract, so swapping back is this one import and
@@ -157,21 +193,30 @@ import { AttentionStripChip } from "./attention/attention-strip-chip";
 // prop to `requestAttentionFocus`.
 import { AgentRail } from "./agent-rail";
 import { CardActionsMenu, type CardActions } from "./worktree-card-menus";
-import { subjectForWorkspace } from "./agent-rail-model";
+import { buildAgentRail, subjectForWorkspace } from "./agent-rail-model";
+import { buildLaunchContext } from "../launcher/agent-launch-context-model";
 import { ensureRepositoriesScanned, repositoryScans } from "../repositories/repositories-store";
 import { StatusBar } from "./status-bar";
-import { SettingsScreen } from "./settings/settings-screen";
+import { SettingsSurface } from "./command-settings/settings-surface";
 import { UsageDockTab } from "./usage/usage-dock-tab";
+import { UsagePage } from "./usage/usage-page";
 import { runAttentionFocus } from "./attention-focus-coordinator";
 import { getDesktopEnvironment } from "../lib/platform";
 import { createUpdateController, type UpdateController } from "../updater/update-controller";
 import { activeUpdateController } from "../updater/active-update-controller";
-import { loadAppVersion } from "../updater/app-version";
+import { appVersion, loadAppVersion } from "../updater/app-version";
+import { feedbackUrl, SEND_FEEDBACK_ACTION } from "../lib/feedback-url";
+import { available as cloneHostAvailable } from "../host/clone-host";
+import {
+  cloneFormRequest,
+  getCloneController,
+  pendingCloneSelection,
+} from "../open-board/clone-session";
 import { UpdateAction } from "../updater/update-action";
-// Host-agnostic by construction: it answers the Electron host, delegates to
-// `tauri-updater-adapter.ts` under Tauri, and fails soft in a browser preview.
+// It answers the Electron host and fails soft in a browser preview.
 import {
   checkForUpdate,
+  confirmUpdateInstall,
   relaunchDeck,
   reportUpdateError,
 } from "../updater/electron-updater-adapter";
@@ -182,9 +227,7 @@ import { isUpdateMenuAction, runUpdateMenuAction } from "../updater/update-menu-
 import { defaultLinkClient } from "../terminal/link-client";
 import { buildOpenEditorRequest } from "../lib/editor-command";
 import {
-  activeFileTab,
   activeWorkspace,
-  dirtyPaths,
   dockCollapseArmed,
   dockWidthLive,
   setActiveWorkspace,
@@ -194,39 +237,69 @@ import {
   type FileSurfaceController,
 } from "../files/file-surface-controller";
 import { ExplorerTab } from "../files/ui/explorer-tab";
+import { DiffColumn } from "../files/ui/diff-column";
+import { diffColumnFolded, diffColumnInset } from "../files/changes/diff-layout";
+import { closeDiffColumn } from "../files/changes/diff-column-focus";
 import { CreateEntryDialog } from "../files/ui/create-entry-dialog";
 import { available as fileCreateAvailable } from "../host/file-create-host";
+import { available as gitChangesAvailable } from "../host/git-changes-host";
+import { installChangesTriggers } from "../files/changes/changes-controller";
 import { SessionsDockTab } from "./sessions/sessions-dock-tab";
 import { RailAgentLimits } from "./usage/agent-usage-summary";
+import { projectRailEnabled } from "./project-rail/project-rail-enabled";
 import { DockPanel } from "./dock/dock-panel";
-import { SidebarActions } from "./sidebar-actions";
+import { AgentDock } from "./agent-dock/agent-dock";
+import { DockFileBody } from "./agent-dock/dock-file-body";
+import { DockFileTree } from "./agent-dock/dock-file-tree";
+import { agentDockEnabled, dockStageWidth } from "./agent-dock/agent-dock-layout";
+import { selectDockFile } from "./agent-dock/agent-dock-state";
+import { dockShows, openDockTab, revealDockTab } from "./agent-dock/dock-reveal";
+import { DockChanges } from "./agent-dock/dock-changes";
+import { DockHistory } from "./agent-dock/dock-history";
+import { DockUsage } from "./agent-dock/dock-usage";
+import { changedFileCount, DockChangesWatch } from "./agent-dock/dock-changes-watch";
+import { DockSlot } from "./agent-dock/dock-slot";
+import { SidebarActions, type SidebarActionsProps } from "./sidebar-actions";
 import { DockToggle } from "./dock/dock-toggle";
 import { useDockPresence } from "./dock/dock-presence";
 import { useTitleBarOverlaySync } from "./title-bar-overlay-sync";
 import { availableDockTabs, resolveDockTab } from "./dock/dock-tab-registry";
-import { StageSurface } from "../files/ui/stage-surface";
-import { TabStrip } from "./tab-strip";
+import {
+  applyShellFrame,
+  STAGE_FLUSH_CLASS,
+  shellStageEnabled,
+  stageAttentionPillEnabled,
+} from "./shell-stage";
+import { StageAttentionPill } from "./project-rail/project-rail-attention-pill";
+import { TabStrip, type TabStripProps } from "./tab-strip";
 import { sidebarCollapseArmed, sidebarWidthLive } from "./sidebar-grip";
 import { applySidebarShell } from "./sidebar-shell";
 import { SidebarFrameActions, SidebarToggle } from "./sidebar-toggle";
+import type { NewPaneDropDeps } from "./new-pane-drag";
 import {
   clearWindowRecord,
   flushSessionJournal,
   initSessionJournal,
-  resumeSessionJournal,
-  sessionArchive,
+  readWindowRecords,
   suspendSessionJournal,
 } from "../terminal/session-journal";
-import { readLastSession, resumeWorkspace } from "../terminal/session-restore";
+import {
+  forget as forgetRememberedPane,
+  remove as removeRememberedPane,
+  rememberedPanes,
+} from "../terminal/remembered-panes";
+import { seedRememberedPanes, shouldHoldRecord } from "./project-rail/remembered-boot";
+import { createRememberedPress, freshLaunchRequest } from "./project-rail/remembered-press";
+import { readLastSession } from "../terminal/session-restore";
 import { lastSession, summarizeLastSession } from "../terminal/last-session-store";
 import type { WindowRecord } from "../lib/session-schema";
 import { discardLastSession, reopenLastSession } from "./last-session-actions";
-import { worktreeForPath } from "../repositories/repository-model";
 import { DesktopChrome } from "./desktop-chrome";
+import { AttentionSwitcher, BrowserSideSlot, DockSections, HunkQueue } from "./shell-mounts";
 import {
-  archivedWorkspaceResumeAvailable,
   boardClosesAfterResume,
   bootOpensTheBoard,
+  bootRaisesTheBoard,
   agentBoardClosesWithLastTab,
   browserPanelObscured,
   startSurfaceFollowsBoardClose,
@@ -244,7 +317,13 @@ import {
   workspaceOrphanedByClose,
   workspacesOrphanedByClose,
 } from "./app-policy";
-import { railResumeDeps, restoreDeps } from "./app-restore-deps";
+import { restoreDeps, resumeArchivedWorktree } from "./app-restore-deps";
+
+/** How a launcher request opens. */
+interface LaunchOpenOptions {
+  /** The tab strip's `+`: a run that could split starts at New space (LBX-6). */
+  readonly newSpace?: boolean;
+}
 
 interface TaskLaunchAttempt {
   readonly tabKey: number;
@@ -254,6 +333,18 @@ interface TaskLaunchAttempt {
   readonly modelId: NewTaskDraft["modelId"];
   readonly reasoningEffort: NewTaskDraft["reasoningEffort"];
   readonly outcome: LaunchTaskOutcome;
+}
+
+/**
+ * Whether the dock and a docked diff column are under the open usage page.
+ * They stay mounted so their state survives, but nobody can see them.
+ */
+function setUsageCoverInert(covered: boolean): void {
+  for (const element of document.querySelectorAll<HTMLElement>(
+    ".stage > .dock-panel, .stage > .diff-column",
+  )) {
+    element.inert = covered;
+  }
 }
 
 function attemptMatchesDraft(attempt: TaskLaunchAttempt, draft: NewTaskDraft): boolean {
@@ -269,14 +360,18 @@ function attemptMatchesDraft(attempt: TaskLaunchAttempt, draft: NewTaskDraft): b
 export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
   const stagesRef = useRef<HTMLDivElement>(null);
   const resumingWorkspacesRef = useRef<ReadonlySet<string>>(new Set());
-  // The migration notice's dismissal: window-scoped and UNPERSISTED per R5 and
-  // spec §5, so a relaunch brings it back. Two windows therefore dismiss twice
-  // — accepted, because a notice whose whole job is to be seen should err that
-  // way rather than the other.
-  const noticeDismissed = useSignal(false);
   const taskOperationPending = useSignal<LauncherPending | null>(null);
+  const workspaceDropChecking = useSignal(false);
+  const boardSelectionPending = useSignal(false);
+  /** The resident launcher's own project choice, while no request holds the target. */
+  const stageLauncherChoice = useSignal<string | null>(null);
+  /** A folder the launcher could not add, printed in the bar's failure line. */
+  const stageLauncherNotice = useSignal<string | null>(null);
+  /** Counts the rail's Worktree presses the command bar answers by entering new-worktree mode. */
+  const stageBarWorktreeRequest = useSignal(0);
+  /** True while a bar that is about to mount must start in new-worktree mode (LW-7). */
+  const stageBarOpensForWorktree = useSignal(false);
   const taskOperationFlight = useRef<Promise<LaunchTaskOutcome> | null>(null);
-  const quickLaunchNotice = useSignal<string | null>(null);
   const launchAttempt = useSignal<TaskLaunchAttempt | null>(null);
   const tabsRef = useRef<TabManager | null>(null);
   const updaterRef = useRef<UpdateController | null>(null);
@@ -286,13 +381,28 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
       // `syncViews` never runs for a file-only transition (spec §2.3's
       // seam) — this is how the file store tells `TabManager` to re-derive
       // the strip's status without either module knowing about the other.
-      beforeActivate: () => agentLaunchPage.close(),
-      canFocus: () => agentLaunchPage.request.value === null,
+      beforeActivate: () => {
+        agentLaunchPage.close();
+        // A folded diff column lies over the document panel, so the document
+        // about to take the keyboard would be one the user cannot see.
+        if (diffColumnFolded.value) closeDiffColumn();
+        if (!settings.value.dockOpen || settings.value.dockTab !== "explorer") {
+          updateSettings({ dockOpen: true, dockTab: "explorer" });
+        }
+        // The tabbed dock shows the document as a file tab; the Explorer tab (+) gives way to it.
+        if (agentDockEnabled()) selectDockFile();
+      },
+      canFocus: () =>
+        agentLaunchPage.request.value === null &&
+        settings.value.dockOpen &&
+        dockShows("explorer", settings.value.dockTab),
       onSurfacesChanged: () => tabsRef.current?.notifySurfacesChanged(),
     });
   }
   const fileController = fileControllerRef.current;
-  const agentPageOpen = agentLaunchPage.request.value !== null;
+  // A stage form (`stageLauncher`, LCH-8) covers the stage the way the page does.
+  const stageFormOpen = stageLauncherEnabled() && stageForm.value !== null;
+  const agentPageOpen = agentLaunchPage.request.value !== null || stageFormOpen;
   useLayoutEffect(() => {
     const covered = [
       ...document.querySelectorAll<HTMLElement>(".stage > .stage__tabs, .stage > .stage__surface"),
@@ -309,18 +419,7 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
     updaterRef.current = createUpdateController({
       platform: getDesktopEnvironment().platform,
       check: checkForUpdate,
-      confirmInstall: () => {
-        const manager = tabsRef.current;
-        // Installing an update is a FOURTH exit, which the quit/window-close/
-        // tab-close set did not count: `app_relaunch` calls `app.exit(0)` and
-        // never reaches `before-quit`, so main's dirty registry is never
-        // consulted on this path. The renderer therefore has to supply the
-        // unsaved-file list itself. It is empty until a file surface exists,
-        // and correct the moment one does.
-        return manager === null
-          ? Promise.resolve(false)
-          : confirmClose(manager.allPaneIds(), defaultPtyClient, UPDATE_COPY, dirtyPaths());
-      },
+      confirmInstall: confirmUpdateInstall,
       flush: flushSettingsSave,
       relaunch: relaunchDeck,
       report: (message, error) => {
@@ -337,6 +436,18 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
   const updater = updaterRef.current;
 
   /**
+   * What the rail's pane-exact destinations clear before they focus a pane: the
+   * agent launch page and the usage details page. The latter leaves the rail
+   * live beside it, so pressing a rail card is a navigation that has to close
+   * it (spec R2); the coordinator calls this only once it will actually focus,
+   * so a blocked request leaves the page alone.
+   */
+  const dismissStageOverlays = (): void => {
+    agentLaunchPage.close();
+    usageOpen.value = false;
+  };
+
+  /**
    * Single coordinator-backed entry point for every attention-focus trigger
    * (sidebar/tab-bar status click, Cmd+Shift+A). Reads `hasCandidate` and the
    * overlay snapshot at request time so status click and shortcut always run
@@ -348,7 +459,7 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
    */
   const requestAttentionFocus = (index?: number): void => {
     runAttentionFocus({
-      dismissAgentLauncher: () => agentLaunchPage.close(),
+      dismissAgentLauncher: dismissStageOverlays,
       tabIndex: index,
       hasCandidate: tabsRef.current?.hasActionableAttention(index) ?? false,
       overlays: {
@@ -391,9 +502,9 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
    * it, never `focusNextAttention`, which would pick the loudest pane in the
    * window instead of the one that was pressed.
    */
-  const focusRailPane = (index: number, paneId: number): void => {
-    runAttentionFocus({
-      dismissAgentLauncher: () => agentLaunchPage.close(),
+  const focusRailPane = (index: number, paneId: number): boolean => {
+    return runAttentionFocus({
+      dismissAgentLauncher: dismissStageOverlays,
       tabIndex: index,
       hasCandidate: true,
       overlays: {
@@ -434,10 +545,12 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
    * it upward would widen that component's API for one focus call.
    */
   const restoreFocusAfterSettings = (): void => {
-    if (agentLaunchPage.request.value !== null) {
+    if (agentLaunchPage.request.value !== null || stageBarModeNow() === "resident") {
       requestAnimationFrame(() =>
         document
-          .querySelector<HTMLElement>(".agent-launch-page [data-launch-primary]:not(:disabled)")
+          .querySelector<HTMLElement>(
+            ".agent-launch-page [data-launch-primary]:not(:disabled), .stage-launcher .command-bar__filter",
+          )
           ?.focus(),
       );
       return;
@@ -464,6 +577,20 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
     toggleSettingsPanel(restoreFocusAfterSettings);
   };
 
+  /** File ▸ Clone Repository…: the Open Board, opened on its Clone form. */
+  const openCloneForm = (): void => {
+    if (!cloneHostAvailable) {
+      return;
+    }
+    // `stageLauncher`: the Clone form renders in the stage's launcher slot, not on the board.
+    if (stageLauncherEnabled()) {
+      openStageForm("clone");
+      return;
+    }
+    cloneFormRequest.value += 1;
+    boardOpen.value = true;
+  };
+
   /**
    * Reveal a dock tab, and hand focus back to the pane only when the press
    * CLOSED the column. Shared by the toolbar, the menu, ⌘⇧U / ⌘⇧B and the
@@ -481,6 +608,81 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
   const toggleUsage = (): void => revealDock("usage");
 
   /**
+   * Where focus returns when the usage details page closes: the control that
+   * opened it (the dock's Details button, a terminal), not whatever the active
+   * pane happens to be (spec acceptance). Falls back to the usual answer when
+   * that element is gone.
+   */
+  const usageReturnFocusRef = useRef<HTMLElement | null>(null);
+
+  /**
+   * `open-usage`: the dock's Details control, the View menu item and ⌘⇧R. The
+   * action is `"always"`, so this is the whole guard — refuse under anything
+   * that would paint over the page or steal its focus (Settings covers the
+   * window, the board, a launch page, Mission Control and every modal).
+   */
+  const openUsage = (): void => {
+    if (
+      usageOpen.value ||
+      settingsOpen.value ||
+      boardOpen.value ||
+      agentLaunchPage.request.value !== null ||
+      editorRequest.value !== null ||
+      saveDialogOpen.value ||
+      agentQuickPickerOpen.value ||
+      usageConsentOpen.value ||
+      missionControlOpen.value
+    ) {
+      return;
+    }
+    const active = document.activeElement;
+    usageReturnFocusRef.current = active instanceof HTMLElement ? active : null;
+    usageOpen.value = true;
+  };
+  const closeUsage = (): void => {
+    usageOpen.value = false;
+    // Before the focus call, not in the effect: the Details control that
+    // opened the page lives in the covered dock, and an inert element refuses
+    // focus, so waiting for the render would drop focus on the floor.
+    setUsageCoverInert(false);
+    const target = usageReturnFocusRef.current;
+    usageReturnFocusRef.current = null;
+    if (target?.isConnected === true) {
+      target.focus();
+      return;
+    }
+    restoreFocusAfterSettings();
+  };
+
+  // The page and Settings are mutually exclusive: Settings covers the window,
+  // so a page left open behind it would reappear, stale, when Settings closes.
+  useSignalEffect(() => {
+    if (settingsOpen.value) {
+      usageOpen.value = false;
+    }
+  });
+  // The page holds the usage poll while open. The dock's tab holds its own
+  // claim, so neither closing freezes the other (`usage-store.ts`).
+  useSignalEffect(() => {
+    if (!usageOpen.value) {
+      return;
+    }
+    startUsagePolling();
+    return () => stopUsagePolling();
+  });
+  // Any navigation closes the page: a tab, a file or the browser taking the
+  // stage would otherwise sit hidden behind it. The rail stays live beside the
+  // page, so this is the common way out, not an edge case.
+  const usageNavigationRef = useRef<string | null>(null);
+  useSignalEffect(() => {
+    const key = `${activeTabIndex.value}|${fileController.activeIndex()}|${browserSurfaceActive.value}`;
+    if (usageNavigationRef.current !== null && usageNavigationRef.current !== key) {
+      usageOpen.value = false;
+    }
+    usageNavigationRef.current = key;
+  });
+
+  /**
    * Spaces and Mission Control (DL §35). The hook owns the slide, the swipe
    * and the surface; `App` hands it the terminal layer and the one question
    * only `App` can answer — whether another overlay covers the stage.
@@ -490,6 +692,7 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
     stage: () => stagesRef.current,
     blocked: () =>
       settingsOpen.value ||
+      usageOpen.value ||
       boardOpen.value ||
       agentLaunchPage.request.value !== null ||
       editorRequest.value !== null ||
@@ -499,7 +702,7 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
     surfaceActive: () => fileController.activeIndex() >= 0 || browserSurfaceActive.value,
     font: () => ({
       family: toFontStack(settings.value.fontFamily),
-      size: settings.value.fontSize,
+      size: textFontSize(settings.value),
     }),
   });
   // The TabManager is built once, so its seams read the latest handle.
@@ -544,53 +747,60 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
     return resumed;
   };
 
-  /** Restore the newest archived tab set belonging to one legacy rail row. */
-  const resumeArchivedWorktree = (path: string): void => {
-    const manager = tabsRef.current;
-    if (manager === null || !archivedWorkspaceResumeAvailable(resumingWorkspacesRef.current)) {
-      return;
-    }
-    const newestPrefixMatch = Object.entries(sessionArchive.value)
-      .filter(([key]) => worktreeForPath([path], key) === path)
-      .reduce<[string, (typeof sessionArchive.value)[string]] | undefined>(
-        (best, current) =>
-          best === undefined || current[1].savedAt > best[1].savedAt ? current : best,
-        undefined,
-      );
-    const entry = sessionArchive.value[path] ?? newestPrefixMatch?.[1];
-    if (entry === undefined) {
-      reportPersistError("Couldn't find that archived workspace.");
-      return;
-    }
-
-    resumingWorkspacesRef.current = new Set([path]);
-    suspendSessionJournal();
-    void resumeWorkspace(railResumeDeps(manager), entry, path)
-      .then((resumed) => {
-        if (!resumed) {
-          reportPersistError("Couldn't resume that workspace.");
-        }
-      })
-      .catch((error: unknown) => {
-        console.warn("Failed to resume archived workspace:", error);
-        reportPersistError("Couldn't resume that workspace.");
-      })
-      .finally(() => {
-        resumeSessionJournal();
-        // The restore's signal changes were intentionally ignored while the
-        // journal was suspended. Capture the complete result before another
-        // archived restore can start; a concurrent quit/close suspension still
-        // makes this a no-op through the journal's reference count.
-        return flushSessionJournal()
-          .catch((error: unknown) => {
-            console.warn("Failed to capture restored workspace:", error);
-            reportPersistError("Couldn't save that restored workspace.");
-          })
-          .finally(() => {
-            resumingWorkspacesRef.current = new Set();
-          });
+  /**
+   * A remembered rail row's press (`stageLauncher`, LCH-2). Built once per window so its
+   * in-flight set survives re-renders; every seam is read at call time.
+   */
+  const rememberedPress = useRef<ReturnType<typeof createRememberedPress> | null>(null);
+  rememberedPress.current ??= createRememberedPress({
+    resume: async (entry) => {
+      // The directories are checked on disk first: `isDead` is synchronous, and a remembered
+      // folder is not necessarily one the sessions scan has looked at.
+      const paths = [...new Set([entry.cwd, entry.workspacePath])];
+      const exists = await defaultPtyClient.dirsExist(paths);
+      const missing = missingPaths(paths, exists);
+      return resumeRememberedPane(entry, {
+        materialize: (intent) => tabsRef.current?.materialize(intent) ?? Promise.resolve(false),
+        customAgents: settings.value.customAgents,
+        isDead: (path) => missing.has(path),
+        lookup: resumeLookup,
       });
-  };
+    },
+    startFresh: async (entry, command) => {
+      const manager = tabsRef.current;
+      if (manager === null) return { ok: false };
+      return startFreshInWorkspace(entry, freshLaunchRequest(entry, command, settings.value), {
+        launch: (target, agentId, override) =>
+          manager.launchAgentAtTarget(
+            target,
+            agentId,
+            () => true,
+            () =>
+              [...repositoryScans.value.values()].flatMap((scan) =>
+                scan.kind === "repository" ? scan.worktrees.map((item) => item.path) : [],
+              ),
+            override,
+          ),
+        nameNewSpace,
+        reveal: (receipt) =>
+          requestAnimationFrame(() => {
+            if (!settingsOpen.value && !boardOpen.value) manager.focusAgentLaunch(receipt);
+          }),
+      });
+    },
+    remove: removeRememberedPane,
+    notify: reportChromeMessage,
+  });
+
+  /** Restore the newest archived tab set belonging to one legacy rail row. */
+  const resumeArchivedWorktreeForRail = (path: string): void =>
+    resumeArchivedWorktree(path, {
+      manager: tabsRef.current,
+      resumingWorkspaces: resumingWorkspacesRef.current,
+      setResumingWorkspaces: (paths) => {
+        resumingWorkspacesRef.current = paths;
+      },
+    });
 
   // The rail's useful five-session snapshot: loaded at boot — the same request
   // that decides whether the host supports sessions at all — and kept current
@@ -598,11 +808,26 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
   // (`recent-activity-sync.ts`), so a sentence in the sidebar is the one the
   // agent said last rather than the one it said at launch.
   useEffect(() => installRecentActivitySync(), []);
+  useEffect(() => installAttentionBadgeSync(), []);
+  useEffect(() => installNotificationActivation(focusRailPane), []);
+  // The window's clone job outlives the Open Board, so its controller is
+  // attached here for the window's whole life, not when the board mounts.
+  useEffect(() => {
+    if (!cloneHostAvailable) {
+      return;
+    }
+    const controller = getCloneController();
+    void controller.init();
+    return () => controller.dispose();
+  }, []);
 
   // The rail's tails: a debounced sync that re-reads a pane's newest turn only
   // when that pane's state actually moved. Inert off Electron, and the install
   // returns its own disposer, so this is the whole wiring.
   useEffect(() => installSessionTailSync(), []);
+  // The Changes list's window-level triggers: visibility, focus and a pane
+  // leaving `working`. Inert on a host with no `git_changes` channel.
+  useEffect(() => (gitChangesAvailable ? installChangesTriggers() : () => {}), []);
 
   // The Open board's Sessions view reads the same store as the dock, so it
   // needs a scan even when the dock has never opened. Keyed on the board
@@ -613,6 +838,19 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
       void refreshSessions();
     }
   }, [boardOpen.value]);
+  /* oxlint-enable react-hooks/exhaustive-deps */
+
+  // `stageLauncher`: a finished clone aims the launcher at the new workspace (the board's own
+  // consumer is not mounted). The Clone form closes unless it has a warning to be read, as the
+  // board's does; a clone that ends while the form is shut aims the bar without surfacing it.
+  /* oxlint-disable react-hooks/exhaustive-deps -- keyed on the signal; the handlers are rebuilt every render */
+  useEffect(() => {
+    const path = pendingCloneSelection.value;
+    if (path === null || !stageLauncherEnabled()) return;
+    pendingCloneSelection.value = null;
+    const warned = (getCloneController().state.value.job?.warnings.length ?? 0) > 0;
+    cloneFinished(path, warned, { aim: aimStageLauncher, leaveForm: leaveStageForm });
+  }, [pendingCloneSelection.value]);
   /* oxlint-enable react-hooks/exhaustive-deps */
 
   /* oxlint-disable react-hooks/exhaustive-deps -- boot-once: the window's TabManager is built a single time */
@@ -629,7 +867,12 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
       onOpenTaskLauncher: openTaskLauncher,
       onRequestAttentionFocus: (tabIndex) => requestAttentionFocus(tabIndex),
       onToggleSettings: () => toggleSettings(),
+      onCloneRepository: openCloneForm,
+      onOpenFolder: () => {
+        if (stageLauncherEnabled()) void openFolderFromStageLauncher();
+      },
       onToggleUsage: () => toggleUsage(),
+      onOpenUsage: () => openUsage(),
       onToggleMissionControl: () => missionControlRef.current.toggle(),
       onTabSwitch: (from, to) => missionControlRef.current.onTabSwitch(from, to),
       // The seam going live (Task 5): TabManager's `SurfaceStrip` consumer
@@ -649,6 +892,25 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
       }),
     });
     tabsRef.current = manager;
+    // The Install offer exists only where a host can open the pane (INST-S5).
+    const unregisterInstallHost = agentLaunchPageAvailable
+      ? registerAgentInstallHost(
+          createAgentInstallHost({
+            manager,
+            checkoutRoots: () =>
+              [...repositoryScans.value.values()].flatMap((scan) =>
+                scan.kind === "repository" ? scan.worktrees.map((entry) => entry.path) : [],
+              ),
+            homeDir: () => getDesktopEnvironment().homeDir,
+            revealStage: () => {
+              settingsOpen.value = false;
+              agentLaunchPage.close();
+              boardOpen.value = false;
+            },
+            nextFrame: (run) => void requestAnimationFrame(run),
+          }),
+        )
+      : () => {};
     // Usage analytics (spec §3): ask main for consent state — the read also
     // tells main a window is ready, which triggers an enabled run's initial
     // snapshot — and install the window-scoped counting effect. Both are
@@ -662,12 +924,13 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
         dockVisible({
           dockOpen: settings.value.dockOpen,
           boardOpen: boardOpen.value,
-        }) && resolveDockTab(settings.value.dockTab, sessionsSupported.value) === "explorer",
+        }) &&
+        dockShows("explorer", resolveDockTab(settings.value.dockTab, sessionsSupported.value)),
       usageVisible: () =>
         dockVisible({
           dockOpen: settings.value.dockOpen,
           boardOpen: boardOpen.value,
-        }) && resolveDockTab(settings.value.dockTab, sessionsSupported.value) === "usage",
+        }) && dockShows("usage", resolveDockTab(settings.value.dockTab, sessionsSupported.value)),
     });
     if (updatePreview === null) {
       // Read the previous run's breadcrumb before starting a new check: if the
@@ -720,13 +983,26 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
           return new Map<string, WindowRecord>();
         });
         lastSession.value = summarizeLastSession(records, label);
+        // `stageLauncher`: fold the previous main record into the remembered rows BEFORE the
+        // journal's first write replaces it. Once the rows are safely stored the record need not
+        // be held any more; held, it would be merged again next boot and bring back a row the
+        // user forgot in between.
+        const rememberedSeeded = await seedRememberedPanes({
+          enabled: stageLauncherEnabled(),
+          mainLabel: label,
+          readRecords: readWindowRecords,
+        });
         await initSessionJournal({
           capture: () => manager.captureSession(),
           windowLabel: label,
           isMain: true,
-          holdEmpty: () => lastSession.value !== null,
+          holdEmpty: () => shouldHoldRecord(lastSession.value !== null, rememberedSeeded),
         });
-        boardOpen.value = true;
+        // `stageLauncher` on: the stage hosts the launcher instead (LCH-1). The record is still
+        // read and held above, so nothing is erased; only the board that offered it stays down.
+        if (bootRaisesTheBoard(boot, stageLauncherEnabled())) {
+          boardOpen.value = true;
+        }
       })
       .catch((err: unknown) => {
         // Without this an init failure is an unhandled rejection AND the
@@ -735,12 +1011,15 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
         // live yet to capture.
         console.error("Failed to initialize terminals:", err);
         if (bootOpensTheBoard(boot)) {
-          boardOpen.value = true;
+          if (bootRaisesTheBoard(boot, stageLauncherEnabled())) {
+            boardOpen.value = true;
+          }
           return;
         }
         void getCurrentWindow().close();
       });
     return () => {
+      unregisterInstallHost();
       disposeUsageCounters();
       manager.dispose();
     };
@@ -815,7 +1094,6 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
       })
     ) {
       launchAttempt.value = null;
-      quickLaunchNotice.value = null;
     }
   });
 
@@ -934,22 +1212,39 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
     // the very action the keymap would have — same dispatch table, via
     // `runAction`. The payload crosses an IPC boundary as a plain string, so
     // it is validated rather than cast.
-    void listen<string>("menu:action", (event) => {
-      if (isUpdateMenuAction(event.payload)) {
-        void runUpdateMenuAction(event.payload, {
-          controller: updater,
-          openUrl: (url) => defaultLinkClient.openUrl(url),
-          notify: async (body, kind) => {
-            await message(body, { title: "SpaceVibe Deck", kind });
-          },
-          report: (diagnostic, error) => console.error(`${diagnostic}:`, error),
-        });
-        return;
-      }
-      if (isShortcutAction(event.payload)) {
-        tabsRef.current?.runAction(event.payload);
-      }
-    }).then((fn) => unsubs.push(fn));
+    void listen<string>(
+      "menu:action",
+      createMenuActionHandler((action) => {
+        if (isUpdateMenuAction(action)) {
+          void runUpdateMenuAction(action, {
+            controller: updater,
+            openUrl: (url) => defaultLinkClient.openUrl(url),
+            notify: async (body, kind) => {
+              await message(body, { title: "SpaceVibe Deck", kind });
+            },
+            report: (diagnostic, error) => console.error(`${diagnostic}:`, error),
+          });
+          return;
+        }
+        if (action === SEND_FEEDBACK_ACTION) {
+          defaultLinkClient
+            .openUrl(feedbackUrl(appVersion.value, getDesktopEnvironment().platform))
+            .catch(async (error: unknown) => {
+              console.error("Opening the feedback page failed:", error);
+              await message("Couldn't open the feedback page in your browser.", {
+                title: "SpaceVibe Deck",
+                kind: "error",
+              }).catch((dialogError: unknown) => {
+                console.error("Feedback error dialog failed:", dialogError);
+              });
+            });
+          return;
+        }
+        if (isShortcutAction(action)) {
+          tabsRef.current?.runAction(action);
+        }
+      }),
+    ).then((fn) => unsubs.push(fn));
     return () => unsubs.forEach((fn) => fn());
   }, []);
   /* oxlint-enable react-hooks/exhaustive-deps */
@@ -958,21 +1253,11 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
   useSignalEffect(() => {
     const current = settings.value;
     tabsRef.current?.applySettings(current);
-    applyThemeVars(document.documentElement.style, resolveTheme(current));
-  });
-
-  // The stage's exclusion backstop: a file surface activating through ANY
-  // path (explorer click, chip click, external open) pushes the browser off
-  // the stage. The synchronous paths (composeSurfaceStrip, toggle-browser,
-  // selectBrowserTab) already keep the invariant; this catches the file-side
-  // entry points that never see the browser store. Runs a frame after the
-  // signal flips (signals batch effects to animation frames), which is
-  // acceptable: `setVisible` is an async IPC hop anyway.
-  useSignalEffect(() => {
-    if (activeFileTab.value !== null && browserSurfaceActive.value) {
-      deactivateBrowserSurface(defaultBrowserClient);
-      tabsRef.current?.notifySurfacesChanged();
-    }
+    const theme = activeTheme(current);
+    applyThemeVars(document.documentElement.style, theme);
+    // The mode drives the preset's `dark:` variants; a palette arrives through `applyThemeVars`
+    // (UI-2). The class sits on the root so a portalled popup inherits it.
+    document.documentElement.classList.toggle("dark", theme.type === "dark");
   });
 
   /**
@@ -1089,10 +1374,11 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
   // already on screen: discovery spends an interactive login shell and measured
   // ~1.1s here (see `agent-detection-store.ts`), so a picker that probes on
   // open offers "Shell only" for a second first. Reading `customAgents` also
-  // re-runs this when settings land, and the store's own freshness window is
-  // what stops an ordinary settings broadcast from paying for a second probe.
+  // re-runs this on every settings broadcast, so it uses the prime, which
+  // probes only for a new name list or an answer minutes old: a broadcast that
+  // leaves the list alone does not spend a login shell every 30 s.
   useSignalEffect(() => {
-    void ensureAgentsDetected(probeNames(settings.value.customAgents));
+    void primeAgentsDetected(probeNames(settings.value.customAgents));
   });
 
   // The external-app scan, started at boot for the same reason: the toolbar's
@@ -1119,13 +1405,13 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
     launchAttempt.value = null;
     clearDraft();
     boardOpen.value = false;
-    closeQuickLaunch();
   }
 
   function runTaskOperation(
     pending: LauncherPending,
     operation: () => Promise<LaunchTaskOutcome>,
   ): Promise<LaunchTaskOutcome> {
+    if (workspaceDropChecking.value) return Promise.resolve("spawn-failed");
     if (taskOperationFlight.current !== null) {
       return taskOperationFlight.current;
     }
@@ -1144,7 +1430,7 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
     result: LaunchTaskResult,
     draft: NewTaskDraft,
     workspacePath: string,
-    agentId: string,
+    agentId: string | null,
     sendPrompt: boolean,
   ): LaunchTaskOutcome {
     if (result.tabKey !== null) {
@@ -1153,7 +1439,7 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
       // the next selection reads — with no failing test to say so.
       recordWorkspaceOpen(workspacePath, undefined, agentId);
     }
-    if (sendPrompt && result.tabKey !== null && draft.prompt.trim() !== "") {
+    if (agentId !== null && sendPrompt && result.tabKey !== null && draft.prompt.trim() !== "") {
       launchAttempt.value = {
         tabKey: result.tabKey,
         prompt: draft.prompt.trim(),
@@ -1178,6 +1464,20 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
     const agentId = draft.agentId;
     if (workspace === null || agentId === null) {
       return "spawn-failed";
+    }
+    if (agentId === TERMINAL_LAUNCH_ID) {
+      // The board's Terminal card: a bare shell tab, no command and no prompt.
+      const result = (await tabsRef.current?.launchTask(
+        {
+          layout: BUILT_IN_PRESET.layout,
+          cwds: [workspace],
+          agent: null,
+          workspacePath: workspace,
+          launchCommand: null,
+        },
+        null,
+      )) ?? { outcome: "spawn-failed" as const, tabKey: null };
+      return applyTaskLaunchResult(result, draft, workspace, null, false);
     }
     const composed = composeLaunchCommand({
       agentId,
@@ -1279,10 +1579,17 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
    * never calls back into `newTab()`, which is what removed the recursion the
    * old `null` branch had when no tab was active.
    */
-  function openTaskLauncher(workspacePath: string | null): void {
+  function openTaskLauncher(workspacePath: string | null, options?: LaunchOpenOptions): void {
+    // `stageLauncher`: with no live space the resident bar is the launcher, so the chord focuses it
+    // instead of raising the Open board.
+    if (agentLaunchPageAvailable && workspacePath === null && stageLauncherEnabled()) {
+      if (agentLaunchPage.request.value !== null) agentLaunchPage.close(true);
+      else openAgentLaunchPage(null);
+      return;
+    }
     if (agentLaunchPageAvailable && workspacePath !== null) {
       if (agentLaunchPage.request.value !== null) agentLaunchPage.close(true);
-      else openAgentLaunchPage(workspacePath);
+      else openAgentLaunchPage(workspacePath, options);
       return;
     }
     if (taskOperationPending.value !== null) {
@@ -1307,7 +1614,38 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
     railKeyboardMenuFor.value = workspacePath;
   }
 
-  function openAgentLaunchPage(workspacePath: string): void {
+  /** How the command bar shows now: not at all, as the stage's own surface, or over a live space. */
+  function stageBarModeNow() {
+    return stageBarMode({
+      stageLauncher: stageLauncherEnabled(),
+      liveTabCount: tabViews.value.length,
+      otherSurfaces: fileController.total() + (browserOpen.value ? 1 : 0),
+      boardOpen: boardOpen.value,
+      requestOpen: agentLaunchPage.request.value !== null,
+      requestResident: agentLaunchPage.request.value?.resident === true,
+    });
+  }
+
+  /** The project the resident bar is aimed at while no request holds a target. */
+  function residentLauncherPath(): string | null {
+    return stageLauncherChoice.value ?? workspacesData.value.recents[0]?.path ?? null;
+  }
+
+  function focusStageBar(): void {
+    requestAnimationFrame(() =>
+      document.querySelector<HTMLElement>(".stage-launcher .command-bar__filter")?.focus(),
+    );
+  }
+
+  /** Aim the bar at a project: the open request's target, else the resident bar's own choice. */
+  function aimStageLauncher(path: string): boolean {
+    ensureRepositoriesScanned([path]);
+    if (agentLaunchPage.request.value !== null) return agentLaunchPage.retarget(path);
+    stageLauncherChoice.value = path;
+    return true;
+  }
+
+  function openAgentLaunchPage(requested: string | null, options?: LaunchOpenOptions): void {
     if (
       taskOperationPending.value !== null ||
       settingsOpen.value ||
@@ -1317,6 +1655,19 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
       usageConsentOpen.value
     )
       return;
+    // The resident bar is the surface already: aim it and give it the keyboard.
+    if (stageBarModeNow() === "resident") {
+      if (requested !== null) aimStageLauncher(requested);
+      focusStageBar();
+      return;
+    }
+    const workspacePath = requested ?? workspacesData.value.recents[0]?.path ?? null;
+    if (workspacePath === null) return;
+    beginLaunchRequest(workspacePath, options);
+  }
+
+  /** Opens the launcher's request on a workspace: the captured target and how to launch from it. */
+  function beginLaunchRequest(workspacePath: string, options?: LaunchOpenOptions): void {
     const manager = tabsRef.current;
     const roots = () =>
       [...repositoryScans.value.values()].flatMap((scan) =>
@@ -1331,24 +1682,34 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
     const returnToBoard = boardOpen.value || agentLaunchPage.request.value?.returnToBoard === true;
     boardOpen.value = false;
     railKeyboardMenuFor.value = null;
-    ensureRepositoriesScanned([workspacePath]);
+    // The page lists every project the rail does, so it needs their scans even
+    // where no rail is mounted (top-tab mode).
+    ensureRepositoriesScanned([
+      workspacePath,
+      ...tabViews.value.flatMap((tab) => (tab.workspacePath === null ? [] : [tab.workspacePath])),
+      ...shownWorkspaces.value.map((recent) => recent.path),
+    ]);
     agentLaunchPage.open({
       target,
       returnToBoard,
+      resident: stageBarModeNow() === "resident",
+      startNewSpace: options?.newSpace === true,
       releaseStage: () => {
         for (const element of document.querySelectorAll<HTMLElement>(
           ".stage > .stage__tabs, .stage > .stage__surface",
         ))
           element.inert = false;
       },
-      launch: async (agentId, canCommit, placement) => {
+      retarget: (path) => manager.captureAgentLaunchTarget(path, roots()),
+      launch: async (agentId, canCommit, placement, current, override) => {
         const result = await manager.launchAgentAtTarget(
           placement === "new-space"
-            ? { kind: "new-space", workspacePath: target.workspacePath }
-            : target,
+            ? { kind: "new-space", workspacePath: current.workspacePath }
+            : current,
           agentId,
           canCommit,
           roots,
+          override,
         );
         // A space the launch created beside the folder's others — the `New
         // space` press, or a captured new-space target (RAIL4) — is named
@@ -1356,15 +1717,32 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
         // like any other (DL-35.3).
         if (
           result.kind === "spawned" &&
-          (placement === "new-space" || target.kind === "new-space")
+          (placement === "new-space" || current.kind === "new-space")
         ) {
           const index = tabViews.value.findIndex((tab) => tab.key === result.receipt.tabKey);
-          const label = launcherAgents().find((agent) => agent.id === agentId)?.label ?? agentId;
+          const label =
+            agentId === TERMINAL_LAUNCH_ID
+              ? "Terminal"
+              : (launcherAgents().find((agent) => agent.id === agentId)?.label ?? agentId);
           if (index >= 0)
-            manager.renameTab(index, autoSpaceName(folderName(target.workspacePath), label));
+            manager.renameTab(index, autoSpaceName(folderName(current.workspacePath), label));
         }
         return result;
       },
+      // The command bar's Run: every picked agent, chained from the captured target (LCH-6).
+      launchMany: async (agents, canCommit, current) =>
+        settleLaunchMany(
+          await manager.launchAgentsAtTarget(current, agents, canCommit, roots),
+          agents,
+          current,
+          {
+            clearChoice: () => {
+              stageLauncherChoice.value = null;
+            },
+            recordOpen: (path, agentId) => recordWorkspaceOpen(path, undefined, agentId),
+            nameNewSpace,
+          },
+        ),
       reveal: (receipt, canFocus) =>
         requestAnimationFrame(() => {
           if (canFocus() && !settingsOpen.value && !boardOpen.value)
@@ -1383,9 +1761,147 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
     });
   }
 
+  /** The launch page's context row, derived from the rail so both name projects alike. */
+  function launchContextRow(target: AgentLaunchTarget): AgentLaunchContextProps {
+    const tabs = tabViews.value;
+    const recents = shownWorkspaces.value.map((recent) => recent.path);
+    const stream = buildAgentRail({
+      tabs,
+      activeIndex: activeTabIndex.value,
+      scans: repositoryScans.value,
+      workspaceHistoryPaths: recents,
+      railOrder: settings.value.railOrder,
+      now: Date.now(),
+    }).stream;
+    const agentId =
+      target.kind === "split"
+        ? tabs
+            .find((tab) => tab.key === target.tabKey)
+            ?.panes?.find((pane) => pane.paneId === target.paneId)?.agent
+        : null;
+    const agentLabel =
+      agentId == null
+        ? null
+        : (launcherAgents().find((agent) => agent.id === agentId)?.label ?? agentId);
+    const retarget = (path: string): void => {
+      ensureRepositoriesScanned([path]);
+      agentLaunchPage.retarget(path);
+    };
+    return {
+      context: buildLaunchContext({ stream, scans: repositoryScans.value, target, agentLabel }),
+      homeDir: getDesktopEnvironment().homeDir,
+      disabled: agentLaunchPage.pending.value,
+      onSelectWorkspace: retarget,
+      onSelectCheckout: retarget,
+      onPickFolder: async () => {
+        const picked = await openDialog({ directory: true, multiple: false });
+        if (typeof picked === "string") retarget(picked);
+      },
+    };
+  }
+
   /** The live agent choices shared by both launcher surfaces. */
   const launcherAgents = () =>
     agentOptions(detectedAgents.value, settings.value.customAgents, settings.value.disabledAgents);
+
+  /** Each launch-page agent's commands (PAGE3/PAGE4): the page never reads settings itself. */
+  const launchPageCommands = (): Readonly<Record<string, LaunchCommandChoices>> => {
+    const { launchProfiles, defaultLaunchProfiles, customAgents } = settings.value;
+    return Object.fromEntries(
+      launcherAgents().flatMap((agent) => {
+        const choices = agentLaunchCommandChoices(
+          agent.id,
+          launchProfiles,
+          defaultLaunchProfiles,
+          customAgents,
+        );
+        return choices === null ? [] : [[agent.id, choices]];
+      }),
+    );
+  };
+
+  const stageActions = createStageLauncherActions({
+    setNotice: (message) => {
+      stageLauncherNotice.value = message;
+    },
+    hasRequest: () => agentLaunchPage.request.value !== null,
+    residentPath: residentLauncherPath,
+    requestPath: () => agentLaunchPage.request.value?.target.workspacePath ?? null,
+    beginRequest: beginLaunchRequest,
+    runMany: (requests, placement) => agentLaunchPage.runMany(requests, placement),
+    shownPaths: () => shownWorkspaces.value.map((recent) => recent.path),
+    rememberOnRail,
+    aim: aimStageLauncher,
+    addFolder: addFolderToRail,
+    recentHead: () => workspacesData.value.recents[0],
+    barMode: stageBarModeNow,
+    openLauncher: openAgentLaunchPage,
+    closeForm: closeStageForm,
+    focusBar: focusStageBar,
+    repoRootOf: (path) => {
+      const scan = path === null ? undefined : repositoryScans.value.get(path);
+      return scan?.kind === "repository"
+        ? (scan.worktrees.find((entry) => !entry.bare)?.path ?? path)
+        : path;
+    },
+    railVisible: () => Boolean(sidebar && railAvailable && !effectiveSidebarCollapsed()),
+    requestRailWorktreeForm: requestWorktreeForm,
+    openStageWorktreeForm: (repo) => openStageForm("worktree", repo),
+    focusBarForWorktree: () => {
+      stageBarWorktreeRequest.value += 1;
+    },
+    armBarForWorktree: (on) => {
+      stageBarOpensForWorktree.value = on;
+    },
+  });
+
+  // The rail's Worktree verb, with the launcher on, lands here (LW-7).
+  useSignalEffect(() => {
+    const asked = launcherWorktreeRequest.value;
+    if (asked === null) return;
+    launcherWorktreeRequest.value = null;
+    stageActions.newWorktreeAt(asked.repoPath);
+  });
+
+  /** A space a launch created for a folder is named for it and the agent (DL-35.3). */
+  function nameNewSpace(tabKey: number, workspacePath: string, agentId: string): void {
+    const manager = tabsRef.current;
+    const index = tabViews.value.findIndex((tab) => tab.key === tabKey);
+    if (manager === null || index < 0) return;
+    const label = launcherAgents().find((agent) => agent.id === agentId)?.label ?? agentId;
+    manager.renameTab(index, autoSpaceName(folderName(workspacePath), label));
+  }
+
+  function runFromStageLauncher(
+    agentIds: readonly string[],
+    placement: AgentLaunchPlacement,
+  ): void {
+    stageActions.run(agentIds, {}, placement);
+  }
+
+  function pickStageLauncherProject(path: string): boolean | void {
+    return stageActions.pickProject(path);
+  }
+
+  function openFolderFromStageLauncher(): Promise<void> {
+    return stageActions.openFolder();
+  }
+
+  function showStageLauncherAt(path: string): void {
+    stageActions.showAt(path);
+  }
+
+  function leaveStageForm(path: string | null): void {
+    stageActions.leaveForm(path);
+  }
+
+  function newWorktreeFromStageLauncher(): void {
+    stageActions.newWorktree();
+  }
+
+  function retargetStageLauncher(path: string): boolean {
+    return stageActions.retarget(path);
+  }
 
   /** Editor confirm: save the preset, then materialize a new tab. */
   async function handleEditorCreate(name: string, artifact: PresetArtifact): Promise<void> {
@@ -1449,30 +1965,28 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
   }
 
   const sidebar = updatePreview?.sidebar ?? settings.value.tabBarPosition === "left";
-  const railAvailable = liveRailAvailable(tabViews.value.length);
+  const railWithoutTabs = stageLauncherEnabled();
+  const railAvailable = liveRailAvailable(tabViews.value.length, railWithoutTabs);
   const effectiveSidebarCollapsed = (): boolean =>
     sidebarEffectivelyCollapsed({
       liveTabCount: tabViews.value.length,
+      railWithoutTabs,
       savedCollapsed: settings.value.sidebarCollapsed,
       dragCollapsed: sidebarWidthLive.value === null ? null : sidebarCollapseArmed.value,
     });
-  // DL-27.29: on Electron the collapsed sidebar is an avatar column, not an
-  // empty edge. The same runtime host probe as `tauriHost` below, read here
-  // because the paint width needs it first.
-  const avatarColumn = !isTauriHost();
-  // DL-28 (restored 2026-10-07): the rail's tools row is Electron's, and only
-  // while a live rail exists to hold it. Everywhere else — top-tab mode, Tauri,
-  // an empty window — `More` keeps the global group, so Settings and the Prompt
-  // Board never lose their only pointer route.
-  const railToolsMounted = sidebar && railAvailable && avatarColumn;
+  // DL-28 (restored 2026-10-07): the rail's tools row exists only while a live
+  // rail exists to hold it. Everywhere else — top-tab mode, an empty window —
+  // `More` keeps the global group, so Settings and the Prompt Board never lose
+  // their only pointer route.
+  const railToolsMounted = sidebar && railAvailable;
   const sidebarPaintWidth = (): number =>
     sidebarPaintWidthFor({
       liveTabCount: tabViews.value.length,
+      railWithoutTabs,
       savedCollapsed: settings.value.sidebarCollapsed,
       dragCollapsed: sidebarWidthLive.value === null ? null : sidebarCollapseArmed.value,
       savedWidth: settings.value.sidebarWidth,
       liveWidth: sidebarWidthLive.value,
-      avatarColumn,
     });
   // Written to `:root`, not handed to the shell as props — see
   // `sidebar-shell.ts` for the defect that forces it and the evidence behind
@@ -1482,10 +1996,12 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
     applySidebarShell(document.documentElement, {
       width: sidebarPaintWidth(),
       collapsed: effectiveSidebarCollapsed(),
-      column: avatarColumn && railAvailable,
+      // The project rail has no avatar column: collapsed hides the rail, the strip's control returns it.
+      column: railAvailable && !projectRailEnabled(),
       sidebar,
     });
   });
+  useLayoutEffect(() => applyShellFrame(document.documentElement), []);
   const toggleSidebarCollapsed = (): void => {
     // Straight at the setting, unlike `toggle-explorer`: the explorer's chord
     // owns a focus guard because that panel can take focus off a pane, and a
@@ -1496,6 +2012,7 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
   };
   const selectTab = (index: number): void => {
     agentLaunchPage.close();
+    usageOpen.value = false;
     boardOpen.value = false;
     tabsRef.current?.selectTab(index);
   };
@@ -1570,7 +2087,7 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
     }
   };
   /**
-   * The agent pane header's own buttons (DL-32.8). They act on the pane whose
+   * The agent pane header's own buttons (DL-32.9). They act on the pane whose
    * header was pressed, so each handler resolves that pane's tab and goes
    * through the entry point the rail already uses for a pane-exact act.
    *
@@ -1612,6 +2129,22 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
       tabsRef.current?.notifySurfacesChanged();
     }
   };
+  /**
+   * A dev server's Open in Deck: navigate the browser to exactly that URL.
+   * `openBrowserAt` runs `takeStageForOpenedPage` BEFORE it flips its own flags,
+   * so the launch page, the file surface, the Board and Mission Control are off
+   * the stage by the time the browser claims it — unlike `toggle-browser`, which
+   * restores the old page and swallows a failed open.
+   */
+  const openDevServerInDeck = (url: string) =>
+    openBrowserAt(url, {
+      client: defaultBrowserClient,
+      prepareStage: () => {
+        agentLaunchPage.close();
+        takeStageForOpenedPage({ files: fileController, client: defaultBrowserClient });
+      },
+      onChanged: () => tabsRef.current?.notifySurfacesChanged(),
+    });
   /** The browser chip's ✕: the chip leaves the strip, the page is kept. */
   const closeBrowserTab = (): void => {
     void closeBrowser(defaultBrowserClient);
@@ -1707,7 +2240,7 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
     if (!agentBoardSurfaceActive.value) {
       return;
     }
-    if (browserSurfaceActive.value || activeFileTab.value !== null) {
+    if (browserSurfaceActive.value) {
       stepAgentBoardBack();
       tabsRef.current?.notifySurfacesChanged();
     }
@@ -1757,12 +2290,15 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
       return;
     }
     closeAgentBoard();
-    if (startSurfaceFollowsBoardClose(zeroTabs)) {
+    // With `stageLauncher` on, the launcher slot is the start surface, not the board.
+    if (startSurfaceFollowsBoardClose(zeroTabs) && !stageLauncherEnabled()) {
       // `boardOpen` is the OPEN board's signal (chrome/events), never the
       // Agent Board's — the same write `disposeTab`'s else arm makes.
       boardOpen.value = true;
     }
   });
+  // `stageLauncher` (plan F1): the last tab's close does not leave the Open board standing.
+  useEffect(() => installStageLauncherCloseGuard(), []);
   const updateAction = (
     <UpdateAction
       view={updatePreview ?? updater.view.value}
@@ -1798,6 +2334,9 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
     agentLaunchPage.request.value !== null ||
     boardOpen.value ||
     settingsOpen.value ||
+    // The page covers the stage's content area, and a native browser view wins
+    // that contest whatever the z-index (`panelObscured` below).
+    usageOpen.value ||
     editorRequest.value !== null ||
     saveDialogOpen.value ||
     // DL-35.1: Mission Control covers the stage, so it also hides the
@@ -1864,7 +2403,6 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
       // until 2026-08-16, which meant ⌘T over an open browser tab drew the
       // picker underneath the `WebContentsView`.
       agentQuickPickerOpen: agentQuickPickerOpen.value,
-      quickLaunchOpen: quickLaunchOpen.value,
       promptsOpen: promptsOpen.value,
       // The explorer's naming dialog (design §5.2): the dock stays visible
       // while a browser tab covers the stage, so without this the modal draws
@@ -1874,8 +2412,11 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
       settingsLoadError: settingsLoadState.value.status === "error",
     });
 
-  /** Live drag width while resizing, the persisted setting otherwise. */
-  const dockWidth = (): number => dockWidthLive.value ?? settings.value.dockWidth;
+  /**
+   * Live drag width while resizing, the persisted setting otherwise. The stacked dock rests at
+   * 320px until the user drags it, and is a 32px handle in a narrow window (`dockStageWidth`).
+   */
+  const dockWidth = (): number => dockStageWidth(settings.value.dockWidth, dockWidthLive.value);
 
   /**
    * The tab the dock actually shows: the stored one, re-checked against
@@ -1885,6 +2426,26 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
    * host that has it restores the user's own choice.
    */
   const dockTab = (): DockTab => resolveDockTab(settings.value.dockTab, sessionsSupported.value);
+
+  /**
+   * The Explorer over one folder: the legacy dock roots it at the tab's folder, the stacked dock
+   * at the checkout the focused agent stands in (`agent-dock/dock-root.ts`).
+   */
+  const explorerAt = (workspacePath: string | null, changesAvailable: boolean) => (
+    <ExplorerTab
+      controller={fileController}
+      onDocumentEmpty={() => tabsRef.current?.focusActive()}
+      workspacePath={workspacePath}
+      canCreate={fileCreateAvailable}
+      changesAvailable={changesAvailable}
+    />
+  );
+  /** What each dock surface shows: the legacy column mounts one, the stacked dock all of them. */
+  const dockBodies = {
+    files: explorerAt(activeWorkspace.value, gitChangesAvailable),
+    usage: <UsageDockTab onOpenDetails={() => tabsRef.current?.runAction("open-usage")} />,
+    history: <SessionsDockTab onResume={(entry) => void resumeSessionEntry(entry)} />,
+  };
 
   /** Why Prompts cannot run, or null — one answer, read by both mounts. */
   const promptsUnavailable = (): string | null =>
@@ -1932,40 +2493,46 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
    * The rail's tools row (DL §28). Built here beside `chromeActions` because
    * it is the same job: `App` owns Prompts and Settings, and every layout must
    * show the same state for them — the rail on Electron's sidebar, the
-   * toolbar's `More` menu in top-tab mode and on Tauri.
+   * toolbar's `More` menu in top-tab mode and on Tauri. The props are kept as
+   * a value too, so the project-first rail draws its own foot from the same
+   * callbacks (`AgentRail`'s `tools`).
    */
-  const railActions = (
-    <SidebarActions
-      // `railToolsMounted` already implies the Electron column, so collapsed
-      // here is exactly the avatar column's `Tools` button (DL-28.6).
-      collapsed={effectiveSidebarCollapsed()}
-      // Every callback here OPENS and stops. Pressing the row of something
-      // already on screen is a no-op, so none of them can be the thing that
-      // puts a surface away — that stays with each surface's own control.
-      onOpenBrowser={() => {
-        if (!browserSurfaceActive.value) {
-          tabsRef.current?.runAction("toggle-browser");
-        }
-      }}
-      onOpenUsage={() => openDockTab("usage")}
-      onOpenExplorer={() => openDockTab("explorer")}
-      sessionsAvailable={sessionsSupported.value}
-      onOpenSessions={() => openDockTab("sessions")}
-      promptsOpen={promptsOpen.value}
-      promptsUnavailable={promptsUnavailable()}
-      promptPopover={promptPopover}
-      onOpenPrompts={() => {
-        if (!promptsOpen.value) {
-          togglePrompts();
-        }
-      }}
-      onOpenSettings={() => {
-        if (!settingsOpen.value) {
-          toggleSettings();
-        }
-      }}
-    />
-  );
+  // MPR-4: `More` lists Prompts too. The project rail has no avatar column, so collapsing it
+  // hides the whole rail and its foot with it; the Prompt Board popover then hangs from `More`
+  // instead, and exactly one of the two renders it.
+  const railToolsOnScreen =
+    railToolsMounted && !(effectiveSidebarCollapsed() && projectRailEnabled());
+  const railToolProps: SidebarActionsProps = {
+    // `railToolsMounted` already implies the Electron column, so collapsed
+    // here is exactly the avatar column's `Tools` button (DL-28.6).
+    collapsed: effectiveSidebarCollapsed(),
+    // Every callback here OPENS and stops. Pressing the row of something
+    // already on screen is a no-op, so none of them can be the thing that
+    // puts a surface away — that stays with each surface's own control.
+    onOpenBrowser: () => {
+      if (!browserSurfaceActive.value) {
+        tabsRef.current?.runAction("toggle-browser");
+      }
+    },
+    onOpenUsage: () => openDockTab("usage"),
+    onOpenExplorer: () => openDockTab("explorer"),
+    sessionsAvailable: sessionsSupported.value,
+    onOpenSessions: () => openDockTab("sessions"),
+    promptsOpen: promptsOpen.value,
+    promptsUnavailable: promptsUnavailable(),
+    promptPopover: railToolsOnScreen ? promptPopover : undefined,
+    onOpenPrompts: () => {
+      if (!promptsOpen.value) {
+        togglePrompts();
+      }
+    },
+    onOpenSettings: () => {
+      if (!settingsOpen.value) {
+        toggleSettings();
+      }
+    },
+  };
+  const railActions = <SidebarActions {...railToolProps} />;
 
   // One element, both layouts: DesktopChrome mounts it in the frame in
   // sidebar mode, TabBar mounts the same element in top-tab mode. Building it
@@ -2047,9 +2614,19 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
       // element either mounts. It takes the rail's own pane-exact callback, so
       // a choice walks the same overlay preflight a rail row does and then
       // `activateForAttention`, which acknowledges that pane and no other.
-      attention={<AttentionStripChip onFocusPane={focusRailPane} />}
+      // The flush stage's bar carries the "N need you" pill in the same slot instead
+      // (`StageAttentionPill`), so the toolbar reads bell, servers, open-in-app, more (MPR-4).
+      attention={
+        sidebar && stageAttentionPillEnabled() ? (
+          <StageAttentionPill onFocusPane={focusRailPane} onSelectTab={selectTab} />
+        ) : (
+          <AttentionStripChip onFocusPane={focusRailPane} />
+        )
+      }
+      // DL-36.1: the dev servers chip rides the same trailing end, after it.
+      devServers={<DevServersStripChip openInDeck={openDevServerInDeck} />}
       compact={!sidebar}
-      railToolsMounted={railToolsMounted}
+      railToolsMounted={railToolsOnScreen}
       browserActive={browserSurfaceActive.value}
       settingsOpen={settingsOpen.value}
       expandActive={settings.value.focusExpand}
@@ -2084,15 +2661,6 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
   // written on release. `dockDragging` is also what holds the mount open —
   // pointer capture survives the panel going off-stage, but not unmounting.
   const dockDragging = dockWidthLive.value !== null;
-  // Tauri-only, and the host probe is a RUNTIME check, so one renderer bundle
-  // still serves both hosts (spec §6). The Electron host must never tell a
-  // user to leave Electron.
-  const tauriHost = isTauriHost();
-  const showNotice = shouldShowNotice({
-    tauriHost,
-    dismissed: noticeDismissed.value,
-  });
-  const noticeRowShown = showNotice;
   const dockPainted = dockPaintedOpen({
     ...dockState,
     dragCollapsed: dockDragging ? dockCollapseArmed.value : null,
@@ -2101,11 +2669,19 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
   // it can animate out instead of blinking away. `mounted` is what decides
   // whether the panel is in the DOM; `entered` is what it is painted at.
   const dockPresence = useDockPresence(dockPainted, dockDragging);
-  // After `dockPainted`, which is half of what decides the corner's colour.
+
+  // The page covers the dock and a docked diff column; inert keeps Tab and
+  // assistive tech off controls nobody can see. Re-run when the dock mounts
+  // under an open page (its toggle chord stays live).
+  const usageCovering = usageOpen.value;
+  useLayoutEffect(() => {
+    setUsageCoverInert(usageCovering);
+    return () => setUsageCoverInert(false);
+  }, [usageCovering, dockPresence.mounted, dockPresence.entered]);
+
   useTitleBarOverlaySync({
     settings: settings.value,
     sidebar,
-    dockPainted,
     settingsOpen: settingsOpen.value,
   });
   // The chrome carries the dock's hide control only while the column is gone
@@ -2113,6 +2689,40 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
   // on the MOUNT, not the setting: during the slide-out the panel still holds
   // its own control, and the two must never be on screen together.
   const stripDockToggle = dockToggleOnStage(dockState) && !dockPresence.mounted;
+  // MPR-4: the flush stage's toolbar carries the toggle in both states, so it does not wait for
+  // the column to be gone.
+  const flushDockToggle = shellStageEnabled();
+  // The tab strip's props, shared by its two stage mounts: the breadcrumb in the frame row and,
+  // while the flush stage is on, the tab bar under it (MPR-4).
+  const stageStripProps: TabStripProps = {
+    transientPageOpen: agentLaunchPage.request.value !== null,
+    onBeforeSelect: () => agentLaunchPage.close(),
+    onSelectTab: selectTab,
+    onRenameTab: renameTab,
+    onCloseTab: closeTab,
+    onCloseTabs: async (indexes) => (await tabsRef.current?.closeTabs(indexes)) ?? false,
+    fileController,
+    onSelectBrowser: selectBrowserTab,
+    onCloseBrowser: closeBrowserTab,
+    onSelectAgentBoard: selectAgentBoardTab,
+    onCloseAgentBoard: closeAgentBoardTab,
+    // LBX-6: with the command bar, a `+` on the tab strip means a space of its own, so its run
+    // starts at New space; ⌘T and the menu keep splitting beside the focused pane.
+    onNewTab: () =>
+      stageLauncherEnabled()
+        ? openTaskLauncher(tabsRef.current?.activeWorkspacePath() ?? null, { newSpace: true })
+        : tabsRef.current?.runAction("new-tab"),
+    // The breadcrumb names the launcher's target while no tab is open (LAU-09), and only while a
+    // command bar is aimed at one.
+    crumbPath:
+      stageBarModeNow() === "none"
+        ? null
+        : (agentLaunchPage.request.value?.target.workspacePath ?? residentLauncherPath()),
+    // DL-35.3 (amended 2026-10-07, owner): the strip shows the current project's spaces only,
+    // reversing 2026-09-28's every-workspace marks; other projects are reached through the rail.
+    scopeToActiveRepository: true,
+    hideMarks: true,
+  };
   const quickAgents = quickAgentOptions(launcherAgents(), settings.value.quickAgentIds);
   /**
    * The worktree card's actions menu (spec
@@ -2176,6 +2786,7 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
     // launch agents came to offer none.
     agentsResolved: agentsProbed.value,
     ...(agentLaunchPageAvailable ? { onOpenAgentLauncher: openAgentLaunchPage } : {}),
+    ...(stageLauncherEnabled() ? { onRetargetLauncher: retargetStageLauncher } : {}),
     onRunAgent: (agentId, workspacePath) => {
       agentLaunchPage.close();
       void tabsRef.current?.openQuickAgent(agentId, workspacePath);
@@ -2185,8 +2796,7 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
       void tabsRef.current?.openQuickAgent(null, workspacePath);
     },
     onManageAgents: () => {
-      activeCategory.value = "agents";
-      settingsOpen.value = true;
+      openSettingsAt("agents");
     },
     onSplitHere: (workspacePath) => {
       agentLaunchPage.close();
@@ -2196,9 +2806,6 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
     // design D1): ⌘T's list has to reach the Open board on its own, because the
     // tab strip's `+` is gone and top-tab mode has no sidebar `+ New`.
     onOpenBoard: openTaskBoard,
-    // `Create branch from here` is deliberately unwired while Quick Launch is
-    // deferred: the row's only create surface was that popover's worktree
-    // subview. DL-19.7 — a control nothing answers is omitted, not drawn.
     ...(externalAppsAvailable && filesApp !== undefined
       ? {
           onOpenFolder: (path: string) => {
@@ -2220,6 +2827,26 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
     currentLaunchAttempt !== null &&
     launchCanRetryPrompt(currentLaunchAttempt.outcome) &&
     tabsRef.current?.canRetryTaskPrompt(currentLaunchAttempt.tabKey) === true;
+
+  // Dragging `Agent` (the rail's create row) onto a pane adds an agent there. Shared with
+  // Tauri's `New` launcher inside the legacy rail.
+  const newPaneDrop: NewPaneDropDeps = {
+    // Read at pointer time, so the rects belong to whatever tab is on
+    // the stage right now rather than to the one that was there when
+    // the rail last rendered.
+    //
+    // `panelObscured()`, not `overlayCoversPane()`: the question here
+    // is the native view's question — "is anything painting over the
+    // stage" — because the rail keeps its column while the board, the
+    // full-bleed Settings screen and every modal cover the panes.
+    // Reporting no targets is how the drag goes inert; a pane docked
+    // behind an opaque screen is the ⌘T-under-`WebContentsView` bug in
+    // another shape.
+    slotRects: () => (panelObscured() ? [] : (tabsRef.current?.activeSlotRects() ?? [])),
+    onDrop: (paneId, edge) => {
+      void tabsRef.current?.dropAgentPane(paneId, edge);
+    },
+  };
 
   return (
     <DesktopChrome
@@ -2246,25 +2873,10 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
       sidebarNavigation={
         railAvailable ? (
           <AgentRail
-            newPaneDrop={{
-              // Read at pointer time, so the rects belong to whatever tab is on
-              // the stage right now rather than to the one that was there when
-              // the rail last rendered.
-              //
-              // `panelObscured()`, not `overlayCoversPane()`: the question here
-              // is the native view's question — "is anything painting over the
-              // stage" — because the rail keeps its column while the board, the
-              // full-bleed Settings screen and every modal cover the panes.
-              // Reporting no targets is how the drag goes inert; a pane docked
-              // behind an opaque screen is the ⌘T-under-`WebContentsView` bug in
-              // another shape.
-              slotRects: () => (panelObscured() ? [] : (tabsRef.current?.activeSlotRects() ?? [])),
-              onDrop: (paneId, edge) => {
-                void tabsRef.current?.dropAgentPane(paneId, edge);
-              },
-            }}
+            newPaneDrop={newPaneDrop}
             footer={railToolsMounted ? railActions : undefined}
-            collapsed={avatarColumn && effectiveSidebarCollapsed()}
+            tools={railToolsMounted ? railToolProps : undefined}
+            collapsed={effectiveSidebarCollapsed()}
             usageSummary={
               effectiveSidebarCollapsed() ? null : (
                 <RailAgentLimits onOpenUsage={() => openDockTab("usage")} />
@@ -2276,7 +2888,7 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
               onOpenWorkspace: openTaskBoard,
               openWorkspaceDisabled: taskOperationPending.value !== null,
               onFocusAttention: requestAttentionFocus,
-              onResumeWorktree: resumeArchivedWorktree,
+              onResumeWorktree: resumeArchivedWorktreeForRail,
             }}
             onCloseTab={(index) => void closeTab(index)}
             // Close model table row 1: the agent row's ✕ closes that pane, and
@@ -2288,6 +2900,15 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
             }
             onFocusPane={focusRailPane}
             cardActions={railCardActions}
+            remembered={
+              stageLauncherEnabled()
+                ? {
+                    panes: rememberedPanes.value,
+                    onResume: (pane) => void rememberedPress.current?.(pane),
+                    onForget: (pane) => void forgetRememberedPane(pane.id),
+                  }
+                : undefined
+            }
             // A remembered header's close: forget the folder by dropping its
             // history entries; the rail re-derives from `workspacesData`.
             onRemoveWorkspace={removeWorkspaceRecents}
@@ -2329,13 +2950,16 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
             // open on purpose, so the painted state answers instead and the
             // terminals reclaim the space the moment the gesture arms.
             (dockDragging ? dockPainted : dockPresence.mounted) ? "stage--dock" : ""
-          } ${sidebar ? "stage--strip" : ""} ${noticeRowShown ? "stage--notice" : ""}`}
+          } ${sidebar ? "stage--strip" : ""} ${shellStageEnabled() ? STAGE_FLUSH_CLASS : ""}`}
           // One number, two consumers: the panel's own column and the inset
           // that keeps the terminal grid clear of it. A drag updates the
           // live signal, so both move together instead of the terminals
           // catching up when the pointer is released.
           style={{
             "--dock-w": `${dockWidth()}px`,
+            // The open diff column's width, docked left of the dock; 0 while it
+            // is closed or folded over the Explorer (DL-19.11).
+            "--diff-w": `${diffColumnInset.value}px`,
           }}
         >
           {/* DL-18.6: sidebar mode's half of the frame row. The stage spans
@@ -2375,24 +2999,10 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
                 settingsOpen: settingsOpen.value,
               }) ? (
                 <TabStrip
-                  transientPageOpen={agentLaunchPage.request.value !== null}
-                  onBeforeSelect={() => agentLaunchPage.close()}
-                  onSelectTab={selectTab}
-                  onRenameTab={renameTab}
-                  onCloseTab={closeTab}
-                  onCloseTabs={async (indexes) =>
-                    (await tabsRef.current?.closeTabs(indexes)) ?? false
-                  }
-                  fileController={fileController}
-                  onSelectBrowser={selectBrowserTab}
-                  onCloseBrowser={closeBrowserTab}
-                  onSelectAgentBoard={selectAgentBoardTab}
-                  onCloseAgentBoard={closeAgentBoardTab}
-                  // DL-35.3 (amended 2026-10-07, owner): marks show the
-                  // current project's spaces only, reversing 2026-09-28's
-                  // every-workspace marks; other projects are reached
-                  // through the rail.
-                  scopeToActiveRepository
+                  {...stageStripProps}
+                  // The flush stage draws the frame row's half only: the breadcrumb. Its tabs sit
+                  // in the bar below the row (MPR-4).
+                  part={shellStageEnabled() ? "crumbs" : undefined}
                 />
               ) : null}
               {/* The feature toolbar's sidebar-mode mount (2026-08-16). It
@@ -2400,7 +3010,17 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
                   the sidebar's width stops deciding how many of its controls
                   are visible. One element, both layouts, still — `TabBar`
                   mounts this same `chromeActions` in top-tab mode. */}
-              <div class="stage__strip-actions">{chromeActions}</div>
+              {/* MPR-4: the flush stage's toolbar always ends in the dock toggle, whether the
+                  dock is open or closed, and shows it pressed while the dock is open. */}
+              <div class="stage__strip-actions">
+                {chromeActions}
+                {flushDockToggle && !dockState.boardOpen ? (
+                  <DockToggle
+                    open={dockPainted}
+                    onToggle={() => tabsRef.current?.runAction("toggle-dock")}
+                  />
+                ) : null}
+              </div>
               {/* DL-18.9's arrangement, applied to the other edge: while the
                   dock is SHOWN its hide control rides the dock's own header
                   (`DockPanel`), and only a CLOSED column hands its way back
@@ -2408,8 +3028,9 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
                   control. So this mount is the closed half, and `showDock`
                   is what tells the two apart. First in the strip brings the
                   sidebar back, last in it brings the dock back; each control
-                  still sits on the side of the thing it acts on. */}
-              {stripDockToggle ? (
+                  still sits on the side of the thing it acts on. The flush
+                  stage's toolbar carries the toggle itself, above. */}
+              {!flushDockToggle && stripDockToggle ? (
                 <DockToggle
                   open={false}
                   onToggle={() => tabsRef.current?.runAction("toggle-dock")}
@@ -2417,26 +3038,45 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
               ) : null}
             </div>
           ) : null}
-          {/* Spec §4: the first row of the stage's own content, BENEATH the
-              strip and above the terminal grid. Never above the strip — the
-              strip sits at `top: 0` and on macOS a hidden sidebar moves the
-              traffic-light inset onto it, so anything higher renders under
-              OS-painted window buttons. */}
-          {showNotice ? (
-            <MigrationBanner
-              onDismiss={() => {
-                noticeDismissed.value = true;
-              }}
-            />
+          {/* MPR-4, P12: the flush stage's tab bar, a row of its own under the frame row. It is
+              absent with no tab at all, so the launcher stands alone, and under Settings and the
+              Board, as the chips are (`stripShowsTabs`). */}
+          {sidebar &&
+          shellStageEnabled() &&
+          stripShowsTabs({ boardOpen: boardOpen.value, settingsOpen: settingsOpen.value }) ? (
+            <TabStrip {...stageStripProps} part="bar" />
           ) : null}
           <div class="stage__tabs" ref={stagesRef} />
-          {agentLaunchPage.request.value !== null && (
-            <AgentLaunchPage
-              target={agentLaunchPage.request.value.target}
-              agents={quickAgentOptions(launcherAgents(), settings.value.quickAgentIds)}
-              resolved={agentsProbed.value}
+          {stageFormOpen && stageForm.value !== null && (
+            <StageLauncherForm
+              form={stageForm.value}
+              recents={shownWorkspaces.value}
+              onLeave={leaveStageForm}
+              onResumeSession={(entry) => resumeSessionEntry(entry)}
+            />
+          )}
+          {!stageFormOpen && stageBarModeNow() !== "none" && (
+            <StageLauncherBar
+              mode={stageBarModeNow() as "resident" | "floating"}
+              targetPath={
+                agentLaunchPage.request.value?.target.workspacePath ?? residentLauncherPath()
+              }
+              target={agentLaunchPage.request.value?.target ?? null}
+              startNewSpace={agentLaunchPage.request.value?.startNewSpace === true}
+              recents={workspacesData.value.recents}
+              livePaths={tabViews.value.flatMap((tab) =>
+                tab.workspacePath === null ? [] : [tab.workspacePath],
+              )}
+              scans={repositoryScans.value}
+              tabs={tabViews.value}
+              now={Date.now()}
+              agents={launchPageAgents(launcherAgents(), settings.value.quickAgentIds, {
+                probed: agentsProbed.value,
+                disabledAgents: settings.value.disabledAgents,
+              })}
+              commands={launchPageCommands()}
               pending={agentLaunchPage.pending.value}
-              error={agentLaunchPage.error.value}
+              failure={agentLaunchPage.failure.value?.message ?? stageLauncherNotice.value}
               active={
                 !settingsOpen.value &&
                 !boardOpen.value &&
@@ -2445,31 +3085,60 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
                 !agentQuickPickerOpen.value &&
                 !usageConsentOpen.value
               }
-              onRun={(id) => {
-                void agentLaunchPage.run(id);
+              onRun={runFromStageLauncher}
+              onPickProject={pickStageLauncherProject}
+              onOpenFolder={() => void openFolderFromStageLauncher()}
+              onNewWorktree={newWorktreeFromStageLauncher}
+              newWorktreeRequest={stageBarWorktreeRequest.value}
+              openInNewWorktree={stageBarOpensForWorktree.value}
+              onOpenedInNewWorktree={() => {
+                stageBarOpensForWorktree.value = false;
               }}
-              onRunInNewSpace={(id) => {
-                void agentLaunchPage.run(id, "new-space");
+              onClone={openCloneForm}
+              onRetry={() => {
+                if (agentLaunchPage.failure.value === null) stageLauncherNotice.value = null;
+                else void agentLaunchPage.retry();
               }}
-              choices={quickAgentChoices()}
-              onToggleChoice={toggleQuickAgent}
-              onBack={() => agentLaunchPage.close(true)}
-              onSettings={() => {
-                activeCategory.value = "agents";
-                settingsOpen.value = true;
+              onClose={() => {
+                if (agentLaunchPage.request.value !== null) agentLaunchPage.close(true);
               }}
             />
           )}
-          {/* The document, on the stage rather than parked in the explorer
-              panel (spec §4.2). It COVERS `.stage__tabs` instead of
-              unmounting it: the terminal grid keeps its size, so taking the
-              stage back costs no xterm reflow and no PTY resize round-trip.
-              Deliberately NOT gated on `dockOpen`, unlike the old preview
-              block that inherited that gate from the panel around it — an
-              open document is not part of the file tree, and ⌘⇧B should not
-              throw an editor away. `StageSurface` owns the condition so it is
-              testable without an `<App>` harness. */}
-          <StageSurface controller={fileController} />
+          {!stageLauncherEnabled() && agentLaunchPage.request.value !== null && (
+            <AgentLaunchPage
+              target={agentLaunchPage.request.value.target}
+              contextRow={launchContextRow(agentLaunchPage.request.value.target)}
+              agents={launchPageAgents(launcherAgents(), settings.value.quickAgentIds, {
+                probed: agentsProbed.value,
+                disabledAgents: settings.value.disabledAgents,
+              })}
+              commands={launchPageCommands()}
+              resolved={agentsProbed.value}
+              pending={agentLaunchPage.pending.value}
+              error={agentLaunchPage.failure.value?.message ?? null}
+              onRetry={() => {
+                void agentLaunchPage.retry();
+              }}
+              active={
+                !settingsOpen.value &&
+                !boardOpen.value &&
+                editorRequest.value === null &&
+                !saveDialogOpen.value &&
+                !agentQuickPickerOpen.value &&
+                !usageConsentOpen.value
+              }
+              onRun={(id, override) => {
+                void agentLaunchPage.run(id, "target", override);
+              }}
+              onRunInNewSpace={(id, override) => {
+                void agentLaunchPage.run(id, "new-space", override);
+              }}
+              onBack={() => agentLaunchPage.close(true)}
+              onSettings={() => {
+                openSettingsAt("agents");
+              }}
+            />
+          )}
           {/* The browser, on the stage the same way the document is — its
               own component owns the mount condition (browser-surface.tsx).
               The native view paints above every DOM layer, so "something
@@ -2479,6 +3148,7 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
               popover is `right: 0` and 320px wide, so it opens INSIDE the
               surface and the user types into something they cannot see. */}
           <BrowserSurface hidden={panelObscured()} onClose={closeBrowserTab} />
+          <BrowserSideSlot />
           {/* The Agent Board, on the stage the same way the other two are
               (spec §4.1) — its own component owns the mount condition, so it
               is testable without an `<App>` harness. `boardView` is built once
@@ -2490,6 +3160,17 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
           {/* DL-35.1: Mission Control covers the stage above a document or the
               browser (the latter hidden through `overlayCoversPane`). */}
           {missionControl.view}
+          {/* Left of the dock, while a Changes row is selected and only while the
+              dock is at rest open, so it never floats where a sliding dock used
+              to be. Before the panel in the DOM, so the dock's resize grip, which
+              overhangs its inner edge, stays on top of the column's seam. */}
+          {dockPresence.entered ? (
+            <DiffColumn
+              controller={fileController}
+              dockWidth={dockWidth()}
+              onFocusReleased={() => tabsRef.current?.focusActive()}
+            />
+          ) : null}
           {/* Gated on the `dockOpen` setting. The column hosts three
               surfaces since 2026-08-16, so `App` picks the body — that is
               what keeps `DockPanel` from importing every feature it can
@@ -2497,36 +3178,90 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
               a profile that stored "sessions" and then moved to a host with
               no `sessions_list` must not paint an empty column. */}
           {dockPresence.mounted ? (
-            <DockPanel
-              entered={dockPresence.entered}
-              tabs={availableDockTabs(sessionsSupported.value)}
-              activeTab={dockTab()}
-              onSelectTab={(tab) => updateSettings({ dockTab: tab })}
-              width={dockWidth()}
-              onWidthChange={(width) => updateSettings({ dockWidth: width })}
-              // Through the action for the same reason the toolbar button is
-              // (see `chromeActions` above): the chord path owns the focus
-              // guard, so the drag-past-the-floor gesture must not flip
-              // `dockOpen` on its own.
-              onClose={() => tabsRef.current?.runAction("toggle-dock")}
-            >
-              {dockTab() === "explorer" ? (
-                <ExplorerTab
-                  controller={fileController}
-                  workspacePath={activeWorkspace.value}
-                  canCreate={fileCreateAvailable}
+            <DockSlot
+              legacy={
+                <DockPanel
+                  entered={dockPresence.entered}
+                  tabs={availableDockTabs(sessionsSupported.value)}
+                  activeTab={dockTab()}
+                  onSelectTab={(tab) => updateSettings({ dockTab: tab })}
+                  width={dockWidth()}
+                  onWidthChange={(width) => updateSettings({ dockWidth: width })}
+                  // Through the action for the same reason the toolbar button is
+                  // (see `chromeActions` above): the chord path owns the focus
+                  // guard, so the drag-past-the-floor gesture must not flip
+                  // `dockOpen` on its own.
+                  onClose={() => tabsRef.current?.runAction("toggle-dock")}
+                >
+                  {dockTab() === "explorer"
+                    ? dockBodies.files
+                    : dockTab() === "usage"
+                      ? dockBodies.usage
+                      : dockBodies.history}
+                </DockPanel>
+              }
+              // `agentDock` switch: one strip and one body. Closing goes
+              // through the action too, so the focus guard stays the one way out.
+              stacked={
+                <AgentDock
+                  entered={dockPresence.entered}
+                  selection={{ onFocusPane: focusRailPane, onSelectTab: selectTab }}
+                  onClose={() => tabsRef.current?.runAction("toggle-dock")}
+                  bodies={{
+                    changes: gitChangesAvailable
+                      ? {
+                          watch: (root) => <DockChangesWatch root={root} />,
+                          section: (root) => (
+                            <DockChanges root={root} controller={fileController} />
+                          ),
+                          count: changedFileCount,
+                        }
+                      : null,
+                    // Changes is its own view here; the files are tabs, with the tree behind +.
+                    files: {
+                      controller: fileController,
+                      explorer: (root) => (
+                        <DockFileTree
+                          controller={fileController}
+                          workspacePath={root}
+                          canCreate={fileCreateAvailable}
+                        />
+                      ),
+                      document: (root) => (
+                        <DockFileBody
+                          controller={fileController}
+                          workspacePath={root}
+                          canCreate={fileCreateAvailable}
+                        />
+                      ),
+                    },
+                    usage: ({ item, space }) => (
+                      <DockUsage
+                        item={item}
+                        space={space}
+                        onOpenDetails={() => tabsRef.current?.runAction("open-usage")}
+                      />
+                    ),
+                    history: sessionsSupported.value
+                      ? ({ item, cwd }) => (
+                          <DockHistory
+                            item={item}
+                            cwd={cwd}
+                            onResume={(entry) => void resumeSessionEntry(entry)}
+                          />
+                        )
+                      : null,
+                  }}
                 />
-              ) : dockTab() === "usage" ? (
-                <UsageDockTab />
-              ) : (
-                <SessionsDockTab onResume={(entry) => void resumeSessionEntry(entry)} />
-              )}
-            </DockPanel>
+              }
+            />
           ) : null}
+          <DockSections />
+          <HunkQueue />
           {boardOpen.value ? (
             <OpenBoard
               canBrowseSessions={sessionsSupported.value}
-              lastSession={lastSession.value}
+              lastSession={stageLauncherEnabled() ? null : lastSession.value}
               onReopenLastSession={async () => {
                 const manager = tabsRef.current;
                 if (manager === null) {
@@ -2564,7 +3299,13 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
               canRetryDelivery={canRetryTaskDelivery}
               canFocusOpenedAgent={launchTargetExists}
               hasUserDraftContent={taskDraftTouched.value}
-              externalPending={taskOperationPending.value}
+              externalPending={
+                taskOperationPending.value ??
+                (workspaceDropChecking.value ? "selecting-workspace" : null)
+              }
+              onPendingChange={(pending) => {
+                boardSelectionPending.value = pending;
+              }}
               onRetryDelivery={handleRetryTaskPrompt}
               onFocusOpenedAgent={focusTaskLaunchTarget}
               onClearDraft={clearTaskLaunchDraft}
@@ -2637,7 +3378,31 @@ export function App({ boot = { kind: "normal" } }: { boot?: BootMode } = {}) {
             </div>
           ) : null}
           <PersistErrorBar />
-          <SettingsScreen open={settingsOpen.value} onClose={closePanel} />
+          <WorkspaceDrop
+            enabled={taskOperationPending.value === null && !boardSelectionPending.value}
+            onChecking={(checking) => {
+              workspaceDropChecking.value = checking;
+            }}
+            onSelect={(path, paths) => {
+              settingsOpen.value = false;
+              usageOpen.value = false;
+              // `stageLauncher`: a dropped folder joins the rail and the launcher aims at it,
+              // instead of raising the Open board.
+              if (stageLauncherEnabled()) {
+                dropIntoStageLauncher(path, paths, showStageLauncherAt);
+                return;
+              }
+              for (const root of [...paths].reverse()) recordWorkspaceOpen(root);
+              selectDraftWorkspace(path);
+              openTaskBoard();
+            }}
+          />
+          <AttentionSwitcher />
+          <UsagePage open={usageOpen.value} onClose={closeUsage} />
+          <SettingsSurface open={settingsOpen.value} onClose={closePanel} />
+          <RepoConfigShell
+            materialize={(intent) => tabsRef.current?.materialize(intent) ?? Promise.resolve(false)}
+          />
         </main>
       }
       // Off by default since 2026-08-16 (`showStatusBar`): the row is pure

@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { readFileSync } from "node:fs";
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -70,23 +69,35 @@ describe("AttentionChip", () => {
       expect(chip().getAttribute("aria-expanded")).toBe("true");
     });
 
-    it("is yellow for a question and red once anything failed", () => {
+    it("is the shared quiet chip in the need tone: a bell, the count, the needs-you wash and ink", () => {
       mount(listOf(TWO_ASKS));
-      expect(chip().dataset.tone).toBe("asked");
 
-      mount(listOf([...TWO_ASKS, { attention: "error" }]));
-      expect(chip().dataset.tone).toBe("failed");
-      expect(chip().getAttribute("aria-label")).toBe("3 need you");
+      // MPR-4: 24 high, no fill until hover, a bell where the dot was.
+      expect(chip().querySelector("svg")).not.toBeNull();
+      expect(chip().className).toContain("h-(--chip-h-24)");
+      expect(chip().className).toContain("bg-transparent");
+      // `chrome.css` `.chip-need`: `--state-needs-you-bg` as a background layer, `--ink-need` text
+      // (RCP-10: status text reads the ink, never the pure hue), the 12px regular chip text.
+      expect(chip().className).toContain(
+        "bg-[linear-gradient(var(--state-needs-you-bg),var(--state-needs-you-bg))]",
+      );
+      expect(chip().className).toContain("text-(--ink-need)");
+      expect(chip().className).toContain("text-xs");
+      expect(chip().className).toContain("font-normal");
+      expect(chip().className).not.toContain("text-(--ink-fail)");
     });
 
-    it("paints each tone with its own colour token", () => {
-      const css = readFileSync("src/styles/23-attention-popover.css", "utf8");
+    it("keeps the need tone while any pane asks, and takes the mock's fail ink only when every one failed", () => {
+      mount(listOf([...TWO_ASKS, { attention: "error" }]));
+      expect(chip().dataset.tone).toBe("asked");
+      expect(chip().className).toContain("text-(--ink-need)");
+      expect(chip().getAttribute("aria-label")).toBe("3 need you");
 
-      // DL-3.2: yellow is `--status-unread` (DL-27.3), red is `--red`.
-      expect(css).toMatch(/\.attn-chip__dot\s*{[^}]*background:\s*var\(--status-unread\)/);
-      expect(css).toMatch(
-        /\.attn-chip\[data-tone="failed"\]\s+\.attn-chip__dot\s*{[^}]*background:\s*var\(--red\)/,
-      );
+      mount(listOf([{ attention: "error" }, { attention: "error" }]));
+      expect(chip().dataset.tone).toBe("failed");
+      expect(chip().className).toContain("text-(--ink-fail)");
+      expect(chip().className).not.toContain("text-(--ink-need)");
+      expect(chip().className).not.toContain("--state-needs-you-bg");
     });
 
     it("leaves with the last pane, and does not come back already open", () => {

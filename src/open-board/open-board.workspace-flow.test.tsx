@@ -36,6 +36,13 @@ import { initializeDesktopEnvironment, resetDesktopEnvironmentForTests } from ".
 import { resetLauncherStore, newTaskDraft } from "../launcher/launcher-store";
 import { resetAgentDetectionForTests } from "../terminal/agent-detection-store";
 import { OpenBoard } from "./open-board";
+import { workspacesData } from "./workspaces-store";
+import {
+  pushRecent,
+  WORKSPACES_VERSION,
+  MAX_RECENTS,
+  type RecentWorkspace,
+} from "../lib/workspace-recents";
 
 const settle = async (): Promise<void> => {
   await act(async () => {
@@ -62,6 +69,20 @@ describe("OpenBoard create-workspace flow", () => {
     act(() => render(null, host));
     resetDesktopEnvironmentForTests();
   });
+
+  /** The row's buttons plus the folder menu's rows (opened first): where every workspace action lives. */
+  const pickerButtons = async (): Promise<HTMLButtonElement[]> => {
+    if (host.querySelector(".nt-workspace-picker__menu") === null) {
+      await act(async () => {
+        host.querySelector<HTMLButtonElement>(".nt-workspace-picker__trigger")?.click();
+      });
+    }
+    return [
+      ...host.querySelectorAll<HTMLButtonElement>(
+        ".nt-agent-launcher__action, .nt-workspace-picker__menu button",
+      ),
+    ];
+  };
 
   const mount = async (): Promise<void> => {
     await act(async () => {
@@ -91,9 +112,9 @@ describe("OpenBoard create-workspace flow", () => {
   it("opens the create-workspace subview from the composer", async () => {
     await mount();
 
-    const trigger = [
-      ...host.querySelectorAll<HTMLButtonElement>(".nt-board__more-actions button"),
-    ].find((button) => button.textContent?.includes("Create workspace"));
+    const trigger = (await pickerButtons()).find((button) =>
+      button.textContent?.includes("Create workspace"),
+    );
     await act(async () => trigger?.click());
 
     expect(host.querySelector(".nt-create-workspace")).not.toBeNull();
@@ -103,9 +124,9 @@ describe("OpenBoard create-workspace flow", () => {
   it("creates, selects the folder, and returns to the composer", async () => {
     createWorkspaceMock.mockResolvedValue({ path: "/Users/dev/sandbox" });
     await mount();
-    const trigger = [
-      ...host.querySelectorAll<HTMLButtonElement>(".nt-board__more-actions button"),
-    ].find((button) => button.textContent?.includes("Create workspace"));
+    const trigger = (await pickerButtons()).find((button) =>
+      button.textContent?.includes("Create workspace"),
+    );
     await act(async () => trigger?.click());
 
     const name = host.querySelector<HTMLInputElement>('input[aria-label="Folder name"]');
@@ -122,5 +143,23 @@ describe("OpenBoard create-workspace flow", () => {
     expect(newTaskDraft.value.workspacePath).toBe("/Users/dev/sandbox");
     expect(host.querySelector(".nt-create-workspace")).toBeNull();
     expect(host.querySelector(".nt-board__head")).not.toBeNull();
+  });
+
+  it("lists the newest few folders even though the store keeps the whole history", async () => {
+    let recents: readonly RecentWorkspace[] = [];
+    for (let i = 0; i < 23; i += 1)
+      recents = pushRecent(recents, `/Users/dev/p${i}`, 1_000 + i, undefined, undefined, 50);
+    workspacesData.value = { version: WORKSPACES_VERSION, recents };
+    await mount();
+
+    await pickerButtons();
+    const listed = [
+      ...host.querySelectorAll<HTMLElement>('.nt-workspace-picker__menu [role="menuitemradio"]'),
+    ].map((row) => row.title);
+
+    expect(workspacesData.value.recents).toHaveLength(23);
+    expect(listed).toHaveLength(MAX_RECENTS);
+    expect(listed[0]).toBe("/Users/dev/p22");
+    workspacesData.value = { version: WORKSPACES_VERSION, recents: [] };
   });
 });

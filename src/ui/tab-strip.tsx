@@ -1,37 +1,21 @@
 /** One strip for every surface. Async actions resolve targets by identity;
- * display positions never replace the indexes owned by TabManager/files. */
-import type { ComponentChildren } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { Globe, PushPin, SquaresFour, TerminalWindow, X } from "@phosphor-icons/react";
-import { activeTabIndex, tabViews } from "../terminal/tabs-store";
+ * display positions never replace the indexes owned by TabManager/files.
+ *
+ * Behind the `shellStage` switch the stage draws the strip as two parts (`part`): the breadcrumb in
+ * the frame row and the tab bar under it (`StageCrumbs`, `StageTabBar`). Without a `part` this is
+ * the shipped strip, which top-tab mode and the switch-off stage still use. */
+import { Cancel01Icon, Pin02Icon } from "@hugeicons/core-free-icons";
 import { UNSEQUENCED } from "../lib/open-sequence";
-import {
-  mergeStripOrder,
-  moveStripTab,
-  setStripPinned,
-  stripPreferences,
-} from "../lib/strip-order";
-import { AgentGlyph } from "./controls/agent-glyph";
-import { fileIcon } from "../files/ui/file-icons";
-import { CHROME_ICON, DeckIcon } from "./controls/deck-icon";
+import { DeckIcon, GLYPH_INLINE } from "./controls/deck-icon";
 import type { FileSurfaceController } from "../files/file-surface-controller";
-import { activeWorkspace, fileSurfaces, promoteFileTab } from "../files/file-surface-store";
-import { fileTabViews } from "../files/file-tab-views";
-import { browserState, browserSurfaceActive } from "../browser/browser-store";
-import { agentBoardSurfaceActive } from "./agent-board-store";
-import { stageSurfaceDescriptors } from "./stage-surface-strip";
-import { repositoryScans } from "../repositories/repositories-store";
-import { activeRepositoryTabIndexes } from "../repositories/repository-model";
-import { paneTails } from "../terminal/session-tail-store";
-import { tabTail } from "./agent-rail-model";
-import { sessionTitlesFor } from "./agent-rail-card-model";
-import { sessionEntries } from "../sessions/sessions-store";
-import { TabStripMenu, type StripMenuAction, type StripMenuAnchor } from "./tab-strip-menu";
-import { createTabStripDrag } from "./tab-strip-drag";
-import { closeChips, closeTargets, type TabCloseTarget } from "./tab-strip-close";
+import { TabStripMenu } from "./tab-strip-menu";
+import { closeTargets } from "./tab-strip-close";
+import { isContextMenuKey } from "./context-menu-key";
 import { SpaceBar } from "./spaces/space-bar";
-import { buildSpaces, type Space } from "./spaces/space-model";
-import { currentSpaceLayout } from "./spaces/space-order";
+import { stripModel, type Chip } from "./tab-strip-chips";
+import { useTabStrip } from "./use-tab-strip";
+import { StageCrumbs } from "./stage-crumbs";
+import { StageTabBar } from "./stage-tab-bar";
 
 export interface TabStripProps {
   transientPageOpen?: boolean;
@@ -48,229 +32,36 @@ export interface TabStripProps {
   onSelectAgentBoard(): void;
   onCloseAgentBoard(): void | Promise<void>;
   scopeToActiveRepository: boolean;
-}
-
-interface Chip {
-  readonly key: string;
-  readonly openedAt: number;
-  readonly label: string;
-  readonly closeLabel: string;
-  readonly kind: "terminal" | "file" | "browser" | "agent-board";
-  readonly active: boolean;
-  readonly glyph: ComponentChildren;
-  readonly dirty?: boolean;
-  readonly preview?: boolean;
-  readonly terminalKey?: number;
-  readonly workspace?: string;
-  readonly path?: string;
-  readonly select: () => void;
-  readonly close: () => void | Promise<void>;
-}
-
-function terminalChips(props: TabStripProps, surfaceActive: boolean): readonly Chip[] {
-  const tabs = tabViews.value;
-  const active = activeTabIndex.value;
-  const indexes = props.scopeToActiveRepository
-    ? activeRepositoryTabIndexes(tabs, active, repositoryScans.value)
-    : tabs.map((_, index) => index);
-  return indexes.flatMap((index) => {
-    const tab = tabs[index];
-    if (!tab) return [];
-    const tail = tabTail(tab, paneTails.value);
-    const agent = tab.agents.find((item) => item === tab.process) ?? tab.agents[0];
-    return [
-      {
-        key: `tab-${tab.key}`,
-        openedAt: tab.openedAt ?? UNSEQUENCED,
-        label: tab.name ?? (tail || tab.process || "shell"),
-        closeLabel: "Close tab",
-        kind: "terminal" as const,
-        terminalKey: tab.key,
-        active: index === active && !surfaceActive,
-        glyph: agent ? (
-          <AgentGlyph agent={agent} className="tab__logo" />
-        ) : (
-          <DeckIcon icon={TerminalWindow} size={CHROME_ICON} />
-        ),
-        select: () => {
-          if (index !== active || surfaceActive || props.transientPageOpen)
-            props.onSelectTab(index);
-        },
-        close: () => {
-          const current = tabViews.value.findIndex((item) => item.key === tab.key);
-          if (current >= 0) return props.onCloseTab(current);
-        },
-      },
-    ];
-  });
-}
-
-function surfaceChips(props: TabStripProps): readonly Chip[] {
-  const files = fileTabViews(props.fileController);
-  const workspace = activeWorkspace.value;
-  return stageSurfaceDescriptors(props.fileController).flatMap((surface): Chip[] => {
-    if (surface.kind === "file") {
-      const tab = files[surface.index];
-      if (!tab || !workspace) return [];
-      return [
-        {
-          key: `file-${workspace}-${tab.path}-${surface.openedAt}`,
-          openedAt: surface.openedAt,
-          label: tab.name,
-          closeLabel: `Close ${tab.name}`,
-          kind: "file",
-          workspace,
-          path: tab.path,
-          active: tab.active,
-          dirty: tab.dirty,
-          preview: tab.preview,
-          glyph: <DeckIcon icon={fileIcon(tab.name)} size={CHROME_ICON} />,
-          select: () => props.fileController.activate(surface.index),
-          close: () => props.fileController.closePath(workspace, tab.path),
-        },
-      ];
-    }
-    const browser = surface.kind === "browser";
-    return [
-      {
-        key: `${surface.kind}-${surface.openedAt}`,
-        openedAt: surface.openedAt,
-        label: browser ? browserState.value.title || browserState.value.url || "Browser" : "Agents",
-        closeLabel: browser ? "Close the browser tab" : "Close the agent board tab",
-        kind: surface.kind,
-        active: browser ? browserSurfaceActive.value : agentBoardSurfaceActive.value,
-        glyph: <DeckIcon icon={browser ? Globe : SquaresFour} size={CHROME_ICON} />,
-        select: () => {
-          if (
-            props.transientPageOpen ||
-            (browser ? !browserSurfaceActive.value : !agentBoardSurfaceActive.value)
-          ) {
-            (browser ? props.onSelectBrowser : props.onSelectAgentBoard)();
-          }
-        },
-        close: browser ? props.onCloseBrowser : props.onCloseAgentBoard,
-      },
-    ];
-  });
+  /** Drop the space marks, for a layout whose rail already lists the spaces.
+   * Top-tab mode has no rail, so its marks are the only terminal tabs. */
+  hideMarks?: boolean;
+  /** The flush stage's half: `crumbs` is the frame row's breadcrumb, `bar` the tab bar under it. */
+  part?: "crumbs" | "bar";
+  /** The "+" at the end of the tab bar: the same new-tab action the shortcut runs. */
+  onNewTab?(): void;
+  /** The folder the breadcrumb names while no tab is open: the launcher's target (LAU-09). */
+  crumbPath?: string | null;
 }
 
 export function TabStrip(props: TabStripProps) {
-  const surfaceActive =
-    props.fileController.activeIndex() >= 0 ||
-    browserSurfaceActive.value ||
-    agentBoardSurfaceActive.value;
-  const terminals = terminalChips(props, surfaceActive);
-  const surfaces = surfaceChips(props);
-  const preferences = stripPreferences.value;
-  // DL-35.3: every terminal tab first, as a space mark in the RAIL's order
-  // (owner, 2026-09-29 — a mark sits where its tab sits in the sidebar and
-  // never moves because something else opened), then the documents and the
-  // browser as chips in the strip's merged order, so a pinned or dragged
-  // surface keeps its place among surfaces. `TabManager.stripSlots` reads the
-  // same `currentSpaceLayout`, so ⌘1–9 counts what is drawn.
-  const merged = mergeStripOrder(terminals, surfaces, preferences).map(
-    (slot) => (slot.kind === "tab" ? terminals : surfaces)[slot.index]!,
-  );
-  const layout = currentSpaceLayout();
-  const rank = new Map<number, number>(
-    layout.order.flatMap((index, position) => {
-      const key = tabViews.value[index]?.key;
-      return key === undefined ? [] : [[key, position] as const];
-    }),
-  );
-  const railRank = (chip: Chip): number =>
-    rank.get(chip.terminalKey ?? -1) ?? Number.MAX_SAFE_INTEGER;
-  const chips = [
-    ...[...merged.filter((chip) => chip.kind === "terminal")].sort(
-      (left, right) => railRank(left) - railRank(right),
-    ),
-    ...merged.filter((chip) => chip.kind !== "terminal"),
-  ];
-  const spaces = buildSpaces({
-    tabs: tabViews.value,
-    order: chips.flatMap((chip) =>
-      chip.kind === "terminal"
-        ? [tabViews.value.findIndex((tab) => tab.key === chip.terminalKey)]
-        : [],
-    ),
-    activeIndex: activeTabIndex.value,
-    scans: repositoryScans.value,
-    groups: layout.groups,
-    // The breadcrumb's session crumb reads the rail's first prompts (DL-27.28).
-    titles: sessionTitlesFor(tabViews.value, sessionEntries.value),
-  });
-  const chipFor = (space: Space): Chip | undefined =>
+  if (props.part === "crumbs") return <StageCrumbs {...props} />;
+  if (props.part === "bar") return <StageTabBar {...props} />;
+  return <ShippedTabStrip {...props} />;
+}
+
+function ShippedTabStrip(props: TabStripProps) {
+  const { chips, spaces } = stripModel(props);
+  const strip = useTabStrip(props, chips);
+  const { preferences, menu, owner, error, list } = strip;
+  const chipFor = (space: { readonly key: number }): Chip | undefined =>
     chips.find((chip) => chip.kind === "terminal" && chip.terminalKey === space.key);
-  const [menu, setMenu] = useState<StripMenuAnchor | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const list = useRef<HTMLDivElement>(null);
-  const closing = useRef(false);
-  const latest = useRef(chips);
-  latest.current = chips;
-  const owner = chips.find((chip) => chip.key === menu?.key);
-  const scope = props.scopeToActiveRepository ? activeWorkspace.value : null;
-
-  useLayoutEffect(() => {
-    setMenu(null);
-  }, [scope]);
-  useLayoutEffect(() => {
-    if (menu && !owner) setMenu(null);
-  }, [menu, owner]);
-  useEffect(() => {
-    if (!list.current) return;
-    return createTabStripDrag(list.current, {
-      onStart: () => setMenu(null),
-      onDrop: (source, before) => {
-        const all = [
-          ...tabViews.value.map((tab) => tab.openedAt ?? UNSEQUENCED),
-          ...[...fileSurfaces.value.values()].flatMap((surface) =>
-            surface.tabs.map((tab) => tab.openedAt),
-          ),
-          ...latest.current.map((chip) => chip.openedAt),
-        ];
-        moveStripTab(
-          source,
-          before,
-          latest.current.map((chip) => chip.openedAt),
-          all,
-        );
-      },
-    });
-  }, []);
-
-  const close = (targets: readonly TabCloseTarget[], bulk = false): void => {
-    if (closing.current) return;
-    closing.current = true;
-    setError(null);
-    void closeChips(targets, props, bulk)
-      .catch((cause: unknown) => {
-        console.error("[tab-strip] Close failed", cause);
-        setError("Could not close the selected tabs. Please try again.");
-      })
-      .finally(() => {
-        closing.current = false;
-      });
-  };
-  const openMenu = (chip: Chip, trigger: HTMLElement, x: number, y: number): void => {
-    setMenu({ key: chip.key, trigger, rect: { left: x, right: x, top: y, bottom: y } });
-  };
-  const actOnMenu = (action: StripMenuAction): void => {
-    if (!owner) return;
-    setMenu(null);
-    if (action !== "pin") {
-      close(closeTargets(chips, owner.key, action), action !== "close");
-      return;
-    }
-    const pinned = preferences.pinned.includes(owner.openedAt);
-    if (!pinned && owner.workspace && owner.path) promoteFileTab(owner.workspace, owner.path);
-    setStripPinned(owner.openedAt, !pinned);
-  };
 
   return (
     <>
       {spaces.length > 0 && (
         <SpaceBar
           spaces={spaces}
+          hideMarks={props.hideMarks}
           menuKey={owner?.kind === "terminal" ? (owner.terminalKey ?? null) : null}
           onGo={(space) => {
             props.onBeforeSelect?.();
@@ -278,7 +69,7 @@ export function TabStrip(props: TabStripProps) {
           }}
           onMenu={(space, trigger, x, y) => {
             const chip = chipFor(space);
-            if (chip) openMenu(chip, trigger, x, y);
+            if (chip) strip.openMenu(chip, trigger, x, y);
           }}
           onRename={(space, name) => props.onRenameTab?.(space.tabIndex, name)}
         />
@@ -307,15 +98,15 @@ export function TabStrip(props: TabStripProps) {
               onContextMenu={(event) => {
                 event.preventDefault();
                 event.stopPropagation();
-                openMenu(chip, event.currentTarget, event.clientX, event.clientY);
+                strip.openMenu(chip, event.currentTarget, event.clientX, event.clientY);
               }}
               onKeyDown={(event) => {
                 if (event.target !== event.currentTarget) return;
-                if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+                if (isContextMenuKey(event)) {
                   event.preventDefault();
                   event.stopPropagation();
                   const rect = event.currentTarget.getBoundingClientRect();
-                  openMenu(chip, event.currentTarget, rect.left, rect.bottom);
+                  strip.openMenu(chip, event.currentTarget, rect.left, rect.bottom);
                 } else if (event.key === "Enter" || event.key === " ") {
                   event.preventDefault();
                   props.onBeforeSelect?.();
@@ -323,14 +114,14 @@ export function TabStrip(props: TabStripProps) {
                 }
               }}
             >
-              <span class="tab__glyph">{chip.glyph}</span>
+              <span class="tab__glyph">{chip.glyph("tab__logo")}</span>
               <span class={`tab__label ${chip.preview ? "tab__label--preview" : ""}`}>
                 {chip.label}
               </span>
               {chip.dirty && <span class="tab__dot tab__dot--dirty" aria-hidden="true" />}
               {pinned ? (
                 <span class="tab__pin" aria-hidden="true">
-                  <DeckIcon icon={PushPin} size={CHROME_ICON} />
+                  <DeckIcon icon={Pin02Icon} size={GLYPH_INLINE} />
                 </span>
               ) : (
                 <button
@@ -339,10 +130,10 @@ export function TabStrip(props: TabStripProps) {
                   aria-label={chip.closeLabel}
                   onClick={(event) => {
                     event.stopPropagation();
-                    close([chip]);
+                    strip.close([chip]);
                   }}
                 >
-                  <DeckIcon icon={X} size={CHROME_ICON} />
+                  <DeckIcon icon={Cancel01Icon} size={GLYPH_INLINE} />
                 </button>
               )}
             </div>
@@ -363,8 +154,8 @@ export function TabStrip(props: TabStripProps) {
           }
           canCloseOthers={closeTargets(chips, owner.key, "others").length > 0}
           canCloseRight={closeTargets(chips, owner.key, "right").length > 0}
-          onAction={actOnMenu}
-          onClose={() => setMenu(null)}
+          onAction={strip.actOnMenu}
+          onClose={strip.closeMenu}
         />
       )}
       {error && (

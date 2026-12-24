@@ -8,8 +8,9 @@
   overview and the [glossary](docs/internals/glossary.md).
 - Repository rules for contributors and agents, including the
   [documentation rules](AGENTS.md#documentation): [AGENTS.md](AGENTS.md).
-- Visual rules: [docs/DESIGN-LANGUAGE.md](docs/DESIGN-LANGUAGE.md). They are numbered,
-  cited from code comments, and parsed by a test.
+- Visual rules: [docs/DESIGN-LANGUAGE.md](docs/DESIGN-LANGUAGE.md). Invariants hold the
+  system together. Patterns describe today's surfaces, and a redesign can replace them. Every
+  rule is numbered, cited from code comments, and parsed by a test.
 
 ## Where the project is
 
@@ -17,8 +18,7 @@ SpaceVibe Deck 1.0 shipped on 2026-08-20 for macOS on Apple Silicon (signed and 
 and for Windows x64 (unsigned, and not yet verified on real Windows hardware). Since then
 the surfaces around the Agent Rail, session restore and the sidebar have been reshaped and
 are being finished for the next release. Most of that work has suite and build evidence but
-no pass in a running app yet. The Tauri host under `src-tauri/` is feature-frozen; new
-features land on Electron only.
+no pass in a running app yet.
 
 ## What is most likely to be accepted
 

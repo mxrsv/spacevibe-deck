@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { parseRules } from "../styles/css-weight-sites";
 
 // Host stubs the rail's import graph still reaches under jsdom. The logo,
 // favicon-scan, native-dialog and file-drop paths left the rail on 2026-08-16
@@ -29,6 +30,10 @@ vi.mock("../terminal/file-drop", () => ({
 // The rail tests exercise the controls around the icon, not Phosphor itself.
 vi.mock("./controls/deck-icon", () => ({
   CHROME_ICON: 13,
+  GLYPH_INLINE: 12,
+  GLYPH_ROW: 14,
+  GLYPH_FEATURE: 16,
+  ROW_ICON: 14,
   FEATURE_ICON: 15,
   DeckIcon: ({ size }: { readonly size: number }) => <span data-deck-icon-size={size} />,
 }));
@@ -211,9 +216,7 @@ function click(element: Element | null | undefined): void {
 }
 
 /**
- * Every session row in the tree (DL-27.28). The label line's `+`
- * (`.asr-checkout__add`) shares no class with a row, so this stays a pure
- * "how many rows are drawn" count.
+ * Every session row in the tree (DL-27.28): a pure "how many rows are drawn" count.
  */
 function rows(): HTMLElement[] {
   return [...host.querySelectorAll<HTMLElement>(".asr-card__row")];
@@ -559,14 +562,14 @@ describe("AgentRail worktree cards (design 2026-08-25)", () => {
     const listed = rows();
     expect(listed.map((row) => row.dataset.state)).toEqual(["asked", "working"]);
     // DL-27.28: an unnamed row with no first prompt leads with its agent label
-    // and carries the turn on its second line.
+    // and carries `agent · turn` on its second line.
     expect(listed.map((row) => row.querySelector(".asr-card__name")?.textContent)).toEqual([
       "Claude",
       "Codex",
     ]);
     expect(listed.map((row) => row.querySelector(".asr-card__sentence")?.textContent)).toEqual([
-      "Permission needed: prisma migrate dev",
-      "Running the suite",
+      "Claude · Permission needed: prisma migrate dev",
+      "Codex · Running the suite",
     ]);
     expect(listed[0]?.querySelector(".asr-card__hit")?.getAttribute("title")).toContain(
       "Permission needed: prisma migrate dev",
@@ -669,30 +672,6 @@ describe("AgentRail worktree cards (design 2026-08-25)", () => {
     expect(host.querySelector("button.asr-cluster__toggle")).not.toBeNull();
     expect(host.querySelector(".asr-cluster__count")).toBeNull();
   });
-
-  it("keeps Tauri on the legacy repository rail", async () => {
-    vi.stubGlobal("__TAURI_INTERNALS__", {});
-    tabViews.value = [tab({ panes: [pane({ paneId: 11 })] })];
-    mount();
-    await settle();
-
-    const rail = host.querySelector(".wsbar--repos");
-    expect(rail?.firstElementChild?.className).toBe("sidebar-launcher");
-    expect(rail?.querySelector(".sidebar-new")).not.toBeNull();
-    expect(host.querySelector(".asr-checkout")).toBeNull();
-  });
-
-  // DL-28 (restored 2026-10-07): the tools row is Electron's. A footer handed
-  // to the frozen Tauri rail must not paint there.
-  it("hands the legacy Tauri rail no tools footer", async () => {
-    vi.stubGlobal("__TAURI_INTERNALS__", {});
-    tabViews.value = [tab({ panes: [pane({ paneId: 11 })] })];
-    mount({ footer: <div data-testid="rail-footer" /> });
-    await settle();
-
-    expect(host.querySelector(".wsbar--repos")).not.toBeNull();
-    expect(host.querySelector('[data-testid="rail-footer"]')).toBeNull();
-  });
 });
 
 describe("AgentRail clusters (DL-27.9/DL-27.12)", () => {
@@ -718,9 +697,9 @@ describe("AgentRail clusters (DL-27.9/DL-27.12)", () => {
     expect(
       head?.querySelector(".asr-cluster__folder > span")?.getAttribute("data-deck-icon-size"),
     ).toBe("15");
-    expect(readFileSync("src/styles/01-tokens.css", "utf8")).toContain("--type-project: 15px");
+    expect(readFileSync("src/styles/01-tokens.css", "utf8")).toContain("--type-project: 14px");
     expect(readFileSync("src/styles/04a-agent-rail.css", "utf8")).toContain(
-      "font: 560 var(--type-project)",
+      "font: 600 var(--type-project)",
     );
   });
 
@@ -830,8 +809,9 @@ describe("AgentRail worktree groups (DL-27.23/DL-27.24, amended by the card)", (
     expect(label?.hasAttribute("aria-expanded")).toBe(false);
   });
 
-  it("keeps a checkout with nothing open in it, and its `+` opens the agent list", async () => {
-    mount({ cardActions: ACTIONS });
+  it("keeps a checkout with nothing open in it, its label opening the launch page", async () => {
+    const onOpenAgentLauncher = vi.fn();
+    mount({ cardActions: { ...ACTIONS, onOpenAgentLauncher } });
     await settle();
 
     // One tab, in `/r/main`; `/r/side` is in Deck's history with nothing
@@ -839,38 +819,22 @@ describe("AgentRail worktree groups (DL-27.23/DL-27.24, amended by the card)", (
     expect(branches()).toEqual(["main", "side"]);
     expect(rows()).toHaveLength(1);
 
-    const adds = host.querySelectorAll<HTMLElement>(".asr-checkout__add");
-    expect(adds).toHaveLength(2);
-    // The press OPENS the checkout's agent list and starts nothing.
-    expect(adds[1].getAttribute("aria-haspopup")).toBe("menu");
-    click(adds[1]);
-    const menu = host.querySelector<HTMLElement>(".asr-pop--actions");
-    expect(menu).not.toBeNull();
-    // Anchored to the checkout, so no heading: the label line names it.
-    expect(menu?.querySelector(".asr-act__where")).toBeNull();
-    // The worktree ROOT, never a tab's cwd.
-    expect(menu?.getAttribute("aria-label")).toBe("Actions for main · side");
-    click(menu?.querySelector<HTMLElement>('[role="menuitem"]'));
-    expect(ACTIONS.onRunAgent).toHaveBeenCalledWith("claude", "/r/side");
+    // No `+` on any line (DL-27.26, amended 2026-10-08): the bare checkout's
+    // label is the way in, and names the project, the checkout AND its branch.
+    expect(host.querySelector(".asr-checkout__add")).toBeNull();
+    const bare = host.querySelectorAll<HTMLElement>(".asr-checkout__focus")[1];
+    expect(bare.getAttribute("aria-label")).toBe("New agent in main · side");
+    click(bare);
+    expect(onOpenAgentLauncher).toHaveBeenCalledExactlyOnceWith("/r/side");
+    expect(ACTIONS.onRunAgent).not.toHaveBeenCalled();
   });
 
-  it("names the project, the checkout AND its branch in the `+`'s accessible name", async () => {
+  it("keeps the bare checkout's label as text when the host cannot open a launcher", async () => {
     mount({ cardActions: ACTIONS });
     await settle();
 
-    // A segment already said is dropped (2026-08-30): `/r/side` is a worktree
-    // whose FOLDER and BRANCH are both `side`, the shape
-    // `git worktree add ../side side` produces.
-    expect(
-      [...host.querySelectorAll(".asr-checkout__add")].map((add) => add.getAttribute("aria-label")),
-    ).toEqual(["New agent in main", "New agent in main · side"]);
-  });
-
-  it("omits the launcher when the host cannot open one", async () => {
-    mount();
-    await settle();
-
     expect(host.querySelector(".asr-checkout__add")).toBeNull();
+    expect(host.querySelectorAll("span.asr-checkout__focus")).toHaveLength(1);
     // The labels stand without it (DL-19.7).
     expect(branches()).toEqual(["main", "side"]);
   });
@@ -895,11 +859,14 @@ describe("AgentRail worktree groups (DL-27.23/DL-27.24, amended by the card)", (
     expect(branches()).toEqual(["main"]);
     expect(host.querySelector(".asr-checkout__tag")?.textContent).toBe("folder");
     expect(rows()).toHaveLength(1);
-    // Its create control is the label line's `+`, and the list it raises has
-    // no branch to fork from.
-    expect(host.querySelectorAll(".asr-checkout__add")).toHaveLength(1);
+    // No `+` on the line; the checkout's right-click menu has no branch to fork from.
+    expect(host.querySelector(".asr-checkout__add")).toBeNull();
     expect(host.querySelector(".asr-cluster__add")).toBeNull();
-    click(host.querySelector(".asr-checkout__add"));
+    act(() => {
+      host
+        .querySelector(".asr-checkout")
+        ?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    });
     const menu = host.querySelector<HTMLElement>(".asr-pop--actions");
     expect(menu).not.toBeNull();
     expect(menu?.textContent).not.toContain("Create branch");
@@ -966,19 +933,13 @@ describe("AgentRail worktree groups (DL-27.23/DL-27.24, amended by the card)", (
 });
 
 describe("AgentRail create controls (rail-create-consolidation, 2026-09-02)", () => {
-  it("draws exactly one create control per checkout, and none on any project header", async () => {
-    // `/r/main` has a tab and `/r/side` is history-only: each label line
-    // carries its own `+` (DL-27.26, amended 2026-10-07).
+  it("draws no create control on any checkout or project header", async () => {
+    // DL-27.26, amended 2026-10-08: the create verbs live in the create row.
     mount({ cardActions: ACTIONS });
     await settle();
 
     expect(host.querySelectorAll(".asr-cluster__add")).toHaveLength(0);
-    expect(host.querySelectorAll(".asr-checkout__add")).toHaveLength(2);
-    expect(
-      [...host.querySelectorAll(".asr-checkout")].map(
-        (checkout) => checkout.querySelectorAll(".asr-checkout__add").length,
-      ),
-    ).toEqual([1, 1]);
+    expect(host.querySelectorAll(".asr-checkout__add")).toHaveLength(0);
   });
 
   it("gives a checkout no fold of its own, its collapse left to the project header", async () => {
@@ -991,35 +952,9 @@ describe("AgentRail create controls (rail-create-consolidation, 2026-09-02)", ()
 
     // DL-27.28: the project header's caret is the only fold, even with two
     // checkouts holding rows.
-    expect(host.querySelectorAll(".asr-checkout [aria-expanded]")).toHaveLength(2);
-    expect(
-      [...host.querySelectorAll(".asr-checkout [aria-expanded]")].every((node) =>
-        node.classList.contains("asr-checkout__add"),
-      ),
-    ).toBe(true);
+    expect(host.querySelectorAll(".asr-checkout [aria-expanded]")).toHaveLength(0);
     click(host.querySelector(".asr-checkout__focus"));
     expect(rows()).toHaveLength(2);
-  });
-
-  it("opens the checkout's agent list from its `+` and starts nothing on the press", async () => {
-    mount({ cardActions: ACTIONS });
-    await settle();
-
-    const add = host.querySelector<HTMLElement>(".asr-checkout__add");
-    expect(add?.getAttribute("aria-haspopup")).toBe("menu");
-    expect(add?.getAttribute("aria-expanded")).toBe("false");
-    click(add);
-    expect(ACTIONS.onRunAgent).not.toHaveBeenCalled();
-    expect(ACTIONS.onSplitHere).not.toHaveBeenCalled();
-    expect(add?.getAttribute("aria-expanded")).toBe("true");
-    // Anchored to the checkout, so no heading and its own words as the name.
-    const menu = host.querySelector<HTMLElement>(".asr-pop--actions");
-    expect(menu?.getAttribute("aria-label")).toBe("Actions for main");
-    expect(menu?.querySelector(".asr-act__where")).toBeNull();
-    // A second press on the `+` that opened it CLOSES it.
-    click(add);
-    expect(host.querySelector(".asr-pop--actions")).toBeNull();
-    expect(ACTIONS.onRunAgent).not.toHaveBeenCalled();
   });
 
   it("omits every create control when nothing wires the menu (DL-19.7)", async () => {
@@ -1095,26 +1030,26 @@ describe("AgentRail remembered projects (2026-08-20)", () => {
     expect(rows()).toHaveLength(1);
   });
 
-  it("keeps a remembered project one press from an agent, through its checkout's `+`", async () => {
+  it("keeps a remembered project one press from an agent, through its checkout's label", async () => {
     // The header carries no `+`, so a remembered project prints its checkouts
-    // as rowless label lines and THEIR `+` is the way back in — `/w/other` is
+    // as rowless label lines and THEIR label is the way back in — `/w/other` is
     // a plain folder, so it reads the same as a checkout with nothing open
-    // (tagged `folder`), and the list it raises runs there.
-    mount({ cardActions: ACTIONS });
+    // (tagged `folder`), and the launch page opens there.
+    const onOpenAgentLauncher = vi.fn();
+    mount({ cardActions: { ...ACTIONS, onOpenAgentLauncher } });
     await settle();
 
     expect(host.querySelector(".asr-cluster__add")).toBeNull();
     const heads = host.querySelectorAll<HTMLElement>(".asr-cluster__head");
     const remembered = heads[1].closest<HTMLElement>(".asr-cluster");
     expect(remembered?.querySelector(".asr-checkout__tag")?.textContent).toBe("folder");
-    const row = remembered?.querySelector<HTMLElement>(".asr-checkout__add");
+    const row = remembered?.querySelector<HTMLElement>("button.asr-checkout__focus");
     expect(row).not.toBeNull();
     // The header itself is still a still label — no toggle, no live close.
     expect(heads[1].querySelector(".asr-cluster__toggle")).toBeNull();
     expect(heads[1].querySelector(".asr-cluster__remove--live")).toBeNull();
     click(row);
-    click(host.querySelector<HTMLElement>('.asr-pop--actions [role="menuitem"]'));
-    expect(ACTIONS.onRunAgent).toHaveBeenCalledWith("claude", "/w/other");
+    expect(onOpenAgentLauncher).toHaveBeenCalledExactlyOnceWith("/w/other");
   });
 
   it("keeps a close on the rowless header that removes the folder", async () => {
@@ -1300,8 +1235,8 @@ describe("AgentRail state wording (DL-27.2, amended by the card)", () => {
       expect(row.firstElementChild?.classList.contains("asr-card__hit")).toBe(true);
       expect(row.querySelector(".asr-card__glyph")).not.toBeNull();
       expect(row.querySelector(".asr-card__glyph .asr-card__logo")).not.toBeNull();
-      // DL-27.21, amended 2026-10-06: the state is the corner badge on the logo;
-      // the trailing cell keeps only the working bars and, on hover, close.
+      // DL-27.21, amended 2026-10-09: the state is the corner badge on the logo;
+      // the trailing cell keeps only, on hover, close.
       expect(row.querySelector(".asr-card__glyph .asr-card__dot")).not.toBeNull();
       expect(row.querySelector(".asr-card__status .asr-card__dot")).toBeNull();
       expect(row.querySelector(".asr-row__actions")).not.toBeNull();
@@ -1334,16 +1269,11 @@ describe("AgentRail state wording (DL-27.2, amended by the card)", () => {
 
     const row = rows()[0];
     const status = row.querySelector(".asr-card__status");
-    if (mark === "working") {
-      // Working keeps its trailing bars and carries no dot anywhere on the row.
-      expect(status?.querySelectorAll(".asr-card__load > i").length).toBeGreaterThan(0);
-      expect(row.querySelector(".asr-card__dot")).toBeNull();
-    } else {
-      expect(row.querySelector(".asr-card__glyph .asr-card__dot")?.getAttribute("data-state")).toBe(
-        mark,
-      );
-      expect(status?.querySelector(".asr-card__dot")).toBeNull();
-    }
+    expect(row.querySelector(".asr-card__glyph .asr-card__dot")?.getAttribute("data-state")).toBe(
+      mark,
+    );
+    expect(status?.querySelector(".asr-card__dot")).toBeNull();
+    expect(status?.querySelector("i")).toBeNull();
   });
 
   // Agent-signal contract layer, stage 0 (2026-09-03; DL-27.3 amended): the
@@ -1393,8 +1323,8 @@ describe("AgentRail state wording (DL-27.2, amended by the card)", () => {
     expect(row.querySelector(".asr-card__dot")?.getAttribute("data-state")).toBe("ended");
     const hit = row.querySelector<HTMLElement>(".asr-card__hit");
     expect(hit?.getAttribute("aria-label")).toMatch(/, ended$/);
-    // Not busy: the loading track stays empty for a dead agent.
-    expect(row.querySelector(".asr-card__load")?.getAttribute("data-busy")).toBe("false");
+    // Not busy: a dead agent draws the stop square, not the spinner's frames.
+    expect(row.querySelectorAll(".asr-card__dot > i")).toHaveLength(0);
   });
 
   it("paints no dot at all for idle (design §9.4 point 2 — amends DL-27.3)", async () => {
@@ -1410,9 +1340,9 @@ describe("AgentRail state wording (DL-27.2, amended by the card)", () => {
     expect(row.querySelector(".asr-card__dot")).toBeNull();
   });
 
-  it("draws a busy row with the loading track's bars, never the shared working spinner", async () => {
-    // DL-27.3 point 1 (design §9.4): `working` is bars in the trailing
-    // track, not `WorkspaceSpinner` — the spinner stays the CLUSTER/head
+  it("draws a busy row as the braille spinner on the logo, never the shared working ring", async () => {
+    // DL-27.21, amended 2026-10-09: `working` is a braille terminal spinner on
+    // the logo's corner, not `WorkspaceSpinner` — the ring stays the CLUSTER/head
     // vocabulary and is never reused on a card row.
     tabViews.value = [tab({ panes: [pane({ phase: "working" })] })];
     mount();
@@ -1421,11 +1351,10 @@ describe("AgentRail state wording (DL-27.2, amended by the card)", () => {
     const row = rows()[0];
     expect(row.querySelector(".asr-row__mark--spinner")).toBeNull();
     expect(row.querySelector("svg.wsitem__spinner")).toBeNull();
-    const load = row.querySelector(".asr-card__load");
-    expect(load?.getAttribute("data-busy")).toBe("true");
-    expect(load?.children).toHaveLength(3);
-    expect(load?.parentElement?.classList.contains("asr-card__status")).toBe(true);
-    expect(row.querySelector(".asr-card__dot")).toBeNull();
+    const spinner = row.querySelector(".asr-card__glyph > .asr-card__dot");
+    expect(spinner?.getAttribute("data-state")).toBe("working");
+    expect(spinner?.children).toHaveLength(10);
+    expect(row.querySelector(".asr-card__load")?.children).toHaveLength(0);
   });
 });
 
@@ -1488,14 +1417,22 @@ describe("AgentRail carried-over jobs", () => {
     expect(hit()?.getAttribute("aria-current")).toBe("true");
   });
 
-  it("keeps New above the project scrollport", async () => {
+  // DL-27.14 (amended 2026-10-08): the identity row carries no `+ New`; the rail's create row
+  // is its own, and the tree draws no launcher.
+  it("starts the Electron rail with the create row, then the project scrollport", async () => {
     mount();
     await settle();
 
-    const launcher = host.querySelector(".sidebar-launcher");
-    expect(launcher?.querySelector(".sidebar-new")).not.toBeNull();
-    expect(launcher?.nextElementSibling).toBe(host.querySelector(".asr-rail__list"));
-    expect(host.querySelector(".asr-rail__list")?.contains(launcher)).toBe(false);
+    expect(host.querySelector(".sidebar-launcher")).toBeNull();
+    expect(host.querySelector(".sidebar-new")).toBeNull();
+    // The create row (DL-27.14, amended 2026-10-08) stands above the list, outside it.
+    expect(host.querySelector(".asr-rail")?.firstElementChild).toBe(
+      host.querySelector(".rail-create"),
+    );
+    expect(host.querySelector(".rail-create")?.nextElementSibling).toBe(
+      host.querySelector(".asr-rail__list"),
+    );
+    expect(host.querySelector(".asr-rail__list .rail-create")).toBeNull();
     expect(host.querySelector(".asr-stream")?.firstElementChild).not.toBeNull();
   });
 
@@ -1549,9 +1486,12 @@ describe("AgentRail shell contract", () => {
   // jsdom environment this file runs in. `src/styles.css` is an `@import`
   // index since the 2026-08-16 partial split, itself sub-split into
   // `04a`/`04b` once `04-agent-rail.css` crossed the 800-line ceiling; every
-  // selector below (`.asr-rail`, `.asr-rail__list`, both collapsed-column
-  // rules) lives in the shell half, `04a-agent-rail.css`.
-  const stylesheet = readFileSync("src/styles/04a-agent-rail.css", "utf8");
+  // `.asr-rail`, `.asr-rail__list` and the rail's collapsed rule moved to
+  // `04-rail-frame.css`, where the composition suites read them (RCP-28); the
+  // old rail's own collapsed rules stay in `04a-agent-rail.css`.
+  const stylesheet = ["src/styles/04a-agent-rail.css", "src/styles/04-rail-frame.css"]
+    .map((file) => readFileSync(file, "utf8"))
+    .join("\n");
 
   /**
    * The declarations of the rule whose selector is exactly `selector`.
@@ -1563,7 +1503,7 @@ describe("AgentRail shell contract", () => {
    */
   function ruleBody(selector: string): string {
     const start = stylesheet.indexOf(`\n${selector} {`);
-    expect(start, `no \`${selector} {\` rule in src/styles/04a-agent-rail.css`).toBeGreaterThan(-1);
+    expect(start, `no \`${selector} {\` rule in the rail's stylesheets`).toBeGreaterThan(-1);
     const open = stylesheet.indexOf("{", start);
     return stylesheet.slice(open + 1, stylesheet.indexOf("}", open));
   }
@@ -1610,7 +1550,10 @@ describe("AgentRail recent activity style contract", () => {
 
   it("separates the flat block and hides it with the collapsed sidebar", () => {
     const block = ruleBody(".recent-session-activity");
-    expect(block).toContain("border-top: 1px solid var(--seam-recessed)");
+    // CMP-19: the block is set apart by spacing, not by a divider line.
+    expect(block).not.toMatch(/\bborder-(?:top|bottom)\s*:/);
+    expect(block).toContain("margin-top: 8px");
+    expect(block).toContain("padding-top: 6px");
     expect(block).toContain("min-width: 0");
     expect(block).toContain("max-width: 100%");
     expect(stylesheet).toContain(
@@ -1620,15 +1563,18 @@ describe("AgentRail recent activity style contract", () => {
 
   it("keeps compact rows at fixed glyph and time geometry without horizontal overflow", () => {
     const row = ruleBody(".recent-session-activity__row");
-    expect(row).toContain("grid-template-columns: 15px minmax(0, 1fr) 4em 14px");
-    expect(row).toContain("min-height: 30px");
+    // RCP-4, RCP-7: the 16 glyph, the 14 mark slot and the 32 row are tokens now.
+    expect(row).toContain(
+      "grid-template-columns: var(--icon-16) minmax(0, 1fr) 4em var(--mark-slot)",
+    );
+    expect(row).toContain("min-height: var(--row-32)");
     expect(row).toContain("box-sizing: border-box");
     expect(row).toContain("width: 100%");
     expect(row).toContain("overflow: hidden");
 
     const glyph = ruleBody(".recent-session-activity__glyph");
-    expect(glyph).toContain("width: 15px");
-    expect(glyph).toContain("height: 15px");
+    expect(glyph).toContain("width: var(--icon-16)");
+    expect(glyph).toContain("height: var(--icon-16)");
 
     const summary = ruleBody(".recent-session-activity__summary");
     expect(summary).toContain("min-width: 0");
@@ -1655,7 +1601,7 @@ describe("AgentRail recent activity style contract", () => {
     expect(row).toContain("border: 0");
     expect(row).toContain("transition: background var(--duration) var(--ease)");
     expect(stylesheet).toContain(
-      ".recent-session-activity__row:hover,\n.recent-session-activity__row:focus-visible {\n  background: var(--state-hover-bg);",
+      ".recent-session-activity__row:hover,\n.recent-session-activity__row:focus-visible {\n  outline: none;\n  background: var(--state-hover-bg);",
     );
 
     expect(recentRules).not.toMatch(/#[0-9a-f]{3,8}\b/i);
@@ -1673,12 +1619,36 @@ describe("AgentRail recent activity style contract", () => {
   it("keeps unavailable rows focusable without promising resume", () => {
     const unavailable = ruleBody(".recent-session-activity__row.is-unavailable");
     expect(unavailable).toContain("cursor: default");
+    // CMP-19: focus is painted as hover (the shared rule asserted above), with
+    // no outline of its own. An unavailable row must therefore keep its focus
+    // paint: only :hover may fall back to transparent, or keyboard focus on it
+    // would be invisible.
     expect(stylesheet).toContain(
-      ".recent-session-activity__row.is-unavailable:hover,\n.recent-session-activity__row.is-unavailable:focus-visible {\n  background: transparent;",
+      ".recent-session-activity__row.is-unavailable:hover {\n  background: transparent;",
     );
-    expect(stylesheet).toContain(
-      ".recent-session-activity__row:focus-visible {\n  outline: 2px solid var(--accent);",
+    const focusRules = parseRules("src/styles/13-sessions.css", stylesheet).filter((rule) =>
+      rule.selectors.some(
+        (selector) =>
+          selector.includes(".recent-session-activity__row") && selector.includes(":focus-visible"),
+      ),
     );
+    expect(focusRules.length).toBeGreaterThan(0);
+    const lastValue = (rule: (typeof focusRules)[number], prop: string): string | undefined =>
+      rule.declarations.findLast((d) => d.prop === prop)?.value.trim();
+    const unavailableFocus = focusRules.filter((rule) =>
+      rule.selectors.some(
+        (selector) => selector.includes(".is-unavailable") && selector.includes(":focus-visible"),
+      ),
+    );
+    expect(unavailableFocus.map((rule) => lastValue(rule, "background"))).not.toContain(
+      "transparent",
+    );
+    // Any outline but none/0 (auto, solid, 2px ...) would be a focus ring (CMP-11).
+    expect(
+      focusRules
+        .map((rule) => lastValue(rule, "outline"))
+        .filter((outline) => outline !== undefined && !/^(none|0)$/.test(outline)),
+    ).toEqual([]);
     expect(stylesheet).toContain(
       ".recent-session-activity__row.is-unavailable .recent-session-activity__agent,\n.recent-session-activity__row.is-unavailable .recent-session-activity__summary {\n  color: var(--text-faint);",
     );
@@ -1899,5 +1869,104 @@ describe("AgentRail paneModels wiring (Task 8)", () => {
     await settle();
 
     expect(host.querySelector(".asr-card__pill")).toBeNull();
+  });
+});
+
+describe("AgentRail create row (DL-27.14, amended 2026-10-08)", () => {
+  const verbs = (): string[] =>
+    [...host.querySelectorAll(".rail-create__button")].map((button) => button.textContent ?? "");
+  const verb = (name: string): HTMLButtonElement | null =>
+    host.querySelector(`.rail-create__button[data-verb="${name}"]`);
+  const launcher = vi.fn();
+  const withLauncher: CardActions = { ...ACTIONS, onOpenAgentLauncher: launcher };
+
+  beforeEach(() => {
+    launcher.mockClear();
+  });
+
+  it("draws Agent last, closing the row outside the list", async () => {
+    mount({ cardActions: withLauncher });
+    await settle();
+
+    expect(verbs().at(-1)).toBe("Agent");
+    expect(host.querySelector(".asr-rail__list .rail-create")).toBeNull();
+  });
+
+  it("draws Folder, and omits Worktree when the host cannot create one (DL-19.7)", async () => {
+    mount({ cardActions: withLauncher });
+    await settle();
+
+    expect(verbs()).toEqual(["Folder", "Agent"]);
+  });
+
+  it("opens the launch page on the focused checkout", async () => {
+    mount({ cardActions: withLauncher });
+    await settle();
+
+    click(verb("agent"));
+
+    expect(launcher).toHaveBeenCalledExactlyOnceWith("/r/main");
+  });
+
+  it("falls back to the active tab's workspace when no checkout is focused", async () => {
+    tabViews.value = [tab({ workspacePath: "/r/side", panes: [pane({ focused: false })] })];
+    activeTabIndex.value = 0;
+    mount({ cardActions: withLauncher });
+    await settle();
+
+    click(verb("agent"));
+
+    expect(launcher).toHaveBeenCalledExactlyOnceWith("/r/side");
+  });
+
+  it("opens the board with no workspace at all", async () => {
+    const onOpenWorkspace = vi.fn();
+    tabViews.value = [];
+    mount({
+      cardActions: withLauncher,
+      legacy: { onOpenWorkspace, onResumeWorktree: NOOP },
+    });
+    await settle();
+
+    click(verb("agent"));
+
+    expect(launcher).not.toHaveBeenCalled();
+    expect(onOpenWorkspace).toHaveBeenCalledTimes(1);
+  });
+
+  it("disables Agent while a task operation is in flight", async () => {
+    mount({
+      cardActions: withLauncher,
+      legacy: { onOpenWorkspace: NOOP, onResumeWorktree: NOOP, openWorkspaceDisabled: true },
+    });
+    await settle();
+
+    expect(verb("agent")?.disabled).toBe(true);
+  });
+
+  it("starts the drag from Agent and from nothing else", async () => {
+    const slotRects = vi.fn(() => []);
+    const onDragStart = vi.fn();
+    mount({ cardActions: withLauncher, newPaneDrop: { slotRects, onDragStart, onDrop: vi.fn() } });
+    await settle();
+    const pointer = (type: string, x: number): PointerEvent => {
+      const event = new MouseEvent(type, { bubbles: true, clientX: x, button: 0 });
+      Object.defineProperty(event, "pointerId", { value: 1 });
+      return event as unknown as PointerEvent;
+    };
+    const drag = (button: HTMLButtonElement | null): void => {
+      act(() => {
+        button?.dispatchEvent(pointer("pointerdown", 0));
+        window.dispatchEvent(pointer("pointermove", 40));
+        window.dispatchEvent(pointer("pointerup", 40));
+      });
+    };
+
+    drag(verb("agent"));
+    expect(onDragStart).toHaveBeenCalledTimes(1);
+
+    drag(verb("worktree"));
+    drag(verb("folder"));
+    expect(onDragStart).toHaveBeenCalledTimes(1);
   });
 });

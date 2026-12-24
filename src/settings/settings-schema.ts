@@ -16,19 +16,17 @@ import { isValidPromptTemplate, type PromptTemplate } from "../prompts/prompt-te
 import { runtimeFor, type AgentRuntimeDefault } from "../launcher/runtime-catalog";
 import type { SignalAdapters } from "../lib/launch-augment";
 import { validateQuickAgentIds } from "./quick-agents";
-import { SIGNAL_ADAPTERS_REVISION, signalChoicesAreCurrent } from "./signal-adapter-choice";
+import {
+  DEFAULT_SIGNAL_ADAPTERS,
+  SIGNAL_ADAPTERS_REVISION,
+  resolveSignalAdapters,
+} from "./signal-adapter-choice";
+import { DEFAULT_GUI_ZOOM, parseGuiZoom } from "../lib/gui-zoom";
 import {
   NO_KEYBINDING_OVERRIDES,
   validateKeybindings,
   type KeybindingOverrides,
 } from "../lib/keybindings";
-
-export interface TerminalColors {
-  background: string;
-  foreground: string;
-  cursor: string;
-  selectionBackground: string;
-}
 
 /** `left` = workspace sidebar (default), `top` = the classic horizontal bar. */
 export type TabBarPosition = "top" | "left";
@@ -46,8 +44,13 @@ export const DOCK_TABS: readonly DockTab[] = Object.freeze(["explorer", "usage",
 export interface Settings {
   fontFamily: string;
   fontSize: number;
+  /**
+   * The window's zoom factor, one of `GUI_ZOOM_STEPS`. No Settings row edits it:
+   * the View menu and its chords do. It scales the GUI only; a terminal or the
+   * editor divides its font by it so their text keeps its size.
+   */
+  guiZoom: number;
   themeId: string;
-  colorOverrides: Partial<TerminalColors>;
   focusExpand: boolean;
   showPaneBar: boolean;
   /**
@@ -57,6 +60,8 @@ export interface Settings {
    */
   showStatusBar: boolean;
   agentNotifications: boolean;
+  /** Persisted once; later user choices must never be migrated again. */
+  agentNotificationsDefaultOn: boolean;
   tabBarPosition: TabBarPosition;
   /**
    * Width of the navigation sidebar column, in CSS pixels (DL-18.9). Only
@@ -92,7 +97,7 @@ export interface Settings {
    * an agent out of the pickers.
    */
   disabledAgents: readonly string[];
-  /** Pinned agents, shared by quick launch and the checkout menu. Null uses the first five available agents; [] selects none. */
+  /** Pinned agents, shared by quick launch and the checkout menu. Null uses every available agent; [] selects none. */
   quickAgentIds: readonly string[] | null;
   /**
    * Project order the user dragged in the agent rail, by
@@ -141,39 +146,20 @@ export interface Settings {
    * server port. Switched per agent under Settings → Agents; off, that half of
    * the row is inferred and drawn so.
    *
-   * EVERY adapter is OFF by default (owner decision, 2026-09-10). A pane that
-   * opens with flags the user did not choose reads as Deck editing the command
-   * rather than running it, and Deck is a terminal: the line is the product.
-   * The rule is the same for all three rather than argued per agent, because
-   * "Deck types what you typed" is only true if it has no exceptions.
-   *
-   * Not a claim about the field. Peer tools split both ways: ccmanager appends
-   * `--teammate-mode in-process` to every `claude` session and still reads
-   * state by parsing the terminal, while tmux-claude-session-manager injects
-   * nothing and reads `claude agents --json`. Tools whose user never sees a
-   * command line (Conductor, Vibe Kanban, AgentAPI) pay nothing to inject. The
-   * default here is Deck's own choice about ITS surface, not the industry's.
-   *
-   * What it costs, stated honestly rather than minimised:
-   * - claude — loses `StopFailure`, the ONLY source of `error` that is the
-   *   CLI's own word, so a turn that died on an API error can read as
-   *   completed. Loses `PermissionRequest`'s early mark and `Stop`'s identified
-   *   sentence. The registry poll survives, but it is a poll: identity exists
-   *   after a matching snapshot, not before, and two fresh misses withdraw it.
-   * - codex — keeps its own `notification_condition` default; loses only the
-   *   guarantee that the BEL also rings for a focused pane.
-   * - opencode — the steepest. No port, no SSE, so no server-confirmed state
-   *   AND no contract session id, which is what `live-session-state.ts` needs
-   *   to focus an existing pane instead of offering Resume.
+   * All three are ON by default (owner, 2026-10-11): Deck's shell wrappers add
+   * the flags and point opencode at Deck's plugin, so the command line a user
+   * typed is no longer edited by Deck. The defaults and the revision that
+   * switches each one on once live in signal-adapter-choice.ts.
    *
    * A pane still reads OSC 9;4, OSC 9/777 and BEL, and transcript tails still
    * come off disk for all three, so "off" is degraded, not blind.
    */
   agentSignalAdapters: SignalAdapters;
   /**
-   * Marks `agentSignalAdapters` as saved under the rule that a stored `true`
-   * is the user's choice. Always the current revision once validated; a file
-   * without it has every adapter reset to off (see signal-adapter-choice.ts).
+   * Marks `agentSignalAdapters` as saved under the rule that a stored value
+   * is the user's choice. Always the current revision once validated; an older
+   * file has the agents shipped since switched on once, and a file below
+   * revision 2 reads as the defaults (see signal-adapter-choice.ts).
    */
   signalAdaptersRevision: number;
   /**
@@ -236,22 +222,21 @@ export const SCROLLBACK_CHOICES = [1000, 5000, 10_000, 50_000, 100_000] as const
 
 export const FONT_FALLBACK = "Menlo, Monaco, monospace";
 
-export const COLOR_KEYS = ["background", "foreground", "cursor", "selectionBackground"] as const;
-
 export const DEFAULT_SETTINGS: Settings = {
   fontFamily: "SF Mono",
   fontSize: 13,
+  guiZoom: DEFAULT_GUI_ZOOM,
   // A NEW install only. Written as a literal rather than imported from
   // `themes.ts` on purpose — that module imports this one for the `Settings`
   // type, and closing the loop would make the schema depend on the palette
-  // data it is supposed to validate independently. Every stored id, including
-  // the four upstream palettes and any imported file, still validates.
+  // data it is supposed to validate independently. Every stored id still
+  // validates; one that no theme answers to falls back where it is resolved.
   themeId: "deck-dark",
-  colorOverrides: {},
   focusExpand: false,
   showPaneBar: false,
   showStatusBar: false,
-  agentNotifications: false,
+  agentNotifications: true,
+  agentNotificationsDefaultOn: true,
   tabBarPosition: "left",
   sidebarWidth: 275,
   sidebarCollapsed: false,
@@ -266,7 +251,7 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultLaunchProfiles: {},
   agentModels: {},
   agentRuntimeDefaults: {},
-  agentSignalAdapters: { claude: false, codex: false, opencode: false },
+  agentSignalAdapters: DEFAULT_SIGNAL_ADAPTERS,
   signalAdaptersRevision: SIGNAL_ADAPTERS_REVISION,
   quickLaunchPromptExpanded: true,
   promptTemplates: [],
@@ -294,7 +279,12 @@ export function clampBrowserWidth(width: number): number {
 // 180px file tree cannot have one any more; one column serving three surfaces
 // takes its floor from the widest of them.
 export const DOCK_WIDTH_MIN = 360;
-export const DOCK_WIDTH_MAX = 720;
+// The hard ceiling a stored width may take. What a drag may actually reach is narrower and follows
+// the window (`dockWidthCeiling`), so this only has to cover the widest window we expect.
+export const DOCK_WIDTH_MAX = 1600;
+// The widest the dock may be on any window: below this the ceiling never drops, so a small window
+// still gets the range the dock always had.
+export const DOCK_WIDTH_ROOMY = 720;
 
 // The navigation sidebar's own range (DL-18.9). The floor is 200, below the
 // 275px default that `styles.css` still explains as a drag-affordance figure:
@@ -315,16 +305,10 @@ export function clampDockWidth(width: number): number {
   return Math.min(DOCK_WIDTH_MAX, Math.max(DOCK_WIDTH_MIN, Math.round(width)));
 }
 
-const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
-
 const TAB_BAR_POSITIONS: readonly TabBarPosition[] = ["top", "left"];
 
 function isTabBarPosition(value: unknown): value is TabBarPosition {
   return TAB_BAR_POSITIONS.includes(value as TabBarPosition);
-}
-
-export function isHexColor(value: unknown): value is string {
-  return typeof value === "string" && HEX_COLOR.test(value);
 }
 
 export function clampFontSize(size: number): number {
@@ -333,21 +317,6 @@ export function clampFontSize(size: number): number {
 
 export function clampScrollback(n: number): number {
   return Math.min(SCROLLBACK_MAX, Math.max(SCROLLBACK_MIN, Math.round(n)));
-}
-
-function validateColorOverrides(raw: unknown): Partial<TerminalColors> {
-  if (typeof raw !== "object" || raw === null) {
-    return {};
-  }
-  const source = raw as Record<string, unknown>;
-  const result: Partial<TerminalColors> = {};
-  for (const key of COLOR_KEYS) {
-    const value = source[key];
-    if (isHexColor(value)) {
-      result[key] = value;
-    }
-  }
-  return result;
 }
 
 /**
@@ -518,24 +487,6 @@ function validateAgentRuntimeDefaults(raw: unknown): Readonly<Record<string, Age
   return result;
 }
 
-/**
- * Each adapter is off unless the stored value says `true` for it: an absent
- * key, a settings file from before the field, or a non-boolean all mean the
- * default, which is off. A stored boolean wins only in a file saved under the
- * current `signalAdaptersRevision`, so a user who switched an agent's signals
- * on keeps them, while the unchosen `true`s a 1.1.x file carries do not.
- */
-function validateSignalAdapters(raw: unknown, current: boolean): SignalAdapters {
-  const defaults = DEFAULT_SETTINGS.agentSignalAdapters;
-  if (!current || typeof raw !== "object" || raw === null || Array.isArray(raw)) {
-    return defaults;
-  }
-  const source = raw as Record<string, unknown>;
-  const flag = (key: keyof SignalAdapters): boolean =>
-    typeof source[key] === "boolean" ? (source[key] as boolean) : defaults[key];
-  return { claude: flag("claude"), codex: flag("codex"), opencode: flag("opencode") };
-}
-
 function validateRailOrder(raw: unknown): readonly string[] {
   if (!Array.isArray(raw)) {
     return DEFAULT_SETTINGS.railOrder;
@@ -591,8 +542,8 @@ export function validateSettings(raw: unknown): Settings {
       typeof source.fontSize === "number" && Number.isFinite(source.fontSize)
         ? clampFontSize(source.fontSize)
         : DEFAULT_SETTINGS.fontSize,
+    guiZoom: parseGuiZoom(source.guiZoom),
     themeId: typeof source.themeId === "string" ? source.themeId : DEFAULT_SETTINGS.themeId,
-    colorOverrides: validateColorOverrides(source.colorOverrides),
     focusExpand:
       typeof source.focusExpand === "boolean" ? source.focusExpand : DEFAULT_SETTINGS.focusExpand,
     showStatusBar:
@@ -602,9 +553,10 @@ export function validateSettings(raw: unknown): Settings {
     showPaneBar:
       typeof source.showPaneBar === "boolean" ? source.showPaneBar : DEFAULT_SETTINGS.showPaneBar,
     agentNotifications:
-      typeof source.agentNotifications === "boolean"
+      source.agentNotificationsDefaultOn === true && typeof source.agentNotifications === "boolean"
         ? source.agentNotifications
         : DEFAULT_SETTINGS.agentNotifications,
+    agentNotificationsDefaultOn: true,
     tabBarPosition: isTabBarPosition(source.tabBarPosition)
       ? source.tabBarPosition
       : DEFAULT_SETTINGS.tabBarPosition,
@@ -630,10 +582,7 @@ export function validateSettings(raw: unknown): Settings {
     railOrder: validateRailOrder(source.railOrder),
     agentModels: validateAgentModels(source.agentModels),
     agentRuntimeDefaults: validateAgentRuntimeDefaults(source.agentRuntimeDefaults),
-    agentSignalAdapters: validateSignalAdapters(
-      source.agentSignalAdapters,
-      signalChoicesAreCurrent(source),
-    ),
+    agentSignalAdapters: resolveSignalAdapters(source),
     signalAdaptersRevision: SIGNAL_ADAPTERS_REVISION,
     quickLaunchPromptExpanded:
       typeof source.quickLaunchPromptExpanded === "boolean"

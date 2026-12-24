@@ -1,17 +1,17 @@
 import {
-  ArrowsOut,
-  ChatText,
-  Gear,
-  Globe,
-  SquareSplitHorizontal,
-  SquareSplitVertical,
-  XSquare,
-} from "@phosphor-icons/react";
+  ArrowExpand01Icon,
+  BrowserIcon,
+  Cancel01Icon,
+  Message01Icon,
+  Settings02Icon,
+  SquareSplitHorizontalIcon,
+  SquareSplitVerticalIcon,
+} from "@hugeicons/core-free-icons";
 import type { ComponentChildren } from "preact";
 import { shortcutLabel } from "../../lib/shortcut-label";
 import { FeatureToolbar } from "./feature-toolbar";
 import type { ToolbarItem, ToolbarItemState } from "./toolbar-item";
-import { toolbarLabel } from "./toolbar-label";
+import { paneMenuLabel, toolbarLabel } from "./toolbar-label";
 
 /**
  * The shipping projection of the feature toolbar — the piece that turns app
@@ -58,16 +58,15 @@ interface DeckToolbarProps {
     onToggle(): void;
   };
   /**
-   * Top-tab mode. The global group then rides in the `More` menu instead of
-   * the bar: the sidebar carries it in the rail's own tools row, and this
-   * layout has no rail, so one menu stands in for that row.
+   * Top-tab mode. This layout has no rail, so the Prompt Board popover anchors to `More`
+   * rather than to the rail's tools row.
    */
   readonly compact?: boolean;
   /**
    * The rail's tools row is on screen (DL-28, restored 2026-10-07): Electron's
-   * sidebar with a live rail. `More` then carries the pane group only, and the
-   * Prompt Board popover anchors to the rail instead (DL-23.8). Absent on Tauri
-   * and with no live rail, where nothing else holds the global group.
+   * sidebar with a live rail. `More` still lists Browser, Prompts and Settings (MPR-4), but the
+   * Prompt Board popover anchors to the rail instead (DL-23.8), so exactly one of the two ever
+   * renders it. Absent on Tauri and with no live rail, where `More` is the anchor.
    */
   readonly railToolsMounted?: boolean;
   /** The browser surface holds the stage — the chip may be open without it. */
@@ -93,6 +92,12 @@ interface DeckToolbarProps {
    * node, like `externalApp`: it owns its own count, colour and popover.
    */
   readonly attention?: ComponentChildren;
+  /**
+   * The dev servers chip (DL-36.1), built by `App` for the same reason: it
+   * owns its own count, dot and popover, and its Open in Deck needs the app's
+   * stage rule. Absent where the host cannot discover servers.
+   */
+  readonly devServers?: ComponentChildren;
   onToggleBrowser(): void;
   onSplitRow(): void;
   onSplitColumn(): void;
@@ -112,8 +117,8 @@ export function DeckToolbar(props: DeckToolbarProps) {
   const paneItems: ToolbarItem[] = [
     {
       id: "split-row",
-      label: toolbarLabel("split-row"),
-      icon: SquareSplitHorizontal,
+      label: paneMenuLabel("split-row"),
+      icon: SquareSplitHorizontalIcon,
       group: "pane",
       shortcut: shortcutLabel("split-row"),
       state: IDLE,
@@ -122,8 +127,8 @@ export function DeckToolbar(props: DeckToolbarProps) {
     },
     {
       id: "split-column",
-      label: toolbarLabel("split-column"),
-      icon: SquareSplitVertical,
+      label: paneMenuLabel("split-column"),
+      icon: SquareSplitVerticalIcon,
       group: "pane",
       shortcut: shortcutLabel("split-column"),
       state: IDLE,
@@ -132,8 +137,8 @@ export function DeckToolbar(props: DeckToolbarProps) {
     },
     {
       id: "toggle-expand",
-      label: toolbarLabel("toggle-expand"),
-      icon: ArrowsOut,
+      label: paneMenuLabel("toggle-expand"),
+      icon: ArrowExpand01Icon,
       group: "pane",
       shortcut: shortcutLabel("toggle-expand"),
       state: props.expandActive ? ACTIVE : IDLE,
@@ -143,8 +148,8 @@ export function DeckToolbar(props: DeckToolbarProps) {
     },
     {
       id: "close-pane",
-      label: toolbarLabel("close-pane"),
-      icon: XSquare,
+      label: paneMenuLabel("close-pane"),
+      icon: Cancel01Icon,
       group: "pane",
       shortcut: shortcutLabel("close-pane"),
       state: IDLE,
@@ -153,16 +158,15 @@ export function DeckToolbar(props: DeckToolbarProps) {
     },
   ];
 
-  // Where the global group stands: in the rail's tools row when one is mounted,
-  // in `More` otherwise — which is also the only anchor the Prompt Board
-  // popover then has, so exactly one of the two ever renders it.
-  const globalInMore = props.compact === true || props.railToolsMounted !== true;
+  // Where the Prompt Board popover hangs: the rail's tools row when one is mounted, `More`
+  // otherwise, so exactly one of the two ever renders it.
+  const popoverInMore = props.compact === true || props.railToolsMounted !== true;
 
   const globalItems: ToolbarItem[] = [
     {
       id: "toggle-browser",
       label: toolbarLabel("toggle-browser"),
-      icon: Globe,
+      icon: BrowserIcon,
       group: "global",
       shortcut: shortcutLabel("toggle-browser"),
       state: props.browserActive ? ACTIVE : IDLE,
@@ -173,7 +177,7 @@ export function DeckToolbar(props: DeckToolbarProps) {
     {
       id: "toggle-prompts",
       label: toolbarLabel("toggle-prompts"),
-      icon: ChatText,
+      icon: Message01Icon,
       group: "global",
       shortcut: shortcutLabel("toggle-prompts"),
       state:
@@ -190,7 +194,7 @@ export function DeckToolbar(props: DeckToolbarProps) {
     {
       id: "toggle-settings",
       label: toolbarLabel("toggle-settings"),
-      icon: Gear,
+      icon: Settings02Icon,
       group: "global",
       shortcut: shortcutLabel("toggle-settings"),
       state: props.settingsOpen ? ACTIVE : IDLE,
@@ -220,19 +224,18 @@ export function DeckToolbar(props: DeckToolbarProps) {
       ) : null}
       <FeatureToolbar
         // Nothing is drawn as an icon on the bar any more (DL-23.8): the pane
-        // group lives in `More`, and the global group never rode here in the
-        // first place — the Electron sidebar shows it as the rail's icon row
-        // (DL-28.3) and top-tab mode and Tauri stand the same rows up in
-        // `More`, which is what keeps a second Prompt Board popover off the
-        // screen.
+        // group and the global group both live in `More`, the pane group first, a gap, then
+        // Browser, Prompts and Settings (MPR-4). The rail's icon row repeats the global three
+        // (DL-28.3), which is why only one of the two anchors the Prompt Board popover.
         items={[]}
         externalApp={props.externalApp}
         attention={props.attention}
+        devServers={props.devServers}
         updateAction={props.updateAction}
-        pinnedMenu={globalInMore ? [...paneItems, ...globalItems] : paneItems}
+        pinnedMenu={[...paneItems, ...globalItems]}
         // Only while the popover's own row lives in the menu; with the rail's
         // tools mounted, its row or collapsed button is the anchor instead.
-        pinnedMenuAnchored={globalInMore && props.promptsOpen ? props.promptPopover : undefined}
+        pinnedMenuAnchored={popoverInMore && props.promptsOpen ? props.promptPopover : undefined}
       />
     </>
   );

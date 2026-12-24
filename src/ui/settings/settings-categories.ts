@@ -10,6 +10,8 @@ import { PrivacySection } from "./sections/privacy-section";
 import { ShortcutsSection } from "./sections/shortcuts-section";
 import { AboutSection } from "./sections/about-section";
 import { ResetSection } from "./sections/reset-section";
+import { ProjectsSection } from "./sections/projects-section";
+import { repoConfigEnabled } from "../../repo-config/repo-config-enabled";
 
 /**
  * The one section panel the rail swaps content into. A single stable id (not
@@ -54,10 +56,9 @@ export interface SettingsCategory {
  * makes it safe is the native confirm it has always raised, not where it sat.
  *
 
- * `colors` is absent since 2026-08-16 for a different reason: four colour rows
- * that only ever edit the running theme were a whole rail stop away from the
- * theme picker that clears them, so they moved into `appearance` as a group
- * ([`color-overrides.tsx`](./color-overrides.tsx)).
+ * `colors` is absent for a different reason: the per-colour overrides it once
+ * held were retired with the explicit theme model, where a theme declares every
+ * colour itself.
  */
 export const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
   {
@@ -89,6 +90,13 @@ export const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
     label: "Links & editor",
     description: "Choose which app opens a path that no open workspace holds.",
     Section: LinksEditorSection,
+  },
+  {
+    id: "projects",
+    label: "Projects",
+    description:
+      "Set up each repository: what runs in a new worktree, which files it shares, and how branches are named.",
+    Section: ProjectsSection,
   },
   {
     id: "shortcuts",
@@ -123,3 +131,13 @@ export const SETTINGS_CATEGORIES: readonly SettingsCategory[] = [
     Section: ResetSection,
   },
 ];
+
+/**
+ * The categories the surfaces list. `projects` belongs to the `repoConfig` switch and is absent
+ * while it is off; read at render time, never into a constant (release-switch convention).
+ */
+export function visibleSettingsCategories(): readonly SettingsCategory[] {
+  return repoConfigEnabled()
+    ? SETTINGS_CATEGORIES
+    : SETTINGS_CATEGORIES.filter((category) => category.id !== "projects");
+}

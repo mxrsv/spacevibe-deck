@@ -5,10 +5,15 @@ import { settings } from "../settings/settings-store";
 import { DEFAULT_SETTINGS } from "../settings/settings-schema";
 import { activeTabIndex, tabViews } from "./tabs-store";
 import { initializeDesktopEnvironment, resetDesktopEnvironmentForTests } from "../lib/platform";
+import { TERMINAL_LAUNCH_ID } from "./agent-launch-target";
 import { freshWindowFocusController, wire, processInfo } from "./tab-manager.fixtures";
 
 vi.mock("../lib/native-notification", () => ({
   sendAgentNotification: vi.fn(),
+}));
+
+vi.mock("../telemetry/usage-counters", () => ({
+  countAgentLaunch: vi.fn(),
 }));
 
 let windowFocus = freshWindowFocusController();
@@ -27,6 +32,7 @@ vi.mock("../host/window-host", () => ({
 }));
 
 import { detectedAgents } from "./agent-detection-store";
+import { countAgentLaunch } from "../telemetry/usage-counters";
 import { persistError } from "../chrome/events";
 import { createMemoryTransferClient } from "./transfer-client";
 
@@ -61,6 +67,23 @@ describe("explicit agent launch target", () => {
     await vi.advanceTimersByTimeAsync(3000);
     expect(pty.writes).toHaveLength(1);
     expect(pty.writes[0].id).toBe(2);
+    tm.dispose();
+  });
+
+  it("opens a bare shell for the Terminal card without arming a command", async () => {
+    detectedAgents.value = [];
+    const pty = createMemoryPtyClient({
+      nextId: 1,
+      infos: new Map([[1, processInfo(1, "/repo", "zsh", "idle-shell", null)]]),
+    });
+    const { tm } = wire(pty);
+    await tm.openQuickAgent(null, "/repo");
+    const target = tm.captureAgentLaunchTarget("/repo");
+    const result = await tm.launchAgentAtTarget(target!, TERMINAL_LAUNCH_ID, () => true);
+    expect(result.kind).toBe("spawned");
+    expect(tm.allPaneIds()).toEqual([1, 2]);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(pty.writes).toHaveLength(0);
     tm.dispose();
   });
 
@@ -208,30 +231,35 @@ describe("explicit agent launch target", () => {
   it.each(["committed", "aborted"] as const)(
     "reports a cancelled command when delayed preparation overlaps a %s transfer",
     async (kind) => {
-      detectedAgents.value = [{ name: "opencode", path: "/bin/opencode" }];
+      // A Codex launch re-reads the launch config before it arms, which is the slow preparation.
+      detectedAgents.value = [{ name: "codex", path: "/bin/codex" }];
       settings.value = {
         ...DEFAULT_SETTINGS,
-        agentSignalAdapters: { ...DEFAULT_SETTINGS.agentSignalAdapters, opencode: true },
+        agentSignalAdapters: { ...DEFAULT_SETTINGS.agentSignalAdapters, codex: true },
       };
       const pty = createMemoryPtyClient({ nextId: 1 });
       const transfer = createMemoryTransferClient();
-      let release!: (port: number) => void;
+      let hold = false;
+      let release!: () => void;
       const { tm } = wire(pty, {
         transfer,
-        signalConfig: async () => ({
-          claudeSettingsPath: "/settings",
-          hookPort: 1,
-          hooksSupported: true,
-        }),
-        opencodeAttach: () =>
-          new Promise<number>((done) => {
-            release = done;
-          }),
+        signalConfig: async () => {
+          if (hold) await new Promise<void>((done) => (release = done));
+          return {
+            claudeSettingsPath: "/settings",
+            hookPort: 1,
+            hooksSupported: true,
+            shellBootstrap: false,
+            codexBypassHookTrust: false,
+            codexNoDaemon: false,
+          };
+        },
       });
       await tm.openQuickAgent(null, "/other");
+      hold = true;
       const result = await tm.launchAgentAtTarget(
         tm.captureAgentLaunchTarget("/repo")!,
-        "opencode",
+        "codex",
         () => true,
       );
       expect(result.kind).toBe("spawned");
@@ -239,7 +267,7 @@ describe("explicit agent launch target", () => {
       tm.focusAgentLaunch(result.receipt);
       const moving = tm.movePaneToNewWindow();
       await vi.waitFor(() => expect(transfer.calls).toContain("await:xfer-1"));
-      release(45123);
+      release();
       await vi.advanceTimersByTimeAsync(0);
       expect(persistError.value).toContain("agent did not start");
       transfer.settle(
@@ -323,35 +351,33 @@ describe("explicit agent launch target", () => {
     tm.dispose();
   });
 
-  it("does not arm an OpenCode command after disposal during adapter preparation", async () => {
-    detectedAgents.value = [{ name: "opencode", path: "/bin/opencode" }];
+  it("does not arm a Codex command after disposal during adapter preparation", async () => {
+    detectedAgents.value = [{ name: "codex", path: "/bin/codex" }];
     settings.value = {
       ...DEFAULT_SETTINGS,
-      agentSignalAdapters: { ...DEFAULT_SETTINGS.agentSignalAdapters, opencode: true },
+      agentSignalAdapters: { ...DEFAULT_SETTINGS.agentSignalAdapters, codex: true },
     };
     const pty = createMemoryPtyClient({ nextId: 1 });
-    let release!: (port: number) => void;
-    const attach = vi.fn(
-      () =>
-        new Promise<number>((done) => {
-          release = done;
-        }),
-    );
-    const { tm } = wire(pty, {
-      signalConfig: async () => ({
+    let release!: () => void;
+    const fetchConfig = vi.fn(async () => {
+      await new Promise<void>((done) => (release = done));
+      return {
         claudeSettingsPath: "/settings",
         hookPort: 1,
         hooksSupported: true,
-      }),
-      opencodeAttach: attach,
+        shellBootstrap: false,
+        codexBypassHookTrust: false,
+        codexNoDaemon: false,
+      };
     });
+    const { tm } = wire(pty, { signalConfig: fetchConfig });
     expect(
-      (await tm.launchAgentAtTarget(tm.captureAgentLaunchTarget("/repo")!, "opencode", () => true))
+      (await tm.launchAgentAtTarget(tm.captureAgentLaunchTarget("/repo")!, "codex", () => true))
         .kind,
     ).toBe("spawned");
-    expect(attach).toHaveBeenCalledOnce();
+    expect(fetchConfig).toHaveBeenCalledOnce();
     tm.dispose();
-    release(45123);
+    release();
     await vi.advanceTimersByTimeAsync(3000);
     expect(pty.writes).toEqual([]);
   });
@@ -377,6 +403,183 @@ describe("explicit agent launch target", () => {
     expect((await tm.launchAgentAtTarget(target, "claude", () => true)).kind).toBe("failed");
     expect(pty.sessions.size).toBe(sessionsBefore);
     expect(pty.writes).toEqual([]);
+    tm.dispose();
+  });
+});
+
+describe("profile launch override (PAGE4)", () => {
+  const PLAN = "claude --permission-mode plan";
+  const NEW_SPACE = { kind: "new-space", workspacePath: "/repo" } as const;
+  const pick = (command: string) => ({ kind: "profile", command }) as const;
+  const shellPty = (...ids: number[]) =>
+    createMemoryPtyClient({
+      nextId: 1,
+      infos: new Map(ids.map((id) => [id, processInfo(id, "/repo", "zsh", "idle-shell", null)])),
+    });
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.mocked(countAgentLaunch).mockClear();
+    settings.value = {
+      ...DEFAULT_SETTINGS,
+      launchProfiles: [{ id: "lp:plan", command: PLAN }],
+    };
+    initializeDesktopEnvironment({ platform: "macos", homeDir: "/Users/dev" });
+    tabViews.value = [];
+    activeTabIndex.value = -1;
+    detectedAgents.value = [{ name: "claude", path: "/bin/claude" }];
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    resetDesktopEnvironmentForTests();
+  });
+
+  it("types a command the agent lists, and records and counts it like any launch", async () => {
+    const pty = shellPty(1, 2);
+    const { tm } = wire(pty);
+    await tm.openQuickAgent(null, "/repo");
+    const result = await tm.launchAgentAtTarget(
+      NEW_SPACE,
+      "claude",
+      () => true,
+      undefined,
+      pick(PLAN),
+    );
+    if (result.kind !== "spawned") throw new Error("Expected spawned pane");
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(pty.writes).toEqual([{ id: result.receipt.paneId, data: `${PLAN}\r` }]);
+    expect(tm.launchCommandFor(result.receipt.paneId)).toBe(PLAN);
+    expect(countAgentLaunch).toHaveBeenCalledExactlyOnceWith("claude");
+    tm.dispose();
+  });
+
+  it("types a listed pick instead of the starred default, which a plain launch still types", async () => {
+    const OTHER = "claude --model sonnet";
+    settings.value = {
+      ...DEFAULT_SETTINGS,
+      launchProfiles: [
+        { id: "lp:plan", command: PLAN },
+        { id: "lp:other", command: OTHER },
+      ],
+      defaultLaunchProfiles: { claude: "lp:plan" },
+    };
+    const pty = shellPty(1, 2, 3);
+    const { tm } = wire(pty);
+    await tm.openQuickAgent(null, "/repo");
+    const picked = await tm.launchAgentAtTarget(
+      NEW_SPACE,
+      "claude",
+      () => true,
+      undefined,
+      pick(OTHER),
+    );
+    const plain = await tm.launchAgentAtTarget(NEW_SPACE, "claude", () => true);
+    if (picked.kind !== "spawned" || plain.kind !== "spawned") throw new Error("Expected panes");
+    await vi.advanceTimersByTimeAsync(3000);
+    const typed = (paneId: number) => pty.writes.find((write) => write.id === paneId)?.data;
+    expect(typed(picked.receipt.paneId)).toBe(`${OTHER}\r`);
+    expect(typed(plain.receipt.paneId)).toBe(`${PLAN}\r`);
+    expect(tm.launchCommandFor(picked.receipt.paneId)).toBe(OTHER);
+    expect(countAgentLaunch).toHaveBeenCalledTimes(2);
+    tm.dispose();
+  });
+
+  it("refuses a command the agent does not list, before any pane exists", async () => {
+    const pty = shellPty(1, 2);
+    const { tm } = wire(pty);
+    await tm.openQuickAgent(null, "/repo");
+    for (const command of [
+      "claude --not-a-listed-flag",
+      "codex --sandbox read-only",
+      "claude; rm",
+    ]) {
+      const result = await tm.launchAgentAtTarget(
+        NEW_SPACE,
+        "claude",
+        () => true,
+        undefined,
+        pick(command),
+      );
+      expect(result).toEqual({
+        kind: "failed",
+        message: "That launch command is no longer available. Choose another.",
+      });
+    }
+    expect(tm.allPaneIds()).toEqual([1]);
+    expect(pty.writes).toEqual([]);
+    expect(countAgentLaunch).not.toHaveBeenCalled();
+    tm.dispose();
+  });
+
+  it("cannot launch an agent that is not installed", async () => {
+    detectedAgents.value = [];
+    const pty = shellPty(1, 2);
+    const { tm } = wire(pty);
+    await tm.openQuickAgent(null, "/repo");
+    const result = await tm.launchAgentAtTarget(
+      NEW_SPACE,
+      "claude",
+      () => true,
+      undefined,
+      pick(PLAN),
+    );
+    expect(result).toEqual({
+      kind: "failed",
+      message: "This agent is no longer available. Choose another agent.",
+    });
+    expect(tm.allPaneIds()).toEqual([1]);
+    tm.dispose();
+  });
+
+  it("launches the stored default with no override, and ignores a pick on the Terminal card", async () => {
+    const pty = shellPty(1, 2, 3);
+    const { tm } = wire(pty);
+    await tm.openQuickAgent(null, "/repo");
+    const plain = await tm.launchAgentAtTarget(NEW_SPACE, "claude", () => true);
+    const shell = await tm.launchAgentAtTarget(
+      NEW_SPACE,
+      TERMINAL_LAUNCH_ID,
+      () => true,
+      undefined,
+      pick(PLAN),
+    );
+    if (plain.kind !== "spawned" || shell.kind !== "spawned") throw new Error("Expected panes");
+    await vi.advanceTimersByTimeAsync(3000);
+    // No profile is starred, so the plain launch types the first command the user wrote.
+    expect(tm.launchCommandFor(plain.receipt.paneId)).toBe(PLAN);
+    expect(tm.launchCommandFor(shell.receipt.paneId)).toBeNull();
+    expect(pty.writes.map((write) => write.id)).toEqual([plain.receipt.paneId]);
+    tm.dispose();
+  });
+
+  it("drops a pick that stopped being listed while the pane was opening", async () => {
+    const base = shellPty(1);
+    let release!: () => void;
+    const wait = new Promise<void>((done) => {
+      release = done;
+    });
+    const pty = {
+      ...base,
+      spawnShell: async (...args: Parameters<typeof base.spawnShell>) => {
+        await wait;
+        return base.spawnShell(...args);
+      },
+    };
+    const { tm } = wire(pty);
+    const pending = tm.launchAgentAtTarget(
+      tm.captureAgentLaunchTarget("/repo")!,
+      "claude",
+      () => true,
+      undefined,
+      pick(PLAN),
+    );
+    settings.value = { ...DEFAULT_SETTINGS, launchProfiles: [] };
+    release();
+    expect((await pending).kind).toBe("failed");
+    expect(base.sessions.size).toBe(0);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(base.writes).toEqual([]);
+    expect(countAgentLaunch).not.toHaveBeenCalled();
     tm.dispose();
   });
 });

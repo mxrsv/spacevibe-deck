@@ -7,6 +7,353 @@ the release PR, and frozen at the tag — never an auto-generated commit list.
 
 ## Unreleased
 
+- **The launcher never runs or creates by surprise.** Enter acts on the highlighted result, and
+  does nothing while a result list is open with nothing highlighted, so a typo no longer starts an
+  agent or creates a worktree; Esc undoes a new worktree before it closes the bar. Over a live space
+  you choose **Beside** or **New space** (⌘↵ runs in the other one), and the tab strip's `+` starts
+  at New space. A not-installed agent opens Settings → Agents, the field says what it searches, and
+  results drop over the agent chips, labelled by group.
+- **The launcher's chip has a project half and a branch half.** The project half picks the
+  project; the branch half lists the checkouts with their status, **New worktree…** and **Create
+  only**, and a worktree's `⋯` (or a right-click) removes it. A worktree has one icon everywhere in
+  the launcher.
+- **A quieter, denser agent list in the new project rail.** Each agent is a single 32px row with no
+  status icon: its text lines up with the workspace name, an unread or waiting agent has a bold
+  title and a coloured branch line, a running agent's branch shimmers with three dots in place of
+  its age, and a folder without git says "folder only". Workspace names stay pinned at the top
+  while their agents scroll, and a folded workspace shows its agent count on its logo. The pane
+  header and the "N need you" button draw a new set of status shapes.
+- **One icon-only Run button, one primary colour.** The launcher's Run is a small square button with only
+  the Enter glyph, and the launch-profile menus are gone: each agent runs its default command from
+  Settings → Agents. The primary button keeps one colour per mode (cream on dark, near-black on
+  light) instead of following the theme's accent.
+- **Split, expand and close from the pane header.** Every agent pane's header has buttons for
+  split vertically, split horizontally, Focus expand and close, dimmed until you hover the header or
+  focus the pane. In a narrow pane they fold into one `⋯` menu.
+- **Menus, dialogs and tabs share one look.** Menus and pickers follow your theme instead of
+  inverting it, and they, tooltips and dialogs sit on an opaque ground at one of three shadow
+  depths; tooltips lose their arrow. Tabs, toolbar buttons, the browser toolbar, the Usage page and
+  session history share one set of row heights and spacing, and a pressed button darkens
+  instead of staying as it was.
+- **Resize handles let go when you do.** Letting go of the mouse now always ends a drag of
+  [the seam beside the rail](docs/user/getting-started.md), the side panel's edge or a split
+  divider. The column or pane no longer keeps following the pointer until the next click.
+- **Safer encrypted connections.** The [desktop runtime](package.json) now rejects
+  certificates issued through compromised eMudhra intermediates.
+- **Switch between agents without the pause.** Switching [agent tabs](docs/user/agents.md)
+  no longer freezes the interface while the previous terminal is hidden.
+- **Choose from eight themes.** [Appearance](docs/user/settings.md#appearance) shows Deck Light,
+  Paper and Mist, and Deck Dark, Graphite, Midnight, Forest and Dusk as pictured cards, and a
+  choice applies at once. Terminal theme files you import appear under Custom. The preview
+  beside Appearance is gone.
+- **Settings controls are a size up.** Buttons, fields and menus in Settings use larger text,
+  and an enabled button shows a pointer.
+- **Zoom the whole window.** ⌘⌥= and ⌘⌥- (Ctrl+Alt on Windows and Linux) scale Deck's interface,
+  and ⌘⌥0 resets it. Terminal and editor text keeps its size; ⌘= and ⌘- still change it.
+- **A calmer, more even interface.** Buttons, chips, fields and labels share one set of sizes,
+  primary buttons are ivory instead of blue, and divider lines between rows are gone. Fields,
+  menus and outlined buttons share one soft frame. Keyboard focus on a button looks like hover;
+  only text fields show a ring.
+- **Clone errors name the real cause.** A clone into a folder whose name contains words like
+  `proxy`, `ssl` or `tls` no longer reports a failed connection when the folder could not be
+  written.
+- **Older Codex conversations are back.** Codex compresses conversations it has not touched
+  for a week, and Deck stopped seeing them. Session history, resume and usage now include them
+  again.
+- **opencode 2 panes reopen the right conversation.** Deck could not see sessions started in
+  opencode 2 and reopened an older one from the same folder instead. It now resumes the
+  session the pane last had, and the sidebar shows what opencode 2 last said.
+- **Idle bash and fish panes count as idle.** Deck read every bash and fish pane as running a
+  command, so quitting always asked for confirmation and closing an idle pane did too.
+- **fish panes no longer open on a failed status.** The first prompt of a new fish pane showed
+  `[1]`, or a red prompt character, although nothing had failed.
+- **opencode keeps its status after an install or upgrade.** The first launch of a new opencode
+  binary could start without Deck's status and leave a background opencode server running.
+- **Agent alerts reach you outside Deck.** Background agents notify when they finish, need
+  input or approval, or fail. Click an alert to return to its pane; the macOS Dock badge sums
+  the panes that need you across windows. Alerts are on by default, including a one-time
+  enable for older settings; turning them off afterward is remembered. Open system
+  notification settings from Deck's [Notifications settings](docs/user/settings.md#notifications).
+- **Deck stays lighter when it runs all day.** Closing a terminal tab or switching away from
+  it no longer leaves its memory behind. Deck stops starting a login shell every minute or so
+  to look for installed agents, and the sidebar reads far less from your session history to
+  show what each agent last said.
+- **Settings switches and buttons have a new look.** Toggles in Settings are now switches
+  instead of an on/off button, and the text buttons on Settings pages share one style.
+  Nothing moves and no setting changes.
+- **Retired themes open in Dark.** Tokyo Night, Dracula, One Dark and Catppuccin Mocha are
+  gone, and a profile still set to one of them opens in Dark. Colour overrides saved by an
+  older version no longer apply. A terminal theme file from the themes folder now recolours
+  only the terminal; Deck's own chrome and editor stay on Dark or Light.
+
+## 2.13.0
+
+- **Safer terminal paste and Markdown.** Pasted text can no longer break out of its protected
+  paste frame with embedded control characters. Deck blocks external HTTP(S) images,
+  including images requested while rendering Mermaid diagrams.
+- **Changes no longer runs repository callbacks.** Reading a repository disables fsmonitor
+  and reports an error when tracked files need executable filters. Submodule commit changes
+  stay visible; dirty files inside submodules are not scanned. Special and oversized Git
+  metadata files are refused.
+- **Multi-window operations respect every window.** The update confirmation counts work and
+  unsaved files in other windows too. Moving a pane checks both its source and destination,
+  and session restore no longer loses windows when several save at once.
+- **Busy-work checks recognize shell scripts.** A running shell script now keeps its pane in
+  the close warning, and on Windows a reused process ID can no longer be mistaken for a
+  pane's child.
+- **Clone a GitHub repository from Deck.** **Clone repository…** on the Open board and in the
+  File menu takes `owner/repo` or an HTTPS or SSH link, clones it with your own Git
+  credentials, shows progress with a Cancel, and adds the folder as a workspace. Nothing
+  starts automatically: submodules stay uninitialized (Deck says so) and no agent runs.
+- **The Open board puts the common actions in a row.** **Open folder…**, **Clone repository…**
+  and **Create worktree…** are buttons beside the folder bar; **Create workspace…**, **Resume a
+  session…** and **Manage agents** moved from **More…** into the folder bar's menu. The folder
+  bar and the last-session banner no longer span the whole window.
+- **Double-click a recent workspace to open it.** On the Open board, double-clicking a row
+  in **Recent workspaces** opens that workspace in the rail with its remembered agent, or a
+  terminal when no agent can run. A single click still only selects it.
+- **Drop files or folders to add workspaces.** Drop onto Deck's chrome or the
+  Open board to save folders as workspaces;
+  files use their containing folder. A batch adds each folder once and selects
+  the first without starting an agent. Terminal drops still insert paths.
+
+## 2.12.1
+
+- **opencode status works on opencode 2.** The rail again shows when opencode is working,
+  waiting for you or finished, on both opencode 1.18.29+ and 2.x. Deck loads its plugin only for a
+  local session: `--attach`, `--server`, `--help` and `--version` runs are left alone, and the
+  plugin closes its connection to Deck when opencode shuts it down.
+- **Claude Code sessions use less CPU.** Deck reads Claude's usage limits from its status line,
+  and used to start a collector on every refresh. It now collects at most once every 30 seconds
+  per session. With a status line that refreshes every second, nine sessions were spending
+  about half a CPU core on it.
+
+## 2.12.0
+
+- **Explorer hides what git ignores.** The tree now follows the repository's ignore rules
+  instead of a fixed list of four names. A **Show ignored files** toggle on the root row, off
+  by default and remembered per workspace, shows those entries dimmed. `.git` stays hidden.
+- **Changes stops polling for ignored output.** An `npm install` or a build that writes only
+  ignored files no longer makes Deck run `git status` about once a second.
+
+- **Search Settings.** A field at the top of the [rail](src/ui/settings/settings-nav.tsx) finds a
+  setting by name, shows how many matches each page holds and jumps to the first page with one.
+  Esc clears the search before it closes Settings.
+- **See what you changed.** A dot marks every setting that differs from its default, and a page
+  with changes shows how many and a **reset page** action.
+- **Restore defaults is split in three.** [Reset](src/ui/settings/sections/reset-section.tsx)
+  now has separate rows for preferences, layout, and agents with prompt templates. Each asks
+  first, lists what it changes and what it keeps, and is disabled when nothing differs.
+  Resetting agents and templates also unpins the deleted agents from quick launch.
+
+- **Settings keeps a consistent width.** Every category now uses the same centered
+  [1050px content limit](src/styles/11-settings-screen.css), including Appearance and Agents.
+
+- **Usage stays compact on wide screens.** The [details page](src/ui/usage/usage-page.tsx)
+  now centers its content in a box up to 1050px wide and fits smaller windows.
+
+## 2.11.0
+
+- **A larger Usage view.** Details in the Usage tab, View → Usage Details, or ⌘⇧R
+  (Ctrl+Shift+R on Windows and Linux) opens usage across the content area while the sidebar
+  stays visible. Back or Escape returns to where you were; terminals keep running underneath.
+
+- **Usage leads with what you have left.** The Usage tab now opens on your remaining allowance:
+  one tile per limit window with the percentage left, a bar in the agent's colour and when it
+  resets, turning yellow at 30% and red at 15%. Below it, Estimated API cost shows each agent's
+  share as its own card, and the period you pick (Today, 7 days, 30 days, All) is highlighted.
+  The Usage page adds token totals, with what the cache saved, and a table of your models by
+  cost, share and tokens.
+
+- **Usage remembers which project each token was spent in.** The token scanner now records the
+  repository (or folder) an agent was working in, with worktrees counted under their
+  repository, so usage can be broken down by project. The first launch after updating reads
+  your agent logs again once, so the Usage tab may show loading for a few seconds. The usage
+  cache on your machine now holds those project paths; they are never sent anywhere.
+
+- **Windows: Deck finds Claude Code, and agents you install while it runs.** Claude Code's
+  Windows installer puts `claude.exe` in `%USERPROFILE%\.local\bin` without adding that folder
+  to `PATH`, so Deck listed Codex as installed and Claude Code as missing. Deck now looks there
+  too, and the terminals it opens can run `claude`. An agent installed while Deck is open is
+  found the next time Deck looks, without a restart; a terminal that was already open keeps its
+  old `PATH`, so start the new agent from a new terminal. A pane running Claude Code or Codex
+  now shows that agent instead of reading as busy once the agent starts helpers such as MCP
+  servers.
+
+- **OpenCode reports its status by default.** Signals is now on for OpenCode: Deck loads a
+  small plugin into OpenCode in its panes, so a turn shows as working, a permission request or
+  a question shows as needing you, and the end of a turn shows as done. Your global
+  `~/.config/opencode/AGENTS.md` still applies there. While it is on, OpenCode in a Deck pane
+  uses Deck's config directory (`OPENCODE_CONFIG_DIR`), so agents, commands, plugins and
+  `AGENTS.md` from a directory you set in `OPENCODE_CONFIG_DIR` yourself do not load there;
+  switch it off in Settings → Agents if you rely on them. Deck no longer reserves a port for
+  OpenCode. Electron only, macOS and Linux.
+
+- **Codex reports its status by default.** Signals is now on for Codex too: a turn shows as
+  working when you send a prompt, an approval or a question shows as needing you, and the end
+  of a turn shows as done. Deck adds its hooks to `~/.codex/hooks.json`, beside any of yours;
+  Codex started outside Deck may ask once whether to trust them, and since they do nothing
+  outside a Deck pane, either answer is fine. In a Deck pane Codex now starts with
+  `--dangerously-bypass-hook-trust`, so enabled hooks run there without Codex's hook review,
+  and with `--no-daemon`, so those sessions do not appear in `codex agents` or remote control.
+  If you had switched Codex's Signals off, it comes back on once with this update; switch it
+  off again in Settings → Agents. Electron only, macOS and Linux.
+
+- **Claude Code reports its status by default.** Signals is now on for Claude Code, so the rail
+  shows a turn as working the moment you send a prompt, keeps it working through quiet tool
+  runs and large tool output, and clears a permission wait as soon as you answer it. Pressing
+  Escape or Ctrl+C in the pane clears the working mark at once instead of leaving it for two
+  minutes. Deck adds its hooks to `~/.claude/settings.json`, beside any of yours, and creates
+  the file if it does not exist. If you had switched Claude Code's Signals off, it comes back
+  on once with this update; switch it off again in Settings → Agents if you prefer. Electron
+  only, macOS and Linux.
+
+- **An agent run by another agent no longer takes over its pane's status.** When Claude ran
+  `codex exec` or `claude -p` from a tool call, the inner run could claim the pane, and the
+  outer turn's end was then ignored. Panes now start through Deck's own startup files, which
+  load yours first (zsh, bash and fish), so `claude`, `codex` and `opencode` typed in a pane
+  run through small Deck wrappers that tell the outer agent from the inner one. Your PATH
+  order, aliases and dotfiles are unchanged; a bash pane now loads your login files itself
+  instead of starting as a login shell. macOS and Linux, Electron only.
+
+- **A new Quick Launch page.** Agents are larger tiles: press one to split it beside your
+  pane, or use the ⊕ in its corner for a new space. Hover or focus a tile to see the exact
+  command it will run, and pick another launch profile for this visit from the chip beside
+  it. Agents you have not installed show on the page with Install. A launch that fails before
+  it opens shows why, with Retry. The heading, the Add agent card and the footer are gone;
+  choose which agents show in Settings → Agents. Electron only.
+
+- **See a changed file's diff beside the Explorer.** Pressing a file in Changes now opens
+  its diff against the last commit in a column beside the Explorer instead of opening the
+  file: side by side when there is room, unified when there is not, with long unchanged
+  stretches folded. In the column, n and p move between changes, ] and [ between files, and
+  Esc closes it; Open file shows the file itself. Electron only.
+
+- **Changes counts stay in view.** The Changes switch in the file explorer shows how many
+  lines the checkout added and removed while you browse Files, not only once you open it.
+
+## 2.10.0
+
+This update stops undo from emptying a file you just opened, lets you install a
+missing agent from Deck, and opens files beside the Explorer.
+
+- **Undo no longer empties a file you just opened.** With a file already showing, opening
+  another and pressing ⌘Z cleared it, and saving then wrote an empty file. A freshly opened
+  file now has nothing to undo.
+
+- **Usage prices the newest models.** Claude Opus, Sonnet and Haiku 5.5, Fable 5.1 and
+  the GPT-6 models Codex now runs had no price, so their tokens were left out of the
+  estimate: Today showed dashes, and September and October read far below their real
+  cost. The [price table](src/lib/usage-pricing-snapshot.ts) is refreshed from LiteLLM as
+  of 2026-10-10, which lists lower rates for GPT-5.6, so its estimates drop. Models
+  LiteLLM no longer lists — Claude 3, Claude Opus and Sonnet 4 (the 20250514 builds),
+  Claude Opus 4.1, codex-mini and the o3/o4-mini deep-research models — now show as
+  unpriced. A period whose tokens all went to unpriced models shows a dash instead of
+  $0.00.
+
+- **Cleaner pane headers.** The Effort menu and the split, expand and close buttons no
+  longer appear in each pane's header. Claude Code's model/effort picker is still on Meta+P,
+  and the pane actions are in More and on their shortcuts.
+
+- **Read files beside the Explorer.** Opening a file now splits the right sidebar into
+  the file list and a [document panel](src/files/ui/file-panel.tsx), keeping your terminal
+  visible. Use Open files to return to retained or unsaved documents; files no longer
+  appear in the top tab strip. Electron only.
+
+- **The top tab bar shows your terminals again.** With the tab list on top,
+  2.9.0 dropped the space marks that stand for your terminals, so none could be
+  clicked; they are back. With the tab list on the left the rail lists your
+  spaces, so the row above the panes still leaves them out.
+
+- **Install a missing agent from Deck.** An agent Deck cannot find now shows
+  **Install** in Settings → Agents, Settings → Quick agents and the launcher's quick
+  launch list. It opens a terminal named after the agent and runs the vendor's own
+  [install command](src/lib/agents/agent-definition.ts) there; hover the button to see the
+  command, and answer the installer's prompts in the terminal. Deck notices the new agent
+  when you come back to the window or open an agent list, adds it to your quick agents, and
+  **Refresh** now always checks again. An agent with no known command shows **Get**, which
+  opens its website. Electron only.
+
+## 2.9.0
+
+This update adds checkout changes and hidden files to the explorer, finds your dev servers,
+and makes Update go straight to the newest release.
+
+- **See what the checkout changed.** The file explorer has a **Files / Changes** switch:
+  Changes lists what changed since the last commit, with the branch, each file's status and
+  its added and removed lines in green and red, and refreshes by itself. Click a file to open
+  it. Electron only.
+- **Show hidden files, and see where you are.** An eye button on the file explorer's folder
+  row shows or hides dot-files such as `.env` and `.github` (`.git` and `node_modules` stay
+  hidden). The row of the document you are reading is now highlighted, and switching
+  documents opens the folders above it and scrolls it into view.
+- **See your dev servers from the strip (macOS).** A **Dev servers** chip
+  [beside the tabs](src/ui/dev-servers/dev-servers-strip-chip.tsx) counts the
+  servers running for the project you are in and opens a popover listing them,
+  including ones you started in Terminal or VS Code, before or after Deck
+  opened. Open one in Deck or your browser, or copy its address. A server
+  shows as Running only while something is listening on its port, so a page
+  that errors still reads Running, and one that stops reads Unknown, then
+  Stopped. Windows does not list dev servers yet.
+- **A working agent spins on its logo.** The three moving bars at the right edge of an
+  agent row are gone: a working agent now shows a small terminal-style spinner on its
+  logo's corner, beside the dots that mark the other states, and those dots sit a little
+  further out so they cover less of the logo.
+
+- **Send feedback from inside Deck.** **Send Feedback…** in the app menu, or
+  the Feedback row in Settings → About, opens the
+  [feedback page](src/lib/feedback-url.ts) in your browser with your Deck
+  version and system already filled in.
+- **Update installs the newest release in one step.** When several releases
+  ship while Deck is open, **Update** now
+  [checks again](src/updater/update-controller.ts) and downloads the latest one,
+  and the update notice moves to the newest version on its own, so you no
+  longer step through each release in turn. It applies to updates after 2.9.0;
+  reaching 2.9.0 itself may still take a step per release.
+
+## 2.8.0
+
+This update lets a split terminal start an agent from its header, lifts the
+five-agent cap on quick launch, adds a plain Terminal to it, and gives the
+interface bolder icons, softer corners and fewer divider lines.
+
+- **A split terminal can start an agent from its header.** A plain shell pane
+  opened with ⌘D or ⌘⇧D now has a header with your pinned agents' logos, so one
+  press runs [that agent](src/terminal/pane-quick-agents.tsx) in the pane. The
+  header also carries the split, expand and close buttons.
+- **Folders under an open folder stay on the rail.** With a space open on a
+  folder such as your home directory, a folder inside it you added or opened
+  before used to vanish from the rail; it now
+  [keeps its own entry](src/repositories/repository-model.ts) unless the project
+  above it really includes it.
+- **Quick launch has no limit on agents.** The quick launch page and a
+  checkout's menu show every available agent, and you can
+  [pin](src/settings/quick-agents.ts) as many as you like.
+- **A Terminal card sits beside the agents.** It opens a plain shell pane, with
+  the same **Split** and **New space** presses, and starts nothing.
+- **Agent is the rail's main button.** In the row under the Deck name, **Agent**
+  is now the filled button on the right, after Worktree and Folder. Collapsed,
+  it stays on top of the column.
+- **Icons are bolder and more solid.** Outlines are about half again as thick, so
+  they no longer read thinner than the label beside them, and icons with a body
+  are [drawn filled](src/ui/controls/deck-icon.tsx). Arrows, carets and layout
+  pictures stay outlines.
+- **The new-task board matches quick launch.** It shows your pinned agents and
+  the Terminal card, the same as the launch page.
+- **Fewer lines, one project name.** The hairlines under the Deck name and under
+  the space strip are gone, the launch page sits inside the same margin as a
+  pane, and the strip prints a space's folder once instead of twice when the
+  space has no name of its own.
+- **Short buttons are no longer pills.** Labelled controls 28px tall or less take
+  the tab's corner radius, so they stop looking fully rounded; square icon buttons
+  keep theirs.
+
+## 2.7.0
+
+This update turns the rail into a tree of projects, checkouts and agents, puts
+Agent, Worktree and Folder one press away, and lets you collapse the rail to a
+column of projects.
+
 - **Agent logos in the rail keep their colour again.** The faded logos 2.6.0
   showed on rows that do not need you are gone; every row keeps its full-colour
   logo, and the badge on its corner still tells the state.
@@ -18,13 +365,28 @@ the release PR, and frozen at the tag — never an auto-generated commit list.
   The second names the agent and what it last said, or its
   [state](src/ui/agent-rail-card-model.ts) — Working, Needs you, Finished,
   Ready — until it has said anything. The model moves into the row's tooltip.
+- **The rail is tighter and plainer.** The tree starts closer to the edge, the
+  project name is bright and bold with its count in light text, the agent you are
+  in is a solid inverted row, and a row's second line always starts with the
+  agent's name, and the usage pills at the foot are one quiet line such as
+  `Claude 42% · 7d`.
 - **A project says how many agents need you.** Its header shows `N need you`,
   red when one of them failed, instead of how many are running.
-- **Start an agent from the checkout you mean.** The `+` beside a checkout's
-  branch opens the launcher there. It splits beside your pane when you are
-  working in that checkout and otherwise
-  [opens a new space](src/terminal/agent-launch-target.ts), and the launcher
-  says which before you press Run.
+- **Agent, Worktree and Folder, side by side.** One
+  [row of three buttons](src/ui/rail-create-row.tsx) under the Deck name
+  replaces `New Workspace`. **Agent** opens the launcher on the checkout you are
+  working in — it splits beside your pane, or
+  [opens a new space](src/terminal/agent-launch-target.ts) when you are
+  elsewhere, and says which before you press Run — and you can still drag it
+  onto a pane. **Worktree** creates a worktree right in the sidebar and
+  **Folder** adds a folder to the rail; neither starts anything. A checkout with
+  nothing open is one press on its name away from the launcher. Collapsed, the
+  three stack above the project avatars.
+- **Pick where an agent starts without leaving the launcher.** Its
+  [top row](src/launcher/agent-launch-context.tsx) shows the project, the
+  branch and whether the agent splits beside your pane or opens a new space.
+  Change the project or the checkout right there, or choose **Open folder…**;
+  nothing starts until you press an agent.
 - **The strip shows where you are.** It reads project › branch › space › session
   for the focused pane, and its marks — with ⌘1–9 and switching between spaces —
   cover the current project; other projects are a click away in the rail.
@@ -101,7 +463,7 @@ easier to spot in the rail.
   They launch bare, without flag, model or effort controls (Droid keeps its
   autonomy level and spec mode).
 - **Add agents from Quick Launch.** An **Add agent** card on the
-  [launcher](src/launcher/quick-agent-editor.tsx) picks which agents appear
+  launcher picks which agents appear
   there, and it shares one list with Settings → Quick agents.
 - **Appearance and Agents settings have a new layout.**
   [Appearance](src/ui/settings/sections/appearance-section.tsx) shows each

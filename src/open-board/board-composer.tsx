@@ -1,20 +1,19 @@
 import {
-  CaretDown,
-  ClockCounterClockwise,
-  FolderOpen,
-  FolderPlus,
-  Gear,
-  GitBranch,
-  X,
-} from "@phosphor-icons/react";
+  Cancel01Icon,
+  Clock01Icon,
+  Download04Icon,
+  FolderAddIcon,
+  FolderOpenIcon,
+  GitBranchIcon,
+} from "@hugeicons/core-free-icons";
 import { useSignal } from "@preact/signals";
-import { useEffect, useRef } from "preact/hooks";
+import { useRef } from "preact/hooks";
 import { hasPrimaryModifier } from "../lib/platform";
 import { tildify } from "../lib/process-info";
 import { workspaceLabel } from "../lib/workspace-label";
 import { formatRelativeTime, type RecentWorkspace } from "../lib/workspace-recents";
 import { GithubStarButton } from "../ui/controls/github-star-button";
-import { BOARD_ICON, DeckIcon, ROW_ICON } from "../ui/controls/deck-icon";
+import { GLYPH_FEATURE, DeckIcon, GLYPH_ROW } from "../ui/controls/deck-icon";
 import { LauncherFields, type LauncherFieldsProps } from "../launcher/launcher-fields";
 import { BoardAgentLauncher } from "./board-agent-launcher";
 import { TASK_PROMPT_STAGING_ENABLED } from "../terminal/task-prompt-send";
@@ -29,6 +28,12 @@ export interface BoardComposerProps extends Omit<
   "idPrefix" | "compact" | "onOpenFullComposer" | "recents"
 > {
   readonly homeDir: string;
+  /** Electron-only; omitted, never shown inert (DL-19.7). */
+  readonly canCreateWorktree: boolean;
+  onCreateWorktree(): void;
+  /** Electron-only; omitted, never shown inert (DL-19.7). */
+  readonly canCloneRepository?: boolean;
+  onCloneRepository?(): void;
   /** Folders that still exist, newest first. */
   readonly alive: readonly RecentWorkspace[];
   /** Folders `dirs_exist` could not find — collapsed behind a count. */
@@ -43,6 +48,8 @@ export interface BoardComposerProps extends Omit<
   describeCombo?: (recent: RecentWorkspace) => string;
   /** Fills the Workspace field. NEVER launches. */
   onSelectWorkspace(path: string): void | Promise<void>;
+  /** Double-click on a recent: select it, then open it in the rail. */
+  onOpenWorkspace(path: string): void | Promise<void>;
   onRunAgent(agentId: string): void;
   /** The host can resolve a dropped folder's path; false hides the drop hint. */
   readonly canDropFolder?: boolean;
@@ -74,30 +81,9 @@ function lastSessionMeta(offer: LastSessionOffer): string {
 
 export function BoardComposer(props: BoardComposerProps) {
   const rootRef = useRef<HTMLDivElement>(null);
-  const moreRef = useRef<HTMLDetailsElement>(null);
   const missingExpanded = useSignal(false);
   const busy = props.pending !== null;
   const staging = props.promptStaging ?? TASK_PROMPT_STAGING_ENABLED;
-
-  useEffect(() => {
-    const dismiss = (event: PointerEvent) => {
-      const menu = moreRef.current;
-      if (menu !== null && event.target instanceof Node && !menu.contains(event.target)) {
-        menu.open = false;
-      }
-    };
-    document.addEventListener("pointerdown", dismiss);
-    return () => document.removeEventListener("pointerdown", dismiss);
-  }, []);
-  useEffect(() => {
-    if (busy && moreRef.current !== null) moreRef.current.open = false;
-  }, [busy]);
-
-  function moreAction(action: () => void): void {
-    if (busy) return;
-    if (moreRef.current !== null) moreRef.current.open = false;
-    action();
-  }
 
   function focusPrompt(): void {
     // The row's whole job is to answer the Workspace field and hand the user
@@ -137,12 +123,15 @@ export function BoardComposer(props: BoardComposerProps) {
         <button
           type="button"
           class="row__open"
-          disabled={busy}
+          // Not disabled while selecting: a disabled button drops the second
+          // click of a double-click, and re-entry is already ignored upstream.
+          disabled={busy && props.pending !== "selecting-workspace"}
           aria-pressed={selected}
           aria-label={`Use workspace ${name}`}
           onClick={() => selectWorkspace(recent.path)}
+          onDblClick={() => void props.onOpenWorkspace(recent.path)}
         >
-          <DeckIcon icon={FolderOpen} size={BOARD_ICON} class="row__ico" />
+          <DeckIcon icon={FolderOpenIcon} size={GLYPH_FEATURE} class="row__ico" />
           <span class="row__body">
             <span class="row__headline">
               <span class="row__name">{name}</span>
@@ -163,7 +152,7 @@ export function BoardComposer(props: BoardComposerProps) {
           aria-label={`Remove ${name} from recents`}
           onClick={() => props.onRemove([recent.path])}
         >
-          <DeckIcon icon={X} size={ROW_ICON} />
+          <DeckIcon icon={Cancel01Icon} size={GLYPH_ROW} />
         </button>
       </li>
     );
@@ -184,7 +173,7 @@ export function BoardComposer(props: BoardComposerProps) {
             opens. */}
         {props.lastSession ? (
           <div class="nt-last-session" role="group" aria-label="Last session">
-            <DeckIcon icon={ClockCounterClockwise} size={ROW_ICON} />
+            <DeckIcon icon={Clock01Icon} size={GLYPH_ROW} />
             <span class="nt-last-session__text">
               <span class="nt-last-session__title">Last session</span>
               <span class="nt-last-session__meta">{lastSessionMeta(props.lastSession)}</span>
@@ -204,7 +193,7 @@ export function BoardComposer(props: BoardComposerProps) {
               title="Dismiss"
               onClick={props.onDismissLastSession}
             >
-              <DeckIcon icon={X} size={ROW_ICON} />
+              <DeckIcon icon={Cancel01Icon} size={GLYPH_ROW} />
             </button>
           </div>
         ) : null}
@@ -229,7 +218,7 @@ export function BoardComposer(props: BoardComposerProps) {
 
         {props.draggingFolder ? (
           <div class="nt-board__drop-hint" role="status">
-            Drop a folder to use as your workspace
+            Drop files or folders to add workspaces
           </div>
         ) : null}
         {staging ? (
@@ -241,89 +230,31 @@ export function BoardComposer(props: BoardComposerProps) {
         {staging ? (
           <div class="nt-board__shortcuts" role="group" aria-label="Workspace actions">
             <button type="button" disabled={busy} onClick={props.onPickFolder}>
-              <DeckIcon icon={FolderPlus} size={ROW_ICON} /> Open folder…
+              <DeckIcon icon={FolderAddIcon} size={GLYPH_ROW} /> Open folder…
               <kbd>{props.openFolderShortcut}</kbd>
             </button>
             {props.canCreateWorkspace ? (
               <button type="button" disabled={busy} onClick={props.onCreateWorkspace}>
-                <DeckIcon icon={FolderPlus} size={ROW_ICON} /> Create workspace…
+                <DeckIcon icon={FolderAddIcon} size={GLYPH_ROW} /> Create workspace…
+              </button>
+            ) : null}
+            {props.canCloneRepository === true ? (
+              <button type="button" disabled={busy} onClick={props.onCloneRepository}>
+                <DeckIcon icon={Download04Icon} size={GLYPH_ROW} /> Clone repository…
               </button>
             ) : null}
             {props.canCreateWorktree ? (
               <button type="button" disabled={busy} onClick={props.onCreateWorktree}>
-                <DeckIcon icon={GitBranch} size={ROW_ICON} /> Create worktree…
+                <DeckIcon icon={GitBranchIcon} size={GLYPH_ROW} /> Create worktree…
               </button>
             ) : null}
             {props.canBrowseSessions ? (
               <button type="button" disabled={busy} onClick={props.onBrowseSessions}>
-                <DeckIcon icon={ClockCounterClockwise} size={ROW_ICON} /> Resume a session…
+                <DeckIcon icon={Clock01Icon} size={GLYPH_ROW} /> Resume a session…
               </button>
             ) : null}
           </div>
-        ) : (
-          <details
-            class="nt-board__more"
-            ref={moreRef}
-            onKeyDownCapture={(event) => {
-              if (event.key !== "Escape" || !moreRef.current?.open) return;
-              event.preventDefault();
-              event.stopPropagation();
-              moreRef.current.open = false;
-              moreRef.current.querySelector("summary")?.focus();
-            }}
-            onFocusOut={(event) => {
-              const next = event.relatedTarget;
-              if (next instanceof Node && !event.currentTarget.contains(next)) {
-                event.currentTarget.open = false;
-              }
-            }}
-          >
-            <summary
-              aria-disabled={busy}
-              onClick={(event) => {
-                if (busy) event.preventDefault();
-              }}
-            >
-              More… <DeckIcon icon={CaretDown} size={ROW_ICON} />
-            </summary>
-            <div class="nt-board__more-actions" role="group" aria-label="More workspace actions">
-              {props.canCreateWorkspace ? (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => moreAction(props.onCreateWorkspace)}
-                >
-                  <DeckIcon icon={FolderPlus} size={ROW_ICON} /> Create workspace…
-                </button>
-              ) : null}
-              {props.canCreateWorktree ? (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => moreAction(props.onCreateWorktree)}
-                >
-                  <DeckIcon icon={GitBranch} size={ROW_ICON} /> Create worktree…
-                </button>
-              ) : null}
-              {props.canBrowseSessions ? (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => moreAction(props.onBrowseSessions)}
-                >
-                  <DeckIcon icon={ClockCounterClockwise} size={ROW_ICON} /> Resume a session…
-                </button>
-              ) : null}
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => moreAction(props.onManageAgents)}
-              >
-                <DeckIcon icon={Gear} size={ROW_ICON} /> Manage agents
-              </button>
-            </div>
-          </details>
-        )}
+        ) : null}
 
         {hasRecents ? (
           <div class="board-home__recents">

@@ -3,9 +3,8 @@
 > For maintainers. Using Deck? See [docs/user/](../user/).
 
 One pushed tag ships SpaceVibe Deck for macOS and Windows, both self-updating, through
-[`electron-release.yml`](../../.github/workflows/electron-release.yml). Nothing ships the
-Tauri host automatically any more; [`release.yml`](../../.github/workflows/release.yml) is a
-hand-run hotfix path for a build that already shipped. This page is the runbook for both.
+[`electron-release.yml`](../../.github/workflows/electron-release.yml). This page is its
+runbook.
 
 Manual native acceptance, real-device upgrade checks, and Windows install/update checks run
 only when explicitly requested. They do not block release completion or issue closure.
@@ -32,28 +31,41 @@ Report the checks actually performed; omitted checks are not successful test res
   `v<version>` for the `version` in [`package.json`](../../package.json). Either mismatch
   fails the run before anything is built.
 - **The version is the channel.** A bare `X.Y.Z` is stable; `X.Y.Z-electron.N` is a
-  prerelease. Both halves of the update path derive the channel from that one string:
-  electron-builder from the version's prerelease component (`publish.channel` is deliberately
-  unset in [`electron-builder.release.yml`](../../electron-builder.release.yml)), and
-  electron-updater from the release tag on the client.
+  prerelease. Only the client derives the channel from that string: electron-updater reads
+  it off the release tag. electron-builder does not (for the GitHub provider app-builder-lib
+  derives a channel from the version only for `generic`), so with `publish.channel` unset in
+  [`electron-builder.release.yml`](../../electron-builder.release.yml) it always writes the
+  default manifest names, which step 2 below relies on.
 - **The design is fail-closed.** Every artifact lands in a draft release, and the draft goes
   public only after a downstream job has counted the full two-platform asset set on the
   release itself. A failure anywhere leaves a draft that no installed app can see. A run that
   dies in `promote` and publishes nothing is the design working, not a bug.
 
-## The four jobs
+## The five jobs
 
-`prepare` → `mac` + `windows` (parallel) → `promote`. All four run on Node 22 with `npm ci`.
+`prepare` → `source-check` + `mac` + `windows` (parallel) → `promote` in
+[the release workflow](../../.github/workflows/electron-release.yml). Ubuntu jobs are pinned
+at `ubuntu-24.04`; Node stays at 22. Source/platform jobs install with `npm ci`.
+The shortened critical path still includes signing and notarization; a ~7-minute release
+workflow is a target, not a time guarantee, and the cut also waits for main CI beforehand.
 
 ### `prepare` (ubuntu)
 
 1. Full-history checkout, then refuse a tag whose commit is not an ancestor of `origin/main`.
 2. Validate the tag against `package.json`'s version and derive the channel.
-3. Validate source: `npm run generate:menu:check`, `npm test`, `npm run build`.
-4. Create the draft release with `gh release create "$TAG" --draft --target "$GITHUB_SHA"`.
+3. Require the tagged commit's nonempty exact `## <version>` CHANGELOG section.
+4. Create the draft with `gh release create "$TAG" --draft --target "$(git rev-parse HEAD)"`.
+   Use the peeled checkout commit, including for annotated trigger tags.
    Creating it upstream of both platform jobs is what stops the two electron-builder
    publishers from each creating their own release. `--target` is required because the
    release tag does not exist yet.
+
+### `source-check` (ubuntu-24.04)
+
+After `prepare` creates the draft, independently check out the exact tag, install dependencies
+and run `npm run lint`, `npm test`, `npm run build` with a fail-fast shell. This
+[read-only job](../../.github/workflows/electron-release.yml) runs alongside both platform
+builds. If it fails, platform uploads can remain in the draft, but promotion cannot run.
 
 ### `mac` (macos-latest)
 
@@ -82,25 +94,26 @@ runner, so this job proves only that the installer and its manifest were produce
 
 ### `promote` (ubuntu)
 
-`needs: [prepare, mac, windows]` names `prepare` directly on purpose: `needs.<job>.outputs`
+`needs: [prepare, source-check, mac, windows]` names `prepare` directly on purpose: `needs.<job>.outputs`
 resolves only for jobs in that list, and an empty `TAG` makes `gh release view ""` answer
 with the latest release, so every assertion would run against whatever shipped last.
 
 1. Refuse empty `TAG` or `CHANNEL`.
 2. Read the asset names the release actually serves and require all six:
 
-   | Asset            | Role                                                             |
-   | ---------------- | ---------------------------------------------------------------- |
-   | `*.dmg`          | macOS first install                                              |
-   | `*-mac.zip`      | macOS update payload (electron-updater reads the zip, never the dmg) |
-   | `latest-mac.yml` | macOS update feed                                                |
-   | `*-setup.exe`    | Windows first install and update payload (NSIS reruns the installer) |
-   | `latest.yml`     | Windows update feed                                              |
-   | `<payload>.blockmap` | Differential download, by the exact `path` each manifest names |
+   | Asset                | Role                                                                 |
+   | -------------------- | -------------------------------------------------------------------- |
+   | `*.dmg`              | macOS first install                                                  |
+   | `*-mac.zip`          | macOS update payload (electron-updater reads the zip, never the dmg) |
+   | `latest-mac.yml`     | macOS update feed                                                    |
+   | `*-setup.exe`        | Windows first install and update payload (NSIS reruns the installer) |
+   | `latest.yml`         | Windows update feed                                                  |
+   | `<payload>.blockmap` | Differential download, by the exact `path` each manifest names       |
 
    The manifests are `latest-mac.yml` / `latest.yml`, not `electron-mac.yml`: for the GitHub
    provider app-builder-lib always writes the default name. The client asks for its channel
    file first and falls back to the default one, so the two halves meet.
+
 3. Write the final notes. A fixed header states the platform limitations (unsigned Windows
    installer, Windows not runtime-verified, no Intel Macs). Under it, a **stable** release
    carries the `## <version>` section of the **tagged commit's** `CHANGELOG.md`; a
@@ -109,6 +122,9 @@ with the latest release, so every assertion would run against whatever shipped l
 4. Promote: stable becomes `--latest`, prerelease becomes `--prerelease`. Promotion is what
    creates the release tag, so the version becomes discoverable only now.
 5. Write the run summary (source SHA, channel, promoted, published assets).
+6. Announce a **stable** release on Discord (version, release link, CHANGELOG section) through
+   the webhook in the `DISCORD_WEBHOOK_URL` repository secret (Discord channel settings →
+   Integrations → Webhooks). A missing secret or a failed post only warns.
 
 ## `CHANGELOG.md` is machine-read
 
@@ -122,13 +138,83 @@ section is empty**. Consequences:
 - Each section is written for users and frozen at its tag. It is never an auto-generated
   commit list.
 
+## Cut from clean main
+
+[`npm run release:cut`](../../scripts/release-cut.mjs) bumps the version, freezes pending
+notes, commits only `package.json`, `package-lock.json` and `CHANGELOG.md`, pushes main,
+waits for successful push CI on that exact SHA, pushes `build/vX.Y.Z`, and observes public
+promotion and updater assets. Invoking it authorizes those remote actions. Run on clean
+local `main` after the primary checkout's writer hands it off; it refuses dirty, behind,
+diverged, wrong-repository and incomplete-release states. Never run it as a release probe.
+
+### Verify the commit before cutting it
+
+To ship only what was looked at, build a preview of the commit the cut will use, verify it,
+then cut that SHA:
+
+1. Dispatch [`electron-preview.yml`](../../.github/workflows/electron-preview.yml) from `main`
+   with `ref` set to the commit (`gh workflow run electron-preview.yml --ref main -f ref=<sha>`).
+   It builds the signed, notarized macOS app and the unsigned Windows installer from the
+   shipping config, keeps them as 7-day artifacts and publishes nothing: no draft, release,
+   tag or manifest.
+2. Verify the artifacts. A release switch stays at its file value in a packaged build, so a
+   branch shows a gated feature only if it carries the activation commit.
+3. Run `npm run release:cut -- --expect-sha <sha>`. It refuses before any edit when local
+   `main` HEAD is not that commit. When `main` moved, either build a preview of the new HEAD,
+   or leave the newer commits unshipped: a feature merged behind a switch is harmless, one
+   without a switch is not.
+
+The preview accepts a branch of this repository or a commit already on one, and runs only when
+dispatched from `main`, because the signing secrets run beside the code at `ref`. A fork's
+commit is refused. The workflow mirrors the `mac` and `windows` jobs, so change them together.
+
+Maintain reviewed user-facing notes under exactly `## Unreleased` at the top of CHANGELOG
+on main at integration time. The command renames that heading to exactly `## X.Y.Z`; it
+refuses missing/empty/duplicate sections and preserves older release sections. It does not
+invent notes. Switch activation and its pending notes share one main commit; see
+[release switches](../internals/traps.md#release-switch-convention).
+
+The [version policy](../../scripts/release-cut-model.mjs) inspects commits since the latest
+promoted stable baseline: fix-only means patch, any `feat` means minor, including a hidden
+feature. Breaking metadata stops for a separate major-release decision. Maintenance-only
+or ambiguous history needs `npm run release:cut -- --bump patch` (or `minor`) and reviewed
+notes; a bump override cannot bypass safety checks. Beta/prerelease tags remain blocked.
+
+`npm run release:cut -- --dry-run` reads eligibility and prints the proposed version/notes;
+it does not fetch, lock, edit, commit, push, tag or dispatch. Missing local baseline history
+must be fetched deliberately. Once a cut commit exists, resume using
+`npm run release:cut -- --resume <full-cut-SHA>` on main containing that commit (exact HEAD before a missing tag push); it verifies versions,
+notes, immutable tags and run identity and never bumps again or reruns successful prepare.
+Existing pushed attempts can be monitored even if remote main has since advanced.
+
+[Failures](../../scripts/release-cut.mjs) stop downstream actions and print the failed stage,
+version/SHA when captured and inspection commands. Completed changes remain visible;
+there is no automatic reset, draft/tag deletion or workflow rerun. CI cancellation (including
+main's superseding-run policy), skipped required jobs, a wrong SHA, API errors or bounded
+30-minute CI / 45-minute release waits do not authorize tagging or a success claim. A tag
+push timeout may have succeeded remotely: inspect refs, then resume, never force a ref.
+
+Cuts that change the client telemetry payload stop for the backend compatibility prerequisite
+below; after owner confirmation pass `--backend-compatible` to acknowledge it. This flag
+only acknowledges that prerequisite; the command never runs a migration/deploy. Release once daily when releasable changes
+exist, and resolve a concrete stop before the gap reaches two days rather than collecting
+another batch. No empty release or scheduled automatic publication is required.
+
 ## Before tagging and recovering a failed run
 
 Require an ordinary [CI run](../../.github/workflows/ci.yml) on the exact integrated
 `main` commit to reach and pass Ubuntu **Test** and **Build frontend** before tagging.
-`prepare` runs tests and build but does not run lint; it must not be the first evidence
-that the source works on Ubuntu. A local macOS pass is not that evidence. If CI is still
+`source-check` runs lint, tests and build alongside the platform builds; it must not be the first
+evidence that the source works on Ubuntu. A local macOS pass is not that evidence. If CI is still
 red, stop for an explicit owner decision rather than treating a tag as a test run.
+
+Run the `landing-sync` skill
+([`.claude/skills/landing-sync/SKILL.md`](../../.claude/skills/landing-sync/SKILL.md)) in
+report mode against the commit being tagged, and decide on every item it reports: fix the
+landing in its own worktree, or record on the release PR why that surface ships stale.
+Nothing else catches this: [`landing.yml`](../../.github/workflows/landing.yml) runs only
+when `marketing/**` changes, so an app change that retires a surface the landing still sells
+passes every other gate.
 
 If [`src/telemetry/payload.ts`](../../src/telemetry/payload.ts) changed since the last
 release, the analytics Worker must already accept the new shape: run `npm run migrate` and
@@ -141,8 +227,8 @@ A retry depends on both the failed step and whether the source must change:
 - **Same commit, failure before draft creation:** fix the runner/service problem and rerun
   the failed jobs. No release exists to delete; a missing release must be confirmed as a
   404, not inferred from an authentication or network error.
-- **Same commit, draft exists and `prepare` succeeded:** rerun the failed platform or
-  `promote` jobs. Keep the draft so successful platform assets remain available. Do not
+- **Same commit, draft exists and `prepare` succeeded:** rerun the failed `source-check`,
+  platform or `promote` jobs. Keep the draft so successful platform assets remain available. Do not
   rerun successful `prepare`: its create-draft step would collide with the existing draft.
   While the draft waits, the trigger tag stays the feed's newest entry and every build
   through 1.2.0 fails its update check against it, so do not leave it waiting: finish the
@@ -177,6 +263,7 @@ For example, recovery of an **unpublished** `build/v1.1.0` attempt after `prepar
    `git ls-remote --tags origin refs/tags/build/v1.1.0`. A failed `prepare` that never created
    a draft needs only the trigger-tag cleanup. If a bare `v1.1.0` ref also exists, stop and
    inspect its origin and SHA; do not remove or reuse it blindly.
+
 3. Confirm the corrected commit is on `origin/main`, its `package.json` and lock root are
    `1.1.0`, and its `CHANGELOG.md` has a non-empty exact `## 1.1.0` section. Capture the green
    Ubuntu Test + Build run for that commit. With release approval, tag **that exact SHA**
@@ -189,14 +276,15 @@ For example, recovery of an **unpublished** `build/v1.1.0` attempt after `prepar
 
 Stored on the repository; `GITHUB_TOKEN` is supplied by Actions.
 
-| Secret                       | Used by                                                              |
-| ---------------------------- | -------------------------------------------------------------------- |
-| `APPLE_CERTIFICATE`          | Base64 `.p12` Developer ID Application certificate                   |
-| `APPLE_CERTIFICATE_PASSWORD` | Password of that `.p12`                                              |
-| `KEYCHAIN_PASSWORD`          | The throwaway build keychain                                         |
-| `APPLE_ID`                   | Notarization account                                                 |
+| Secret                       | Used by                                                                                                       |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `APPLE_CERTIFICATE`          | Base64 `.p12` Developer ID Application certificate                                                            |
+| `APPLE_CERTIFICATE_PASSWORD` | Password of that `.p12`                                                                                       |
+| `KEYCHAIN_PASSWORD`          | The throwaway build keychain                                                                                  |
+| `APPLE_ID`                   | Notarization account                                                                                          |
 | `APPLE_PASSWORD`             | App-specific password; exported to the build as `APPLE_APP_SPECIFIC_PASSWORD`, the name app-builder-lib reads |
-| `APPLE_TEAM_ID`              | Notarization team                                                    |
+| `APPLE_TEAM_ID`              | Notarization team                                                                                             |
+| `DISCORD_WEBHOOK_URL`        | The release announcement; optional, the `promote` job warns and skips the post when it is unset              |
 
 Run [`verify-signing-credentials.yml`](../../.github/workflows/verify-signing-credentials.yml)
 (`workflow_dispatch`) before the first release and after rotating any credential. It imports
@@ -227,7 +315,7 @@ Monaco regression smoke.
   A dmg-only release could never self-update. node-pty is `asarUnpack`ed and signed in place.
 - Windows: `nsis` `x64`, artifact `SpaceVibe-Deck-<version>-win-x64-setup.exe`, per-user,
   not one-click, and the install-directory chooser is kept on purpose.
-- Both hosts share the icon set in `src-tauri/icons/`.
+- The icons are [`build/icon.icns`](../../build/icon.icns) and [`build/icon.ico`](../../build/icon.ico).
 - Publish provider is GitHub (`mxrsv/spacevibe-deck`) with no explicit `channel`.
 
 A Windows `Deck Electron` preview that auto-updates into this build gets a **new** side-by-side
@@ -263,42 +351,19 @@ time across windows ([`update-flight.ts`](../../electron/updater/update-flight.t
 that dies releases the flight. The renderer side is host-agnostic
 ([`src/updater/update-controller.ts`](../../src/updater/update-controller.ts)).
 
-## Tauri hotfix
+## Old Tauri installs
 
-The Tauri host is feature-frozen and its last shipped version is `0.12.3`
-([`src-tauri/tauri.conf.json`](../../src-tauri/tauri.conf.json)). Its updater endpoint,
-`releases/latest/download/latest.json`, now answers 404 because `releases/latest` is an
-Electron release, so a deployed Tauri client's update check fails. The migration notice in
-[`migration-notice.ts`](../../src/updater/migration-notice.ts) is enabled in source but was
-added by `28da0ad` after `v0.12.3`; it has never shipped in a Tauri release. Published Tauri
-installs therefore do not show it. The 1.1.0 transition is documented as a manual Electron
-download and clean install, not as a Tauri notice delivered through an update.
+The Tauri host was removed from `main` on 2026-10-12; its last release is `v0.12.3`, and that
+tag keeps its source. Its updater endpoint, `releases/latest/download/latest.json`, answers 404
+because `releases/latest` is an Electron release, so a deployed Tauri client's update check
+fails. No migration notice ever shipped in a Tauri release: the move to Electron is a manual
+download and clean install. No hotfix path remains; one would mean restoring `release.yml`
+and `src-tauri/` from git history first.
 
 On macOS, old Tauri data remains in `~/Library/Application Support/dev.spacevibe.deck`;
-on Windows, `%APPDATA%\dev.spacevibe.deck`. Electron uses `SpaceVibe Deck` instead.
-The shared bundle identifier does not make the data directories identical: Tauri keys its
-app data by identifier (see [`migrate.rs`](../../src-tauri/src/migrate.rs)), while Electron
-uses `app.getPath("userData")` in [`main.ts`](../../electron/main.ts). Neither settings nor
-workspaces are migrated between hosts.
-
-To rebuild a Tauri hotfix:
-
-1. Run `release.yml` by `workflow_dispatch` with the `tag` input set to an **existing**
-   `vX.Y.Z` or `vX.Y.Z-rc.N` source tag. The `release-freeze` job refuses any tag push, and
-   `resolve-target` refuses a tag that does not match that exact shape or does not exist. It
-   rebuilds from the tag's commit, never from `main`.
-2. The DAG is `resolve-target` → `prepare-release-notes` + `validate-source` → the macOS
-   stable draft and the unsigned Windows preview draft → per-platform validation
-   ([`scripts/verify-updater-manifest.mjs`](../../scripts/verify-updater-manifest.mjs)
-   re-downloads every draft asset and verifies the Minisign-signed manifest against
-   `DECK_UPDATER_PUBLIC_KEY`) → publish → channel promotion.
-3. Beyond the Apple secrets above it needs `TAURI_SIGNING_PRIVATE_KEY` and
-   `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
-
-A future hotfix containing the notice needs a separate release decision and a delivery path
-to installed users. Rebuilding the old `v0.12.3`
-tag cannot add a later commit. Building a newer tag with `MIGRATION_NOTICE_ENABLED = true`
-also does not by itself restore the broken updater endpoint or deliver the banner to users.
+on Windows, `%APPDATA%\dev.spacevibe.deck`. Electron uses `SpaceVibe Deck` instead: Tauri
+keyed its app data by bundle identifier, while Electron uses `app.getPath("userData")` in
+[`main.ts`](../../electron/main.ts). Neither settings nor workspaces are migrated between hosts.
 
 ## Preview and local builds
 
@@ -308,6 +373,9 @@ also does not by itself restore the broken updater endpoint or deliver the banne
   nowhere.
 - `npm run electron:package:monaco-smoke` then `npm run electron:verify:monaco-smoke` — the
   packaged Monaco regression smoke (universal, unsigned). Rerun it after adding a CSP.
+- [`electron-preview.yml`](../../.github/workflows/electron-preview.yml) — the shipping config
+  built from any commit of this repository on CI, signed on macOS, kept as artifacts, published
+  nowhere; see [Verify the commit before cutting it](#verify-the-commit-before-cutting-it).
 - [`ci.yml`](../../.github/workflows/ci.yml)'s `windows-electron-package` job
   (`workflow_dispatch`) builds the unsigned Electron Windows preview on a Windows runner and
   keeps it as a 7-day artifact. It is deliberately not gated on `windows-check`.

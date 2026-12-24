@@ -30,26 +30,65 @@ const RowBadgeSection = lazy(() =>
 const OverlaysSection = lazy(() =>
   import("./sections/overlays-section").then((m) => m.OverlaysSection),
 );
+const ThemesSection = lazy(() => import("./sections/themes-section").then((m) => m.ThemesSection));
 const PopoversSection = lazy(() =>
   import("./sections/popovers-section").then((m) => m.PopoversSection),
 );
 const RowsSection = lazy(() => import("./sections/rows-section").then((m) => m.RowsSection));
 const SeamSection = lazy(() => import("./sections/seam-section").then((m) => m.SeamSection));
-const SettingsDirectionSection = lazy(() =>
-  import("./sections/settings-direction").then((m) => m.SettingsDirectionSection),
-);
 const ToolbarSection = lazy(() =>
   import("./sections/toolbar-section").then((m) => m.ToolbarSection),
 );
 const TokensSection = lazy(() => import("./sections/tokens-section").then((m) => m.TokensSection));
+const ExplorerChangesSection = lazy(() =>
+  import("./sections/explorer-changes-section").then((m) => m.ExplorerChangesSection),
+);
+const UsagePageSection = lazy(() =>
+  import("./sections/usage-page-section").then((m) => m.UsagePageSection),
+);
+const UsageReposSection = lazy(() =>
+  import("./sections/usage-repos-section").then((m) => m.UsageReposSection),
+);
 const LaunchProfilesSection = lazy(() =>
   import("./sections/launch-profiles-section").then((m) => m.LaunchProfilesSection),
+);
+const LauncherSection = lazy(() =>
+  import("./sections/launcher-section").then((m) => m.LauncherSection),
+);
+const PresetControlsSection = lazy(() =>
+  import("./sections/preset-controls-section").then((m) => m.PresetControlsSection),
+);
+const RecipeRailSection = lazy(() =>
+  import("./sections/recipe-states-rail").then((m) => m.RecipeRailSection),
+);
+const RecipeStageSection = lazy(() =>
+  import("./sections/recipe-states-surfaces").then((m) => m.RecipeStageSection),
+);
+const RecipeDockSection = lazy(() =>
+  import("./sections/recipe-states-surfaces").then((m) => m.RecipeDockSection),
+);
+const RecipeOverlaysSection = lazy(() =>
+  import("./sections/recipe-states-surfaces").then((m) => m.RecipeOverlaysSection),
+);
+const RecipeSettingsSection = lazy(() =>
+  import("./sections/recipe-states-surfaces").then((m) => m.RecipeSettingsSection),
+);
+const RailHierarchySection = lazy(() =>
+  import("./sections/rail-hierarchy-section").then((m) => m.RailHierarchySection),
+);
+const RepoConfigSection = lazy(() =>
+  import("./sections/repo-config-section").then((m) => m.RepoConfigSection),
+);
+const ControlStatesSection = lazy(() =>
+  import("./sections/control-states-section").then((m) => m.ControlStatesSection),
 );
 
 export interface GallerySection {
   readonly id: string;
   readonly label: string;
   readonly Section: ComponentType;
+  /** Draws cells on their own themes through `applyScopedTheme`, light ones included. */
+  readonly scopedThemes?: boolean;
 }
 
 /**
@@ -71,21 +110,42 @@ export interface GallerySection {
 export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { id: "tokens", label: "direction tokens", Section: TokensSection },
   { id: "rows", label: "config rows", Section: RowsSection },
-  {
-    id: "settings-direction",
-    label: "light/dark settings",
-    Section: SettingsDirectionSection,
-  },
   { id: "chrome", label: "window chrome", Section: ChromeSection },
-  { id: "matrix", label: "native detail matrix", Section: MatrixSection },
+  { id: "shared-controls", label: "shared controls · Base UI", Section: PresetControlsSection },
+  { id: "small-ui", label: "small UI · states", Section: ControlStatesSection },
+  // The UI recipes' state sheets (RCP-32): one per surface, graphite beside Deck Light.
+  { id: "recipe-rail", label: "recipes · rail", Section: RecipeRailSection, scopedThemes: true },
+  {
+    id: "rail-hierarchy",
+    label: "mock · rail hierarchy",
+    Section: RailHierarchySection,
+    scopedThemes: true,
+  },
+  { id: "recipe-stage", label: "recipes · stage", Section: RecipeStageSection, scopedThemes: true },
+  { id: "recipe-dock", label: "recipes · dock", Section: RecipeDockSection, scopedThemes: true },
+  {
+    id: "recipe-overlays",
+    label: "recipes · overlays",
+    Section: RecipeOverlaysSection,
+    scopedThemes: true,
+  },
+  {
+    id: "recipe-settings",
+    label: "recipes · settings",
+    Section: RecipeSettingsSection,
+    scopedThemes: true,
+  },
+  { id: "matrix", label: "native detail matrix", Section: MatrixSection, scopedThemes: true },
   { id: "navigation", label: "navigation", Section: NavigationSection },
-  { id: "row-badge", label: "row badge", Section: RowBadgeSection },
+  { id: "row-badge", label: "row badge", Section: RowBadgeSection, scopedThemes: true },
   { id: "agent-usage", label: "agent usage", Section: AgentUsageSection },
+  { id: "usage-repos", label: "usage by repository", Section: UsageReposSection },
   { id: "toolbar", label: "feature toolbar", Section: ToolbarSection },
-  { id: "attention", label: "needs-you chip", Section: AttentionSection },
+  { id: "attention", label: "needs-you chip", Section: AttentionSection, scopedThemes: true },
   { id: "seams", label: "seam system", Section: SeamSection },
   { id: "popovers", label: "popovers", Section: PopoversSection },
   { id: "overlays", label: "overlays", Section: OverlaysSection },
+  { id: "themes", label: "themes", Section: ThemesSection },
   { id: "board", label: "open board", Section: BoardSection },
   { id: "agent-board", label: "agent board", Section: AgentBoardSection },
   { id: "explorer-tree", label: "explorer tree", Section: ExplorerTreeSection },
@@ -94,4 +154,8 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
     label: "launch profiles",
     Section: LaunchProfilesSection,
   },
+  { id: "explorer-changes", label: "explorer changes", Section: ExplorerChangesSection },
+  { id: "usage-page", label: "usage page", Section: UsagePageSection },
+  { id: "launcher", label: "stage launcher", Section: LauncherSection, scopedThemes: true },
+  { id: "repo-config", label: "repo config", Section: RepoConfigSection, scopedThemes: true },
 ];

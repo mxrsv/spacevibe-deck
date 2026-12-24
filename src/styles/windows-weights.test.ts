@@ -193,15 +193,11 @@ describe("windows weight ledger", () => {
  * ledger keeps it apart; this is the list of pairs it must keep apart.
  * Add a pair here when a new role sits beside another on one surface. Only
  * roles a shipped component renders belong: a pair guarding an unmounted class
- * (`.asr-wt__name`, `.asr-needs__chip`) constrains nothing anyone sees.
+ * (`.asr-wt__name`, `.asr-needs__chip`) constrains nothing anyone sees. With two weights
+ * (RCP-5) a pair is 600 over 400; buttons are all 600 and a primary is told apart by its fill.
  */
 const NEIGHBOURS: [why: string, heavier: string, lighter: string][] = [
   ["project label over a checkout's label", ".asr-cluster__toggle", ".asr-checkout__name"],
-  [
-    "the current checkout's label over its siblings (DL-27.28's current mark)",
-    '.asr-checkout[data-current="true"] .asr-checkout__name',
-    ".asr-checkout__name",
-  ],
   ["menu row title over its detail (DL-13.8)", ".asr-act__title", ".asr-act__detail"],
   [
     "field caption over the helper text of its field",
@@ -219,11 +215,6 @@ const NEIGHBOURS: [why: string, heavier: string, lighter: string][] = [
     ".nt-quick-launch__head strong",
     ".nt-quick-launch__head span",
   ],
-  [
-    "inline emphasis over its sentence",
-    ".nt-quick-launch__retarget strong",
-    ".nt-quick-launch__retarget p",
-  ],
   ["launcher heading over its eyebrow", ".nt-board__head h2", ".nt-board__head > span"],
   ["composer label over the prompt", ".nt-composer__prompt-head label", ".nt-composer__textarea"],
   [
@@ -231,10 +222,14 @@ const NEIGHBOURS: [why: string, heavier: string, lighter: string][] = [
     ".nt-workspace-picker__trigger",
     ".nt-workspace-picker__menu button",
   ],
-  ["primary button over the secondary", ".btn--primary", ".btn"],
   ["group separator over its action", ".gsep", ".gsep button"],
   ["board title over its section heads", ".board-home__title", ".board-home__recents-head"],
   ["settings title over a group label", ".settings-screen__title", ".cfg-group"],
+  [
+    "flush breadcrumb's space over its project and branch",
+    ".stage--flush .space-bar__space",
+    ".stage--flush .space-bar__name",
+  ],
   [
     "session heading over its summary",
     ".recent-session-activity__heading",

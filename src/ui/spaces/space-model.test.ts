@@ -4,6 +4,7 @@ import { MAX_TAB_NAME_LENGTH, type PaneView, type TabView } from "../../terminal
 import {
   autoSpaceName,
   buildSpaces,
+  crumbsForPath,
   folderName,
   miniColumns,
   needsTone,
@@ -79,6 +80,22 @@ describe("folderName", () => {
     expect(folderName(DECK)).toBe("spacevibe-deck");
     expect(folderName("C:\\work\\api\\")).toBe("api");
     expect(folderName(null)).toBe("~");
+  });
+});
+
+describe("crumbsForPath", () => {
+  it("names a repository's checkout by the repository and its branch", () => {
+    // Each opened path is scanned on its own, and both scans report the one repository.
+    const scans = new Map([
+      [FIX, SCANS.get(FIX)!],
+      [DECK, SCANS.get(FIX)!],
+    ]);
+    expect(crumbsForPath(FIX, scans)).toEqual({ project: "spacevibe-deck", branch: "fix/rail" });
+    expect(crumbsForPath(DECK, scans)).toEqual({ project: "spacevibe-deck", branch: "main" });
+  });
+
+  it("names a folder git does not know by itself, with no branch", () => {
+    expect(crumbsForPath(API, SCANS)).toEqual({ project: "spacevibe-api", branch: null });
   });
 });
 

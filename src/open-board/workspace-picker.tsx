@@ -1,9 +1,22 @@
-import { CaretDown, Check, Folder, FolderPlus } from "@phosphor-icons/react";
+import {
+  ArrowDown01Icon,
+  Folder01Icon,
+  FolderAddIcon,
+  Tick02Icon,
+} from "@hugeicons/core-free-icons";
 import { useSignal } from "@preact/signals";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { tildify } from "../lib/process-info";
 import { workspaceLabel } from "../lib/workspace-label";
-import { DeckIcon, ROW_ICON } from "../ui/controls/deck-icon";
+import { DeckIcon, GLYPH_ROW, type DeckGlyph } from "../ui/controls/deck-icon";
+
+/** A row beside `Open folder…`: another way to reach a workspace or the board's other screens. */
+export interface WorkspacePickerAction {
+  readonly id: string;
+  readonly label: string;
+  readonly icon: DeckGlyph;
+  readonly onActivate: () => void;
+}
 
 interface WorkspacePickerProps {
   /** The selected folder; null prints the empty prompt. */
@@ -11,10 +24,16 @@ interface WorkspacePickerProps {
   /** Recent folders, newest first. */
   readonly paths: readonly string[];
   readonly homeDir: string;
+  /** Row names that differ from the folder's own (a project row names its project). */
+  readonly labels?: ReadonlyMap<string, string>;
   readonly disabled: boolean;
   /** Fills the Workspace field. NEVER launches. */
   readonly onSelect: (path: string) => void | Promise<void>;
   readonly onPickFolder: () => void;
+  /** Rows after `Open folder…`, at the same level and in the same menu. */
+  readonly actions?: readonly WorkspacePickerAction[];
+  /** The board shows `Open folder…` as a button of its own, so the menu leaves it out. */
+  readonly hideOpenFolder?: boolean;
 }
 
 const NAV_KEYS = new Set(["ArrowDown", "ArrowUp", "Home", "End"]);
@@ -35,8 +54,9 @@ export function WorkspacePicker(props: WorkspacePickerProps) {
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const paths = pickerPaths(props.value, props.paths);
-  const labels = paths.map(workspaceLabel);
-  const current = props.value === null ? "Choose a folder" : workspaceLabel(props.value);
+  const labelOf = (path: string): string => props.labels?.get(path) ?? workspaceLabel(path);
+  const labels = paths.map(labelOf);
+  const current = props.value === null ? "Choose a folder" : labelOf(props.value);
   const menuRows = (): HTMLButtonElement[] =>
     Array.from(root.current?.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]') ?? []);
 
@@ -132,21 +152,35 @@ export function WorkspacePicker(props: WorkspacePickerProps) {
           }
         }}
       >
-        <DeckIcon icon={Folder} size={ROW_ICON} />
+        <DeckIcon icon={Folder01Icon} size={GLYPH_ROW} />
         <span>{current}</span>
-        <DeckIcon icon={CaretDown} size={ROW_ICON} />
+        <DeckIcon icon={ArrowDown01Icon} size={GLYPH_ROW} />
       </button>
       {open.value && !props.disabled ? (
         <div class="nt-workspace-picker__menu" role="menu" aria-label="Choose a folder">
-          <button
-            type="button"
-            role="menuitem"
-            tabIndex={-1}
-            onClick={() => activate(props.onPickFolder)}
-          >
-            <DeckIcon icon={FolderPlus} size={ROW_ICON} />
-            <span class="nt-workspace-picker__name">Open folder…</span>
-          </button>
+          {props.hideOpenFolder === true ? null : (
+            <button
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              onClick={() => activate(props.onPickFolder)}
+            >
+              <DeckIcon icon={FolderAddIcon} size={GLYPH_ROW} />
+              <span class="nt-workspace-picker__name">Open folder…</span>
+            </button>
+          )}
+          {props.actions?.map((action) => (
+            <button
+              key={action.id}
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              onClick={() => activate(action.onActivate)}
+            >
+              <DeckIcon icon={action.icon} size={GLYPH_ROW} />
+              <span class="nt-workspace-picker__name">{action.label}</span>
+            </button>
+          ))}
           {paths.length > 0 ? (
             <div class="nt-workspace-picker__separator" role="separator" />
           ) : null}
@@ -164,12 +198,12 @@ export function WorkspacePicker(props: WorkspacePickerProps) {
                 title={path}
                 onClick={() => activate(() => void props.onSelect(path))}
               >
-                <DeckIcon icon={Folder} size={ROW_ICON} />
+                <DeckIcon icon={Folder01Icon} size={GLYPH_ROW} />
                 <span class="nt-workspace-picker__name">{labels[index]}</span>
                 {shared ? (
                   <span class="nt-workspace-picker__detail">{tildify(path, props.homeDir)}</span>
                 ) : null}
-                {selected ? <DeckIcon icon={Check} size={ROW_ICON} /> : null}
+                {selected ? <DeckIcon icon={Tick02Icon} size={GLYPH_ROW} /> : null}
               </button>
             );
           })}

@@ -24,6 +24,10 @@ vi.mock("../terminal/file-drop", () => ({
 // Phosphor components are React `forwardRef` objects; see `agent-rail.test.tsx`.
 vi.mock("./controls/deck-icon", () => ({
   CHROME_ICON: 13,
+  GLYPH_INLINE: 12,
+  GLYPH_ROW: 14,
+  GLYPH_FEATURE: 16,
+  ROW_ICON: 14,
   FEATURE_ICON: 15,
   DeckIcon: ({ size }: { readonly size: number }) => <span data-deck-icon-size={size} />,
 }));
@@ -196,6 +200,19 @@ afterEach(() => {
 });
 
 describe("AgentRail collapsed (DL-27.29)", () => {
+  it("stacks the create verbs above the avatars as icon buttons with native titles", async () => {
+    mount({ collapsed: true });
+    await settle();
+
+    const stack = host.querySelector(".rail-create");
+    expect(stack?.getAttribute("data-variant")).toBe("column");
+    expect(stack?.nextElementSibling).toBe(host.querySelector(".asr-column__list"));
+    const buttons = [...(stack?.querySelectorAll<HTMLButtonElement>(".rail-create__button") ?? [])];
+    expect(buttons[0]?.getAttribute("data-verb")).toBe("agent");
+    expect(buttons[0]?.getAttribute("title")).toBe(buttons[0]?.getAttribute("aria-label"));
+    expect(buttons[0]?.textContent).toBe("");
+  });
+
   it("draws one avatar per live project and no tree", async () => {
     mount({ collapsed: true });
     await settle();
@@ -296,15 +313,6 @@ describe("AgentRail collapsed (DL-27.29)", () => {
     expect(
       avatars().map((avatar) => avatar.querySelector(".asr-avatar__initials")?.textContent),
     ).toEqual(["De", "Ap"]);
-  });
-
-  it("keeps Tauri on the legacy repository rail, which hides instead", async () => {
-    vi.stubGlobal("__TAURI_INTERNALS__", {});
-    mount({ collapsed: true });
-    await settle();
-
-    expect(host.querySelector(".asr-avatar")).toBeNull();
-    expect(host.querySelector(".asr-rail--column")).toBeNull();
   });
 });
 
@@ -426,7 +434,7 @@ describe("AgentRail collapsed flyout (DL-27.29)", () => {
     expect(railCardMenuOpen.value).toBe(false);
   });
 
-  it("closes the flyout when a checkout's `+` opens the launcher", async () => {
+  it("closes the flyout when a bare checkout's label opens the launcher", async () => {
     const onOpenAgentLauncher = vi.fn();
     const cardActions: CardActions = {
       agents: [],
@@ -435,13 +443,28 @@ describe("AgentRail collapsed flyout (DL-27.29)", () => {
       onSplitHere: vi.fn(),
       onOpenAgentLauncher,
     };
+    // `/w/deck-side` is a second checkout of the project with nothing open, so its label is
+    // the launcher's way in.
+    const twoCheckouts: RepositoryEntry = {
+      ...DECK_SCAN,
+      worktrees: [worktree("/w/deck", "main"), worktree("/w/deck-side", "side")],
+    };
+    configureRepositoryClient({ scan: async () => twoCheckouts });
+    invalidateRepositoryScans();
+    workspacesData.value = {
+      version: WORKSPACES_VERSION,
+      recents: [
+        { path: "/w/deck", lastOpenedAt: 2 },
+        { path: "/w/deck-side", lastOpenedAt: 1 },
+      ],
+    };
     mount({ collapsed: true, cardActions });
     await settle();
     press(avatars()[0]);
 
-    press(flyout()?.querySelector(".asr-checkout__add"));
+    press(flyout()?.querySelector('button.asr-checkout__focus[aria-label^="New agent in"]'));
 
-    expect(onOpenAgentLauncher).toHaveBeenCalledExactlyOnceWith("/w/deck");
+    expect(onOpenAgentLauncher).toHaveBeenCalledExactlyOnceWith("/w/deck-side");
     expect(flyout()).toBeNull();
   });
 

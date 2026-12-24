@@ -1,14 +1,20 @@
 # SpaceVibe Deck documentation
 
 Three tiers, split by reader. Every page describes the shipped Electron host in the present
-tense; anything about the frozen Tauri host says so.
+tense.
 
 ## `user/` — using Deck
+
+Published as the docs page at `deck.spacevibe.dev/docs` by
+[`docs-render.js`](../marketing/landing-prototype/src/docs-render.js) on every deploy, with
+translations at `/<locale>/docs` from `marketing/landing-prototype/docs/translations/`.
 
 - [Getting started](user/getting-started.md) — install, first launch, the window, panes and
   files.
 - [Agents](user/agents.md) — the built-in commands, custom agents, what Deck knows about each
   tool.
+- [Orchestration](user/orchestration.md) — running several agents from one coordinator pane
+  with the `deck` command.
 - [Keyboard shortcuts](user/keyboard-shortcuts.md) — every shipped chord on macOS and Windows.
 - [Settings](user/settings.md) — each category, the privacy switch, where data lives.
 
@@ -30,6 +36,8 @@ tense; anything about the frozen Tauri host says so.
   editor, markdown policy, browser view and link routing.
 - [Session restore](internals/session-restore.md) — the journal, the last-session offer, resume
   resolution and session history.
+- [UI conventions](internals/ui-conventions.md) — how Tailwind classes are written inside the
+  preset fence and which HTML element each job uses, with the counts behind each rule.
 - [Analytics service](../backend/README.md) — independent Worker/D1 deployment and retention operations.
 - [Usage analytics](internals/telemetry.md) — the payload, consent state and when a POST
   fires.
@@ -40,15 +48,13 @@ tense; anything about the frozen Tauri host says so.
 
 - [Development](operations/development.md) — commands, CI, tests, what a green run proves.
 - [Cutting a release](operations/release.md) — the tag, the four jobs, the gates, secrets,
-  the updater client, the Tauri hotfix path.
+  the updater client.
 
 ## Elsewhere
 
-- [Public user documentation website](https://linear.app/mxrsv/issue/DECK-126) — feature plan
-  and acceptance criteria.
-- [`DESIGN-LANGUAGE.md`](DESIGN-LANGUAGE.md) — the numbered visual rules cited from code and
-  enforced by `scripts/design-language.test.ts`. It stays at this path because the test
-  reads it.
+- [`DESIGN-LANGUAGE.md`](DESIGN-LANGUAGE.md) — visual invariants (a fork to change) and
+  current surface patterns (replaced by a redesign). Code cites its numbers, and
+  `scripts/design-language.test.ts` resolves them, so it stays at this path.
 - [`../AGENTS.md`](../AGENTS.md) — repository rules for contributors and agents.
 - [`../CHANGELOG.md`](../CHANGELOG.md) — user-facing release notes, read by the release
   workflow.

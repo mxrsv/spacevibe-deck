@@ -63,6 +63,12 @@ C slim shell) and a fifth, D, built from the review's recommendation:
     outline goes. Slice 3b.
 13. **Quiet logos withdrawn** (owner, 2026-10-07): ROW2 is reversed; logos keep full colour, the
     corner badge (ROW1) stays.
+14. **The rail's spacing, type, top and foot match mock D** (owner, 2026-10-07: the padding is
+    "quá lớn và không cần thiết"; both the small `+ New` and the one-line usage were agreed):
+    indents are the mock's 14 / 22 / 26px, the project name is `--text-primary` at 600, the
+    current checkout stops being bold, the focused row is a true inversion, a row's second line
+    always opens with the CLI name, `New Workspace` becomes a small `+ New` on the identity row,
+    and the sidebar's usage pills become one line of micro text. Slice 3c.
 
 ## Requirements and acceptance criteria
 
@@ -78,13 +84,14 @@ IDs map to the parent's NAV1–3 and ATT1–3 where noted.
   agent is doing or asking. Several sessions of one CLI in one checkout remain distinguishable
   at the dense setting without hovering.
   Today's row ([`CardAgentRow`](../../src/ui/worktree-card-row.tsx)) is logo · text · model
-  pill · trailing status cell (`CardLoad` bars while working, `CardMark` dot otherwise) · close.
+  pill · trailing spacer (`CardLoad`) · close, with the state mark (`CardMark`) on the logo's corner.
   The folded card's strip already badges `CardMark` on the logo's corner at 5px (DL-27.21).
 - **ROW1**: The row's state dot moves from the trailing cell onto the logo's corner, reusing
   the strip's badge mechanism at a larger, row-specific size (final size set at eye review;
   the 5px strip size is what the owner judged easy to skip). The ring stays legible on hover
-  and on the focused row. Working keeps its trailing bars (DL-27.25's motion exception),
-  so a working row carries no dot — one state signal per row, as today.
+  and on the focused row. Amended 2026-10-09 (owner): working is a braille terminal spinner on the
+  same corner instead of the trailing bars (DL-1.2's scoped exception moved with it), and the
+  badge's gap widens to 3px with the dot 5.5px outside the logo — one state signal per row.
 - **ROW2** (withdrawn by decision 13, 2026-10-07; every logo keeps its full colour): Rows needing the user (`asked`, `failed`) keep the logo's full ink; every other
   row's logo goes quiet. Colour images quiet by `opacity`, single-colour ink marks (Codex,
   Copilot, Grok, Kimi, Droid) by `--text-faint` ink, letter avatars stay as they are — no
@@ -156,6 +163,7 @@ session starts from that plan without asking again what it decides.
 | 2. Needs attention popover | ATT-D1, D2, D4 | [attention-popover](../plans/2026-10-06-attention-popover.md) | Done — PR #40, 2026-10-07 |
 | 3. Rail tree, breadcrumb, per-checkout launch | RAIL1–5, STRIP1, STRIP3 | [rail-tree](../plans/2026-10-07-rail-tree.md) | Done — 2026-10-07, `d81b9404` `4496da97` `d4933cae` `32a2ccf1` `a1b1ede4` `a963727a` `70413a4f` and the CHANGELOG commit; native walk (REVIEW1) owed |
 | 3b. Tree matches mock D | RAIL1–3, decision 12 | [rail-tree-visual](../plans/2026-10-07-rail-tree-visual.md) | **Done** — 2026-10-07, `6068bdef` `e4e0e2b3` `9b0c9eb3` `51626709` `137540e1` |
+| 3c. Rail matches mock D: spacing, type, top, foot | decision 14 | [rail-mock-parity](../plans/2026-10-07-rail-mock-parity.md) | **Done** — 2026-10-07, `55949f3b` `15ec8bb9` `e006ce05` `fc4c3b68` and the docs commit |
 | 4. Collapsed mode | COLLAPSE1–2 | [rail-collapsed](../plans/2026-10-07-rail-collapsed.md) | **Done** — 2026-10-07, `d394086b` `1815b510` `9e8966ec` `9b9656a4` `7b7402ab` `0f811400` `7c08001c`; native walk owed (ledger row in DL) |
 | 5. Tools and pane actions | TOOLS1–2 | [rail-tools](../plans/2026-10-07-rail-tools.md) | **Done** — 2026-10-07, `bd7d8781` `ce9fa078` `7c8b8665` `9576fb6e` `40be8e30` `90355cab` `7f1cb447` `a9f81237`; native walk owed (ledger row in DL) |
 
@@ -210,8 +218,8 @@ its button.
 
 ## Evidence
 
-- HTML mock, not committed: `docs/plans/2026-10-06-navigation-rail-mock/index.html` in the
-  primary checkout (gitignored; Treatment `D · Recommended`, `Row` → `Badge + quiet logos`),
+- HTML mock, not committed: moved on 2026-11-01 to the owner's
+  `~/scratch/spacevibe-deck/archive/2026-10-06-navigation-rail-mock/index.html`, outside the repo (Treatment `D · Recommended`, `Row` → `Badge + quiet logos`),
   screenshots in its `shots/` (`p1-d.png` is the chosen layout, `p1-row-badgeQ.png` the
   chosen row). It is a static specimen: it
   proves no runtime behaviour, data source or performance.

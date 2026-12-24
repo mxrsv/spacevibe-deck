@@ -1,6 +1,8 @@
-import { useRef } from "preact/hooks";
+import { useEffect, useRef } from "preact/hooks";
+import { searchSettings } from "../../settings/settings-search";
 import { activeCategory } from "./active-category-store";
-import { categoryTabId, SECTION_PANEL_ID, SETTINGS_CATEGORIES } from "./settings-categories";
+import { settingsQuery, settingsTarget } from "./settings-focus-store";
+import { categoryTabId, SECTION_PANEL_ID, visibleSettingsCategories } from "./settings-categories";
 
 /**
  * The settings rail: one vertical list of category tabs, and nothing else.
@@ -25,8 +27,25 @@ import { categoryTabId, SECTION_PANEL_ID, SETTINGS_CATEGORIES } from "./settings
 export function SettingsNav() {
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
+  const query = settingsQuery.value;
+  const result = searchSettings(query);
+  const searching = query.trim() !== "";
+
+  // SET-2: when the page on screen has no match, move to the first one that does.
+  useEffect(() => {
+    const { pages } = searchSettings(query);
+    if (query.trim() === "" || pages.size === 0 || pages.has(activeCategory.value as never)) {
+      return;
+    }
+    const first = visibleSettingsCategories().find((category) => pages.has(category.id as never));
+    if (first) {
+      activeCategory.value = first.id;
+    }
+  }, [query]);
+
   const selectCategory = (index: number): void => {
-    activeCategory.value = SETTINGS_CATEGORIES[index].id;
+    settingsTarget.value = null;
+    activeCategory.value = visibleSettingsCategories()[index].id;
     itemRefs.current[index]?.focus();
   };
 
@@ -40,8 +59,8 @@ export function SettingsNav() {
       return;
     }
     event.preventDefault();
-    const length = SETTINGS_CATEGORIES.length;
-    const currentIndex = SETTINGS_CATEGORIES.findIndex(
+    const length = visibleSettingsCategories().length;
+    const currentIndex = visibleSettingsCategories().findIndex(
       (category) => category.id === activeCategory.value,
     );
     const from = currentIndex === -1 ? 0 : currentIndex;
@@ -50,13 +69,40 @@ export function SettingsNav() {
 
   return (
     <nav class="settings-nav" aria-label="Settings categories">
+      <div class="settings-nav__search">
+        <input
+          type="search"
+          class="settings-nav__search-input"
+          placeholder="Search"
+          aria-label="Search settings"
+          value={query}
+          onInput={(event) => {
+            settingsQuery.value = event.currentTarget.value;
+          }}
+          onKeyDown={(event) => {
+            // Escape clears a query first; with nothing typed it falls through and closes Settings.
+            if (event.key === "Escape" && query !== "") {
+              event.stopPropagation();
+              event.preventDefault();
+              settingsQuery.value = "";
+            }
+          }}
+        />
+        {searching ? (
+          <p class="settings-nav__results" role="status">
+            {result.keys.size === 0
+              ? "No matching settings"
+              : `${result.keys.size} ${result.keys.size === 1 ? "match" : "matches"}`}
+          </p>
+        ) : null}
+      </div>
       <div
         class="settings-nav__list"
         role="tablist"
         aria-orientation="vertical"
         onKeyDown={handleKeyDown}
       >
-        {SETTINGS_CATEGORIES.map((category, index) => {
+        {visibleSettingsCategories().map((category, index) => {
           const isActive = category.id === activeCategory.value;
           return (
             <button
@@ -81,6 +127,9 @@ export function SettingsNav() {
               onClick={() => selectCategory(index)}
             >
               <span class="settings-nav__label">{category.label}</span>
+              {searching && result.pages.has(category.id as never) ? (
+                <span class="settings-nav__count">{result.pages.get(category.id as never)}</span>
+              ) : null}
             </button>
           );
         })}

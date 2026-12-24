@@ -17,6 +17,8 @@ import { EVENTS } from "../ipc/channels";
 import { createStreamDecoder, OutputBatcher } from "./stream";
 import { PtySessionStore, type PtySession } from "./session-store";
 import { spawnShell, type SpawnOptions } from "./spawn";
+import type { SetupPaneSpawn } from "../repo-setup/setup-pane";
+import type { AgentShellPaths } from "../agent-shell/shell-bootstrap";
 import { validateCwdCandidates, type ShellIntegrationEvent } from "../shell-integration";
 import * as macos from "../platform/macos";
 import type { PsRow } from "../platform/macos";
@@ -64,6 +66,8 @@ export interface PtyManagerDeps {
   readonly hookPort?: () => number | null;
   readonly hookScript?: () => string | null;
   readonly codexHookScript?: () => string | null;
+  /** Read per spawn: provisioning finishes at boot, before the first window. */
+  readonly agentShell?: () => AgentShellPaths | null;
 }
 
 export class PtyManager {
@@ -72,7 +76,7 @@ export class PtyManager {
 
   constructor(private readonly deps: PtyManagerDeps) {}
 
-  spawn(windowLabel: string, options: SpawnOptions): number {
+  spawn(windowLabel: string, options: SpawnOptions, setup?: SetupPaneSpawn): number {
     const fallbackStartedAt = performance.now();
     // The id is allocated BEFORE the spawn since stage 2 (2026-09-03): the
     // shell's environment carries it (`DECK_PANE_ID`), with a fresh secret
@@ -80,13 +84,19 @@ export class PtyManager {
     // that throws after allocation merely skips a number.
     const id = this.store.allocateId();
     const hookToken = randomBytes(16).toString("hex");
-    const { pty, ttyName, startupTiming } = spawnShell(options, {
-      paneId: id,
-      hookToken,
-      hookPort: this.deps.hookPort?.() ?? null,
-      hookScript: this.deps.hookScript?.() ?? null,
-      ...(this.deps.codexHookScript ? { codexHookScript: this.deps.codexHookScript() } : {}),
-    });
+    const { pty, ttyName, startupTiming } = spawnShell(
+      options,
+      {
+        paneId: id,
+        hookToken,
+        hookPort: this.deps.hookPort?.() ?? null,
+        hookScript: this.deps.hookScript?.() ?? null,
+        ...(this.deps.codexHookScript ? { codexHookScript: this.deps.codexHookScript() } : {}),
+        ...(this.deps.agentShell ? { agentShell: this.deps.agentShell() } : {}),
+      },
+      // An ordinary pane passes no third argument at all.
+      ...(setup ? [setup.launch] : []),
+    );
     const decode = createStreamDecoder();
 
     const batcher = new OutputBatcher({
@@ -118,7 +128,12 @@ export class PtyManager {
       this.traceStartup(id, "first_output");
       batcher.push(decode(chunk as unknown as Uint8Array | string));
     });
-    pty.onExit(({ exitCode }) => this.handleExit(session, exitCode));
+    pty.onExit(({ exitCode }) => {
+      this.handleExit(session, exitCode);
+      // After the exit is announced and the tail flushed, so the log is complete
+      // by the time the renderer learns the outcome.
+      setup?.onExit(exitCode);
+    });
 
     this.deps.register(id, windowLabel);
     return id;
@@ -252,6 +267,11 @@ export class PtyManager {
   /** The pane's hook token, or null once its PTY is gone — the endpoint's whole authentication. */
   hookTokenOf(id: number): string | null {
     return this.store.get(id)?.hookToken ?? null;
+  }
+
+  /** The pane's tty without `/dev/` (the form `ps -o tty=` prints), or null once its PTY is gone. */
+  ttyNameOf(id: number): string | null {
+    return this.store.get(id)?.ttyName || null;
   }
 
   /**

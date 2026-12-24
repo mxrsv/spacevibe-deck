@@ -16,8 +16,48 @@ export interface PromptTarget {
   readonly cwd: string | null;
 }
 
-/** Result of one atomic, per-pane Prompt Board injection attempt. */
-export type InjectOutcome = "sent" | "pasted" | "failed" | "busy" | "no-target";
+/**
+ * Result of one atomic, per-pane Prompt Board injection attempt.
+ *
+ * `stale` is only given when the caller asked for the process check (`expectedProcessId`): the
+ * agent process that was there when the request was gated is gone, so nothing is submitted. The
+ * process is read before the paste as well as before Enter, so the text is in the pane only when
+ * the process changed between the two.
+ *
+ * `expired` is only given when the caller set `pasteDeadline` and it passed before the paste:
+ * nothing was typed.
+ */
+export type InjectOutcome =
+  "sent" | "pasted" | "failed" | "busy" | "no-target" | "stale" | "expired";
+
+/** What one injection is asked to do; the two optional fields exist for the in-pane `deck` command. */
+export interface InjectOptions {
+  readonly autoSend: boolean;
+  readonly expectedAgent: string | null;
+  /**
+   * Wait this long after the paste before reading the submit gate, so the gate looks at the pane
+   * as it is just before Enter and not as it was at the paste (diff-line-comments spec DLC10).
+   * Absent = read it at once, as every older caller does.
+   */
+  readonly submitDelayMs?: number;
+  /**
+   * The agent process the request was gated on. With it, the fresh `pty_info` read before Enter
+   * must name the same process, or the outcome is `stale` and Enter is withheld. Absent = the
+   * agent name alone decides, as for every older caller.
+   */
+  readonly expectedProcessId?: number;
+  /**
+   * Epoch milliseconds after which nothing is typed (the outcome is `expired`), checked right
+   * before the paste and so after the process read above. The call this injection answers has
+   * already given up. Absent = no bound, as for every older caller.
+   */
+  readonly pasteDeadline?: number;
+  /**
+   * Epoch milliseconds after which Enter is withheld (the outcome is `pasted`): the call this
+   * injection answers has already given up. Absent = no bound, as for every older caller.
+   */
+  readonly submitDeadline?: number;
+}
 
 export interface SubmitGateInput {
   /** The agent captured when the popover opened. */

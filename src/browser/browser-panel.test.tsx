@@ -95,6 +95,60 @@ describe("BrowserPanel", () => {
     expect(input.value).toBe("not an address");
   });
 
+  it("draws the mock's bar: three ghost icon buttons, a 28 address field led by a globe, inspect and close", () => {
+    mount(fakeClient());
+    const bar = host.querySelector(".browser-panel__bar")!;
+    const names = [...bar.querySelectorAll("button, input")].map((control) =>
+      control.getAttribute("aria-label"),
+    );
+    expect(names).toEqual([
+      "Go back",
+      "Go forward",
+      "Reload the page",
+      "Address",
+      "Inspect element",
+      "Close the browser tab",
+    ]);
+    // RCP-3, RCP-4: 28 icon boxes and the shared 28 field.
+    const buttons = [...bar.querySelectorAll("button")];
+    expect(buttons.every((button) => button.className.includes("size-7"))).toBe(true);
+    const input = bar.querySelector("input")!;
+    expect(input.className).toContain("h-(--control-h-28)");
+    expect(bar.querySelector(".browser-panel__form > .browser-panel__globe")).not.toBeNull();
+  });
+
+  it("shows a refused address on the fail line, with the alert glyph, and marks the field", async () => {
+    const client = fakeClient({ navigate: vi.fn(async () => null) });
+    mount(client);
+    expect(host.querySelector(".browser-panel__note")).toBeNull();
+
+    await act(async () => {
+      host
+        .querySelector("form")!
+        .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+
+    const note = host.querySelector(".browser-panel__note")!;
+    expect(note.className).toContain("browser-panel__note--error");
+    expect(note.textContent).toBe("That is not an address Deck can open.");
+    expect(note.querySelector("svg")).not.toBeNull();
+    expect(host.querySelector(".browser-panel__url")?.getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("keeps a grab summary a plain hint: no fail ink, no refused field", () => {
+    act(() => {
+      browserNotice.value = "Element copied to the clipboard";
+    });
+    mount(fakeClient());
+
+    const note = host.querySelector(".browser-panel__note")!;
+    expect(note.className).not.toContain("browser-panel__note--error");
+    expect(note.querySelector("svg")).toBeNull();
+    expect(host.querySelector(".browser-panel__url")?.getAttribute("aria-invalid")).not.toBe(
+      "true",
+    );
+  });
+
   it("shows the host's URL until the user edits the field", () => {
     const client = fakeClient();
     act(() => {

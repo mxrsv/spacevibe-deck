@@ -5,13 +5,18 @@ import type { CreatePaneFn } from "./pane-lifecycle";
 import type { ShortcutAction } from "./keymap";
 import type { TabManager } from "./tab-manager";
 import { boardOpen, saveDialogOpen } from "../chrome/events";
-import { quickLaunchOpen, resetLauncherStore } from "../launcher/launcher-store";
+import { resetLauncherStore } from "../launcher/launcher-store";
 import { activeTabIndex, tabViews } from "./tabs-store";
 import { settings } from "../settings/settings-store";
 import { DEFAULT_SETTINGS } from "../settings/settings-schema";
 import { sendAgentNotification } from "../lib/native-notification";
 import { initializeDesktopEnvironment, resetDesktopEnvironmentForTests } from "../lib/platform";
 import { fakePane, flush, freshWindowFocusController, setup } from "./tab-manager.fixtures";
+
+const releaseFixture = vi.hoisted(() => ({ enabled: true }));
+vi.mock("./action-availability", () => ({
+  isRegisteredActionAvailable: (id: unknown) => id !== "new-tab" || releaseFixture.enabled,
+}));
 
 // Task 23: the production-default notifier sends through this adapter. Mock
 // it at the module boundary so NO test can ever reach the real Tauri
@@ -64,6 +69,7 @@ vi.mock("../host/window-host", () => ({
 }));
 
 beforeEach(() => {
+  releaseFixture.enabled = true;
   resetDesktopEnvironmentForTests();
   initializeDesktopEnvironment({
     platform: "macos",
@@ -84,11 +90,54 @@ afterEach(() => {
 });
 
 describe("runAction — the macOS menu bridge", () => {
-  // `new-tab` raises Quick Launch rather than spawning a tab directly, so its
-  // visibility signal is the observable, not `tabViews.length`.
+  // `new-tab` hands the workspace to the launcher rather than spawning a tab
+  // directly, so the launcher stub is the observable, not `tabViews.length`.
+  const onOpenTaskLauncher = vi.fn();
+
+  it.each([false, true])(
+    "gates a saved rebound chord without consuming a disabled feature key: %s",
+    async (enabled) => {
+      releaseFixture.enabled = enabled;
+      onOpenTaskLauncher.mockClear();
+      settings.value = {
+        ...DEFAULT_SETTINGS,
+        keybindings: { macos: { "new-tab": [{ key: "j", meta: true }] }, windows: {} },
+      };
+      const { tm } = setup({ deps: { onOpenTaskLauncher } });
+      await tm.init();
+      boardOpen.value = false;
+      const event = new KeyboardEvent("keydown", {
+        key: "j",
+        metaKey: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      window.dispatchEvent(event);
+      await flush();
+      expect(event.defaultPrevented).toBe(enabled);
+      expect(onOpenTaskLauncher).toHaveBeenCalledTimes(enabled ? 1 : 0);
+      tm.dispose();
+    },
+  );
+  it.each([false, true])(
+    "gates direct action/event dispatch before feature side effects: %s",
+    async (enabled) => {
+      releaseFixture.enabled = enabled;
+      onOpenTaskLauncher.mockClear();
+      boardOpen.value = false;
+      const { tm } = setup({ deps: { onOpenTaskLauncher } });
+      await tm.init();
+      boardOpen.value = false;
+      tm.runAction("new-tab");
+      await flush();
+      expect(onOpenTaskLauncher).toHaveBeenCalledTimes(enabled ? 1 : 0);
+      tm.dispose();
+    },
+  );
   async function ready(): Promise<TabManager> {
     boardOpen.value = false;
-    const { tm } = setup({});
+    onOpenTaskLauncher.mockClear();
+    const { tm } = setup({ deps: { onOpenTaskLauncher } });
     await tm.init();
     await flush();
     boardOpen.value = false;
@@ -105,7 +154,7 @@ describe("runAction — the macOS menu bridge", () => {
     tm.runAction("new-tab");
     await flush();
 
-    expect(quickLaunchOpen.value).toBe(true);
+    expect(onOpenTaskLauncher).toHaveBeenCalledTimes(1);
     tm.dispose();
   });
 
@@ -181,7 +230,7 @@ describe("runAction — the macOS menu bridge", () => {
     tm.runAction("new-tab");
     await flush();
 
-    expect(quickLaunchOpen.value).toBe(true);
+    expect(onOpenTaskLauncher).toHaveBeenCalledTimes(1);
     input.remove();
     tm.dispose();
   });

@@ -25,11 +25,12 @@ import {
   buildRail,
   filterRailToWorkspaceHistory,
   type RailTab,
+  groupCoversHistoryPath,
   type RepositoryGroup,
   worktreeForPath,
 } from "../repositories/repository-model";
 import { NO_PANES, type PaneView, type TabView } from "../terminal/tabs-store";
-import type { SignalConfidence } from "../terminal/agent-attention";
+import type { AttentionKind, SignalConfidence } from "../terminal/agent-attention";
 import { UNSEQUENCED } from "../lib/open-sequence";
 // Type-only the other way (`RailStreamGroup`), so the pair is a compile-time
 // cycle and never a runtime one.
@@ -51,8 +52,9 @@ export type { RailCardEntry, RailCardPane, RailCardShell, RailWorktreeGroup };
  * Spec §3, revocabularised on the owner's ask (2026-08-16) to read from the
  * dev's side rather than the agent's: `asked` is everything waiting on your
  * eyes (a question, a permission wait, or a finished run you have not checked
- * — the old `done` folded in here, TEMPORARILY, so unfolding it is one case
- * label in `paneState`); `done` is a run you checked; `idle` is a pane whose
+ * — the old `done` folded in here; the shipped rail keeps the fold, and the
+ * project-first rail splits it in `railStatus`, `rail-view-model.ts`, off
+ * `RailPaneRow.attention`); `done` is a run you checked; `idle` is a pane whose
  * agent has never run anything. `idle` and the accent-ringed `done` are
  * gone.
  *
@@ -89,6 +91,13 @@ export interface RailPaneRow {
    * as `explicit` — today's filled mark.
    */
   readonly confidence?: SignalConfidence;
+  /**
+   * The tracker's latched attention behind `state`. `asked` folds `requested`,
+   * `warning` and `completed`, so only this field tells a question from a
+   * finished run nobody has looked at (spec LAY-4, `rail-view-model.ts`).
+   * Always set by `paneRows`; optional for the reason `confidence` is.
+   */
+  readonly attention?: AttentionKind;
   /**
    * What the agent is waiting on when a contract-layer source says it is
    * waiting (`permission prompt`, `input needed`), else null. The accessible
@@ -253,7 +262,7 @@ export interface RailStreamGroup {
    * remembered tier — the header would stay put and the X would read as
    * broken. These are the history entries `rememberedClusters` currently
    * SUPPRESSES because this cluster already covers them: same repository key,
-   * or prefix-attached to one of its worktrees.
+   * or covered by it (`groupCoversHistoryPath`).
    */
   readonly historyPaths: readonly string[];
   /**
@@ -327,7 +336,9 @@ const WEEK = 7 * DAY;
  * `warning` folds into `asked` (§4.6), and so does `completed` — the owner's
  * temporary merge: a finished run you have not checked needs your eyes the
  * same way a question does, so both wear the yellow mark. The tracker still
- * distinguishes them; unfolding is restoring one case label here.
+ * distinguishes them and `RailPaneRow.attention` carries the difference: the
+ * project-first rail splits them in `railStatus` (`rail-view-model.ts`), so
+ * do not unfold here as well.
  *
  * A quiet pane splits on the tracker's `hasRun` bit: `done` is a run you
  * checked, `idle` is an agent that has never run anything.
@@ -397,6 +408,7 @@ function paneRows(
             agent: pane.agent,
             message: tails?.get(pane.paneId) ?? "",
             ...paneSignal(pane),
+            attention: pane.attention,
             detail: pane.detail ?? null,
             exitCode: pane.exitCode ?? null,
             age: formatShortAge(pane.changedAt, now),
@@ -449,6 +461,15 @@ export function tabTail(
   // precedence are what it is here for. `active: false` for the same reason —
   // a chip reports no focus (DL-18.10), so the flag is inert on this path.
   return loudestPane(paneRows(tab, tails, 0, false))?.message ?? "";
+}
+
+/**
+ * The agent pane a tab's rail row speaks for, or null when no agent runs in the tab. Exported for
+ * the stage's tab strip, whose state mark reads the same pane as the rail (DL-27.3) instead of
+ * choosing a loudest pane of its own.
+ */
+export function tabVoice(tab: TabView | undefined): RailPaneRow | null {
+  return loudestPane(paneRows(tab, undefined, 0, false));
 }
 
 /**
@@ -593,7 +614,7 @@ const NO_RAIL_ORDER: readonly string[] = [];
  */
 function rememberedClusters(
   input: AgentRailInput,
-  livePaths: readonly string[],
+  liveGroups: readonly RepositoryGroup[],
 ): RailStreamGroup[] {
   interface Folded {
     readonly key: string;
@@ -608,10 +629,10 @@ function rememberedClusters(
   const folded: Folded[] = [];
   const byKey = new Map<string, Folded>();
   for (const path of input.workspaceHistoryPaths) {
-    // A history workspace some live cluster already covers is not repeated:
-    // longest-prefix, the same attachment rule tabs use, so a remembered
-    // subdirectory of a live worktree stays under the live header.
-    if (worktreeForPath(livePaths, path) !== null) {
+    // A history workspace some live cluster already covers is not repeated,
+    // so a remembered subdirectory of a live worktree stays under the live
+    // header. Covered means that header stands for it, not merely a prefix.
+    if (liveGroups.some((group) => groupCoversHistoryPath(group, path, input.scans))) {
       continue;
     }
     const scan = input.scans.get(path);
@@ -740,9 +761,9 @@ const NO_ROWS: readonly RailTabRow[] = [];
  * Two rules, because `rememberedClusters` uses two and the header's ✕ has to
  * clear whatever either of them would have re-derived:
  *
- * - **Prefix attach.** A history entry under one of this cluster's open
- *   worktrees is suppressed from the remembered tier today by exactly this
- *   test, so it is this cluster's to forget.
+ * - **Covered.** A history entry `groupCoversHistoryPath` says this cluster
+ *   stands for is suppressed from the remembered tier by exactly that test,
+ *   so it is this cluster's to forget.
  * - **Same project key.** A worktree of this repository that is in history but
  *   has nothing open in it is NOT prefix-attached to any live path, so it
  *   would build its own remembered cluster carrying this project's own
@@ -753,12 +774,11 @@ const NO_ROWS: readonly RailTabRow[] = [];
  * arise: one pass, one entry each.
  */
 function coveredHistoryPaths(group: RepositoryGroup, input: AgentRailInput): readonly string[] {
-  const worktreePaths = group.worktrees.map((worktree) => worktree.path).filter((p) => p !== "");
   const covered: string[] = [];
   for (const path of input.workspaceHistoryPaths) {
     const scan = input.scans.get(path);
     const key = scan?.kind === "repository" ? scan.key : `plain:${path}`;
-    if (key === group.key || worktreeForPath(worktreePaths, path) !== null) {
+    if (key === group.key || groupCoversHistoryPath(group, path, input.scans)) {
       covered.push(path);
     }
   }
@@ -869,18 +889,14 @@ export function buildAgentRail(input: AgentRailInput): AgentRailView {
   }
 
   // Live work first, in open order; the remembered tier is deduplicated
-  // against every live worktree path, so a project never prints twice.
-  const livePaths = groups
-    .flatMap((group) => group.worktrees.map((worktree) => worktree.path))
-    .filter((path) => path !== "");
-
+  // against every live group, so a project never prints twice.
   return {
     // The manual order is the LAST step over the assembled stream (spec §4):
     // a cluster the user dragged holds its slot across the live/remembered
     // boundary, and everything nobody has dragged keeps the order it always
     // had.
     stream: applyRailOrder(
-      [...sortClusters(clusters), ...rememberedClusters(input, livePaths)],
+      [...sortClusters(clusters), ...rememberedClusters(input, groups)],
       input.railOrder ?? NO_RAIL_ORDER,
       input.scans,
     ),

@@ -4,8 +4,8 @@ import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 import { GALLERY_SECTIONS } from "./section-registry";
 import { unhandledCommands } from "./host-stub";
 import { applyThemeVars } from "../lib/theme-vars";
-import { settings } from "../settings/settings-store";
-import { resolveTheme, THEME_PRESETS } from "../settings/themes";
+import { BUILT_IN_THEMES } from "../settings/built-in-themes";
+import { getTheme } from "../settings/themes";
 
 const DEFAULT_SECTION_ID = "chrome";
 
@@ -27,26 +27,24 @@ export function Gallery() {
     GALLERY_SECTIONS.find((section) => section.id === requestedSection)?.id ?? DEFAULT_SECTION_ID,
   );
   const themeId = useSignal(
-    THEME_PRESETS.find((theme) => theme.id === params.get("theme"))?.id ?? THEME_PRESETS[0].id,
+    BUILT_IN_THEMES.find((theme) => theme.id === params.get("theme"))?.id ?? BUILT_IN_THEMES[0].id,
   );
   const contentRef = useRef<HTMLElement>(null);
+
+  const active =
+    GALLERY_SECTIONS.find((section) => section.id === activeId.value) ?? GALLERY_SECTIONS[0];
 
   // Published on `:root`, the same place `app.tsx` publishes it, so the
   // specimens read it through the identical cascade the app uses. The state
   // matrix overrides it per cell — that is the one place four themes coexist.
+  // The section is a dependency because Themes publishes its own pick and leaves it behind.
   useLayoutEffect(() => {
-    applyThemeVars(
-      document.documentElement.style,
-      resolveTheme({
-        ...settings.peek(),
-        themeId: themeId.value,
-        colorOverrides: {},
-      }),
-    );
-  }, [themeId.value]);
-
-  const active =
-    GALLERY_SECTIONS.find((section) => section.id === activeId.value) ?? GALLERY_SECTIONS[0];
+    const root = document.documentElement;
+    const theme = getTheme(themeId.value);
+    applyThemeVars(root.style, theme);
+    // A `dark:` variant matches any `.dark` ancestor, so a light cell needs a root without it.
+    root.classList.toggle("dark", theme.type === "dark" && active.scopedThemes !== true);
+  }, [themeId.value, active]);
 
   useEffect(() => {
     contentRef.current?.scrollTo({ top: 0, left: 0 });
@@ -70,9 +68,9 @@ export function Gallery() {
               themeId.value = (event.currentTarget as HTMLSelectElement).value;
             }}
           >
-            {THEME_PRESETS.map((preset) => (
-              <option key={preset.id} value={preset.id}>
-                {preset.id}
+            {BUILT_IN_THEMES.map((theme) => (
+              <option key={theme.id} value={theme.id}>
+                {theme.id}
               </option>
             ))}
           </select>

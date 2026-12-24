@@ -1,12 +1,8 @@
 import { signal } from "@preact/signals";
 import { Store } from "../host/store-host";
-import {
-  DEFAULT_SETTINGS,
-  validateSettings,
-  type DockTab,
-  type Settings,
-  type TerminalColors,
-} from "./settings-schema";
+import { DEFAULT_SETTINGS, validateSettings, type DockTab, type Settings } from "./settings-schema";
+import { defaultsFor } from "./settings-changes";
+import { quickAgentsWithout } from "./quick-agents";
 import { reportPersistError } from "../chrome/events";
 import { listen } from "../host/bridge";
 import { createTauriSettingsSync, type SettingsSyncClient } from "./settings-sync";
@@ -24,6 +20,7 @@ let sync: SettingsSyncClient | null = null;
 let loadGeneration = 0;
 let mergedRevision = 0;
 let settingsDegraded = false;
+let notificationMigrationPending = false;
 let pendingPatches: readonly Promise<unknown>[] = [];
 let syncListener: {
   readonly client: SettingsSyncClient;
@@ -138,6 +135,21 @@ export async function initSettings(): Promise<void> {
     if (loadedSettings !== null && mergedRevision === mergedAtStart) {
       settings.value = loadedSettings;
     }
+    if (
+      loadedSettings !== null &&
+      (notificationMigrationPending ||
+        ((raw as Record<string, unknown>).agentNotificationsDefaultOn !== true &&
+          mergedRevision === mergedAtStart))
+    ) {
+      // Main checks the marker atomically with the merge. Do not send a
+      // stale boolean from this window's earlier disk snapshot.
+      // A failed save leaves main's in-memory marker set; Retry must still
+      // persist it before this renderer considers the migration complete.
+      notificationMigrationPending = true;
+      await sync.sendPatch({ agentNotificationsDefaultOn: true });
+      notificationMigrationPending = false;
+      if (forGeneration !== loadGeneration) return;
+    }
     settingsDegraded = false;
     settingsLoadState.value = LOAD_READY;
   } catch (err) {
@@ -246,13 +258,6 @@ export function openDockTab(tab: DockTab): void {
   updateSettings({ dockOpen: true, dockTab: tab });
 }
 
-/** Set or remove (value = undefined) a single color override. */
-export function updateColorOverride(key: keyof TerminalColors, value: string | undefined): void {
-  const { [key]: _removed, ...rest } = settings.value.colorOverrides;
-  const colorOverrides = value === undefined ? rest : { ...rest, [key]: value };
-  updateSettings({ colorOverrides });
-}
-
 /**
  * Forces the plugin-store's debounced autosave to disk — quit paths call
  * this so a just-changed setting survives the process exiting within the
@@ -265,6 +270,18 @@ export async function flushSettingsSave(): Promise<void> {
   }
 }
 
-export function resetSettings(): void {
-  updateSettings(DEFAULT_SETTINGS);
+/**
+ * Puts only the named keys back to their defaults; every other key keeps its
+ * value — except a pin of a custom agent this reset deletes, which would
+ * outlive the agent and pin the next one minted under the same id.
+ */
+export function resetSettingsKeys(keys: readonly (keyof Settings)[]): void {
+  const dropsPins = keys.includes("customAgents") && !keys.includes("quickAgentIds");
+  const removed = settings.value.customAgents.map((agent) => agent.id);
+  updateSettings({
+    ...defaultsFor(keys),
+    ...(dropsPins
+      ? { quickAgentIds: quickAgentsWithout(settings.value.quickAgentIds, removed) }
+      : {}),
+  });
 }

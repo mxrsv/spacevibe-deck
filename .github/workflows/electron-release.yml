@@ -1,8 +1,7 @@
 name: Electron Release
 
 # The Electron host's release path: one pushed tag produces a stable release
-# carrying macOS AND Windows, both self-updating. `release.yml` (Tauri) is
-# reduced to `workflow_dispatch` and no longer triggers on tags at all.
+# carrying macOS AND Windows, both self-updating.
 #
 # The tag shape is NOT free. `GitHubProvider.getLatestVersion` skips every
 # release whose tag fails `semver.valid`, and derives the update channel from
@@ -43,7 +42,7 @@ name: Electron Release
 # holds a `tag_name` without creating the git ref, measured with a probe
 # release that produced an `untagged-…` URL and no remote tag.
 #
-# Why one file and four jobs, not one workflow per platform: two files
+# Why one file and five jobs, not one workflow per platform: two files
 # triggered by the same tag run with no knowledge of each other — both would
 # race to create the release (measured as run 32232669706, two drafts on one
 # tag, one target apart), and neither would have a point at which the full
@@ -61,7 +60,7 @@ permissions:
 
 jobs:
   prepare:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     outputs:
@@ -80,10 +79,6 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
-          cache: npm
-
-      - name: Install dependencies
-        run: npm ci
 
       - name: Refuse a tag that is not on main
         run: |
@@ -132,11 +127,18 @@ jobs:
             exit 1
           fi
 
-      - name: Validate source
+      - name: Require the exact nonempty release notes
+        env:
+          TAG: ${{ steps.target.outputs.tag }}
         run: |
-          npm run generate:menu:check
-          npm test
-          npm run build
+          set -euo pipefail
+          awk -v ver="${TAG#v}" \
+            '$0 == "## " ver { found = 1; next } /^## / && found { exit } found { print }' \
+            CHANGELOG.md > section.md
+          if ! grep -q '[^[:space:]]' section.md; then
+            echo "CHANGELOG.md has no nonempty ## ${TAG#v} section"
+            exit 1
+          fi
 
       - name: Create the draft release before anything can publish into it
         env:
@@ -157,8 +159,33 @@ jobs:
           # the full asset set. `--target` is required because the release tag
           # does not exist yet, and must not until the artifacts are proven.
           # GitHub creates it from this commit at promotion time.
-          gh release create "$TAG" --draft --target "$GITHUB_SHA" \
+          gh release create "$TAG" --draft --target "$(git rev-parse HEAD)" \
             --title "$TAG" --notes "Build in progress."
+
+  source-check:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout the exact tag
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate source
+        run: |
+          set -euo pipefail
+          npm run lint
+          npm test
+          npm run build
 
   mac:
     needs: prepare
@@ -209,7 +236,7 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           # One secret, two names. app-builder-lib reads
           # APPLE_APP_SPECIFIC_PASSWORD (MacTargetHelper.getNotarizeOptions);
-          # `release.yml` reads the same value as APPLE_PASSWORD. Notarization
+          # the repository stores the value as APPLE_PASSWORD. Notarization
           # fails late and confusingly when this mapping is dropped.
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
@@ -219,7 +246,7 @@ jobs:
           # a missing identity does NOT fail electron-builder, it silently
           # produces an unsigned app.
           node scripts/verify-electron-release-signing.mjs
-          # The renderer bundle is packed from `dist/`; `prepare`'s build ran
+          # The renderer bundle is packed from `dist/`; `source-check`'s build ran
           # on another runner and does not carry over.
           npm run build
           npm run electron:build
@@ -308,8 +335,8 @@ jobs:
     # transitive need leaves TAG/CHANNEL empty — measured on run 32382369994,
     # where `gh release view ""` quietly answered with the LATEST release
     # (the Tauri v0.12.3) and the asset census failed against the wrong one.
-    needs: [prepare, mac, windows]
-    runs-on: ubuntu-latest
+    needs: [prepare, source-check, mac, windows]
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     env:
@@ -461,3 +488,34 @@ jobs:
             echo ""
             sed 's/^/- /' published.txt
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Announce the release on Discord
+        # Last on purpose: the release is already public, so a Discord outage
+        # or a revoked webhook must warn, never fail the run (the cut script
+        # watches the run's conclusion). The curl is therefore guarded in the
+        # script, not with `continue-on-error`, which the release tests ban.
+        # Stable only, like the product-named title; prereleases are the
+        # migration channel, not an announcement.
+        if: env.CHANNEL == 'stable'
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$DISCORD_WEBHOOK_URL" ]]; then
+            echo "::warning::DISCORD_WEBHOOK_URL is not set; skipping the Discord announcement"
+            exit 0
+          fi
+          # Embed descriptions cap at 4096 characters. Cut on a line boundary
+          # so a bullet is never sliced in half; the title links the full notes.
+          body="$(awk '{ n += length + 1; if (n > 3500) exit; print }' section.md)"
+          # `allowed_mentions.parse = []` keeps an @everyone typed in the
+          # changelog from pinging the group.
+          jq -n \
+            --arg title "SpaceVibe Deck ${TAG#v}" \
+            --arg url "https://github.com/$GH_REPO/releases/tag/$TAG" \
+            --arg body "$body" \
+            '{allowed_mentions: {parse: []},
+              embeds: [{title: $title, url: $url, description: $body, color: 5793266}]}' \
+            | curl --fail --silent --show-error --max-time 20 \
+                -H 'Content-Type: application/json' -d @- "$DISCORD_WEBHOOK_URL" \
+            || echo "::warning::Discord announcement failed; the release itself is public"

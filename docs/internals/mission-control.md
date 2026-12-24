@@ -2,8 +2,9 @@
 
 > For maintainers. Using Deck? See [docs/user/](../user/).
 
-A **space** is a terminal tab, shown by its workspace folder. The strip draws one mark per
-space, a switch between spaces slides the stage, and Mission Control (⌘⇧O) zooms the panes
+A **space** is a terminal tab, shown by its workspace folder. With the tab list on top the
+strip draws one mark per space (on the left the rail lists them instead), a switch between
+spaces slides the stage, and Mission Control (⌘⇧O) zooms the panes
 out over the stage with every space on a shelf. It replaced the
 [Agent Board](agent-board.md) on 2026-09-28. Visual rules are
 [`DESIGN-LANGUAGE.md` §35](../DESIGN-LANGUAGE.md).
@@ -68,7 +69,8 @@ answer — whether another overlay covers the stage.
 - `toggle-mission-control` is scope `"always"`, like `toggle-settings`, because Mission
   Control ranks as an overlay at the Open board's tier while it is open (`openOverlayRanks`).
   A tier would let the chord open it and never close it. The open half has its own
-  preflight; the performable gate only asks whether a terminal tab exists.
+  preflight; the performable gate asks for a terminal tab and, while another overlay holds
+  the stage, that Mission Control is the one open — so its own close branch still consumes.
 - **An exit switches the tab under the surface first**, then the windows fly onto the rects
   `activeSlotRects()` answers for the new tab. The `exiting` ref covers the switch until the
   zoom lands, because `useSignalEffect` sees `activeTabIndex` move about a frame later and
@@ -76,14 +78,15 @@ answer — whether another overlay covers the stage.
 - A tab switch by chord dismisses it without a zoom (`dispatchAction`), as does a strip or
   rail press and the last tab closing.
 - It covers the stage, so it is in `overlayCoversPane` and the browser's native view hides.
+  Dev servers' Open in Deck is the exception that dismisses it (`takeStageForOpenedPage`): the host
+  shows the view on open, so leaving Mission Control up would put a visible view above it.
   The mark's hover card raises the stage overlay flag for the same reason.
 
 ## Host scope
 
 Everything is renderer-only: no channel was added, and `electron-ipc-contract.test.ts` has
-nothing new to guard. It compiles into the frozen Tauri host too, but Tauri ships only by
-hand from an already-shipped tag, so no Tauri user receives it. The hover card's branch
-comes from the repository scan, which only Electron answers; without it the card omits it.
+nothing new to guard. The hover card's branch comes from the repository scan; without it the
+card omits it.
 
 ## The retired Board
 

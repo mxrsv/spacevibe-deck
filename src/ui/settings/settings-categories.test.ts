@@ -1,8 +1,14 @@
-import { describe, expect, it } from "vitest";
-import { SETTINGS_CATEGORIES } from "./settings-categories";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { SETTINGS_CATEGORIES, visibleSettingsCategories } from "./settings-categories";
+
+const gate = vi.hoisted(() => ({ on: false }));
+vi.mock("../../repo-config/repo-config-enabled", () => ({ repoConfigEnabled: () => gate.on }));
+afterEach(() => {
+  gate.on = false;
+});
 
 describe("SETTINGS_CATEGORIES", () => {
-  it("lists exactly the ten navigable categories, in rail display order", () => {
+  it("lists exactly the eleven navigable categories, in rail display order", () => {
     const ids: readonly string[] = SETTINGS_CATEGORIES.map((c) => c.id);
     expect(ids).toEqual([
       "appearance",
@@ -10,6 +16,7 @@ describe("SETTINGS_CATEGORIES", () => {
       "terminal",
       "agents",
       "links-editor",
+      "projects",
       "shortcuts",
       "notifications",
       "about",
@@ -19,6 +26,12 @@ describe("SETTINGS_CATEGORIES", () => {
       "privacy",
       "reset",
     ]);
+  });
+
+  it("lists Projects only while the repoConfig switch is on", () => {
+    expect(visibleSettingsCategories().map((c) => c.id)).not.toContain("projects");
+    gate.on = true;
+    expect(visibleSettingsCategories().map((c) => c.id)).toContain("projects");
   });
 
   /**

@@ -104,6 +104,9 @@ export function createTerminalManager(
     onAttentionSignal(id, signal) {
       callbacks.onAttentionSignal?.(id, signal);
     },
+    onInterruptKey(id) {
+      callbacks.onPaneInterrupt?.(id);
+    },
   });
 
   const layout = createLayoutEngine(container, {
@@ -527,7 +530,7 @@ export function createTerminalManager(
     options: PaneCreationOptions = {},
   ): Promise<void> {
     if (disposed || options.canCommit?.() === false) throw new Error("Launch cancelled");
-    const pane = await life.spawnPane(cwd);
+    const pane = await life.spawnPane(cwd, options.setupRun);
     if (disposed || options.canCommit?.() === false) {
       life.discardPane(pane);
       throw new Error("Launch cancelled");
@@ -548,7 +551,7 @@ export function createTerminalManager(
     try {
       for (let i = 0; i < total; i += 1) {
         if (disposed || options.canCommit?.() === false) throw new Error("Launch cancelled");
-        spawned.push(await life.spawnPane(cwds[i] ?? null));
+        spawned.push(await life.spawnPane(cwds[i] ?? null, i === 0 ? options.setupRun : undefined));
         if (disposed || options.canCommit?.() === false) throw new Error("Launch cancelled");
       }
     } catch (err) {
@@ -667,10 +670,13 @@ export function createTerminalManager(
     },
     hide() {
       visible = false;
-      container.style.display = "none";
+      // Disposal creates xterm's DOM fallback, which measures glyph widths.
+      // Keep the tab measurable until then: hidden widths are zero and never
+      // cached, so the repeated style reads can stall the entire switch.
       for (const pane of life.panes.values()) {
         pane.suspendRenderer();
       }
+      container.style.display = "none";
     },
     splitActive,
     dockNewPaneAt,
@@ -840,6 +846,9 @@ export function createTerminalManager(
     },
     paneIds() {
       return tree === null ? [] : leafIds(tree);
+    },
+    hasPane(id) {
+      return life.panes.has(id);
     },
     activePaneId() {
       return activeId;

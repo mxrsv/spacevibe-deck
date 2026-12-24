@@ -8,7 +8,9 @@ import {
   agentBoardClosesWithLastTab,
   archivedWorkspaceResumeAvailable,
   boardClosesAfterResume,
+  boardRaisedByLastClose,
   bootOpensTheBoard,
+  bootRaisesTheBoard,
   browserPanelObscured,
   startSurfaceFollowsBoardClose,
   closeSettingsPanel,
@@ -183,7 +185,6 @@ describe("settings load recovery layer", () => {
       browserPanelObscured({
         overlayCoversPane: false,
         agentQuickPickerOpen: false,
-        quickLaunchOpen: false,
         usageConsentOpen: false,
         promptsOpen: false,
         createEntryOpen: false,
@@ -203,7 +204,6 @@ describe("settings load recovery layer", () => {
       browserPanelObscured({
         overlayCoversPane: false,
         agentQuickPickerOpen: false,
-        quickLaunchOpen: false,
         usageConsentOpen: true,
         promptsOpen: false,
         createEntryOpen: false,
@@ -224,27 +224,9 @@ describe("settings load recovery layer", () => {
       browserPanelObscured({
         overlayCoversPane: false,
         agentQuickPickerOpen: false,
-        quickLaunchOpen: false,
         usageConsentOpen: false,
         promptsOpen: false,
         createEntryOpen: true,
-        railCardMenuOpen: false,
-        agentBoardActive: false,
-        persistErrorVisible: false,
-        settingsLoadError: false,
-      }),
-    ).toBe(true);
-  });
-
-  it("hides the native browser view under Quick Launch", () => {
-    expect(
-      browserPanelObscured({
-        overlayCoversPane: false,
-        agentQuickPickerOpen: false,
-        quickLaunchOpen: true,
-        usageConsentOpen: false,
-        promptsOpen: false,
-        createEntryOpen: false,
         railCardMenuOpen: false,
         agentBoardActive: false,
         persistErrorVisible: false,
@@ -261,7 +243,6 @@ describe("settings load recovery layer", () => {
       browserPanelObscured({
         overlayCoversPane: false,
         agentQuickPickerOpen: false,
-        quickLaunchOpen: false,
         usageConsentOpen: false,
         promptsOpen: false,
         createEntryOpen: false,
@@ -300,14 +281,14 @@ describe("task launcher mount", () => {
   const source = readFileSync("src/ui/app.tsx", "utf8");
 
   // Inverted, not deleted: it pinned the surface Quick Launch replaced, and it
-  // now pins the release that defers Quick Launch itself. BOTH launcher
-  // popovers stay compiled and neither is mounted — the Open Board is the one
-  // composer this build ships. Since `rail-create-consolidation` (2026-09-02)
+  // now pins that the Quick Launch popover is gone (deleted 2026-10-08, launch
+  // actions decision 10) and the agent picker stays unmounted — the Open Board
+  // is the one composer this build ships. Since `rail-create-consolidation` (2026-09-02)
   // ⌘T raises the rail card's actions menu FREE-STANDING for the active
   // workspace (`openTaskLauncher` → `railKeyboardMenuFor`), the strip `+` and
   // the rail project `+` are gone. Only the explicit Open shell action opens
   // a shell tab; opening the menu itself still starts no process.
-  it("keeps both launcher popovers compiled but unmounted, and ⌘T raises the card menu", () => {
+  it("keeps the retired popovers unmounted, and ⌘T raises the card menu", () => {
     expect(source).not.toContain("<QuickLaunch");
     expect(source).not.toContain("<AgentQuickPicker");
     expect(source).toContain('placement="free-standing"');
@@ -322,6 +303,19 @@ describe("task launcher mount", () => {
     expect(source).not.toContain("tabsRef.current?.newTab()");
   });
 
+  it("routes ⌘T through the one required launcher seam into the launch page", () => {
+    // `TabManager.newTab` has no fallback route (launch actions decision 10), so
+    // this wiring is the whole path: the chord reaches `openTaskLauncher` with the
+    // active workspace, which opens (or toggles shut) the launch page for it.
+    expect(source).toContain("onOpenTaskLauncher: openTaskLauncher,");
+    const start = source.indexOf("function openTaskLauncher(");
+    expect(start).toBeGreaterThan(-1);
+    const body = source.slice(start, source.indexOf("\n  }\n", start));
+    expect(body).toContain("agentLaunchPageAvailable && workspacePath !== null");
+    // `options` carries the tab strip's New space start (LBX-6); ⌘T passes none.
+    expect(body).toContain("openAgentLaunchPage(workspacePath, options)");
+  });
+
   it("clears the shared draft only after a completed handoff", () => {
     expect(source).toContain("launchClearsDraft(result.outcome)");
     expect(source).not.toContain("launchSucceeded(outcome)");
@@ -334,10 +328,6 @@ describe("task launcher mount", () => {
     expect(source).not.toContain("launchTask(attempt");
   });
 
-  it("withdraws Quick Launch recovery copy when the stored attempt is invalidated", () => {
-    expect(source).toContain("launchAttempt.value = null;\n      quickLaunchNotice.value = null;");
-  });
-
   it("binds recovery to the model and effort that launched the target tab", () => {
     expect(source).toContain("attempt.modelId === draft.modelId");
     expect(source).toContain("attempt.reasoningEffort === draft.reasoningEffort");
@@ -345,7 +335,9 @@ describe("task launcher mount", () => {
 
   it("shares one task-operation lock across both launcher surfaces and every Board entry", () => {
     expect(source).toContain("function runTaskOperation(");
-    expect(source).toContain("externalPending={taskOperationPending.value}");
+    expect(source).toMatch(/externalPending=\{\s*taskOperationPending\.value\s*\?\?/);
+    expect(source).toContain('workspaceDropChecking.value ? "selecting-workspace" : null');
+    expect(source).toContain("!boardSelectionPending.value");
     // `New Workspace` left the frame row for the rail (DL-27.14), so the lock
     // reaches it through the rail's `legacy` object rather than a JSX prop.
     expect(source).toContain("onOpenWorkspace: openTaskBoard");
@@ -406,8 +398,40 @@ describe("recent agent activity wiring", () => {
     );
   });
 
+  it("hands the project rail the same tool callbacks the shipped footer is built from", () => {
+    const railMount = source.slice(source.indexOf("<AgentRail"), source.indexOf("topTabs={"));
+    expect(railMount).toContain("footer={railToolsMounted ? railActions : undefined}");
+    expect(railMount).toContain("tools={railToolsMounted ? railToolProps : undefined}");
+    expect(source).toContain("const railActions = <SidebarActions {...railToolProps} />;");
+  });
+
   it("keeps the existing Sessions dock navigation on the rail actions", () => {
-    expect(source).toContain('onOpenSessions={() => openDockTab("sessions")}');
+    expect(source).toContain('onOpenSessions: () => openDockTab("sessions")');
+  });
+});
+
+describe("dev servers chip wiring", () => {
+  const source = readFileSync("src/ui/app.tsx", "utf8");
+
+  it("rides the toolbar beside the needs-you chip, with a stage-taking Open in Deck", () => {
+    const toolbar = source.slice(
+      source.indexOf("<DeckToolbar"),
+      source.indexOf("/>\n  );", source.indexOf("<DeckToolbar")),
+    );
+    expect(toolbar).toContain(
+      "devServers={<DevServersStripChip openInDeck={openDevServerInDeck} />}",
+    );
+    // The explicit-URL operation, not `openBrowser`, which keeps the loaded page
+    // and swallows a failed open; the stage rule runs inside `prepareStage`.
+    const open = source.slice(
+      source.indexOf("const openDevServerInDeck"),
+      source.indexOf("const closeBrowserTab"),
+    );
+    expect(open).toContain("openBrowserAt(url");
+    expect(open).toContain("agentLaunchPage.close()");
+    expect(open).toContain("takeStageForOpenedPage(");
+    expect(open).toContain("notifySurfacesChanged()");
+    expect(open).not.toContain("openBrowser(");
   });
 });
 
@@ -421,7 +445,14 @@ describe("needs-you chip wiring", () => {
       source.indexOf("<DeckToolbar"),
       source.indexOf("/>\n  );", source.indexOf("<DeckToolbar")),
     );
-    expect(toolbar).toContain("attention={<AttentionStripChip onFocusPane={focusRailPane} />}");
+    expect(toolbar).toContain("<AttentionStripChip onFocusPane={focusRailPane} />");
+    // The flush stage's bar replaces it with the "N need you" pill, in sidebar mode only, and in
+    // the same slot so the toolbar reads bell, servers, open-in-app, more (MPR-4).
+    expect(toolbar).toContain("sidebar && stageAttentionPillEnabled() ? (");
+    expect(toolbar).toContain(
+      "<StageAttentionPill onFocusPane={focusRailPane} onSelectTab={selectTab} />",
+    );
+    expect(source.split("<StageAttentionPill").length - 1).toBe(1);
     // `focusRailPane` is the preflighted `activateForAttention` — never the
     // global `focusNextAttention`, which would pick the loudest pane instead.
     const focus = source.slice(
@@ -430,6 +461,35 @@ describe("needs-you chip wiring", () => {
     );
     expect(focus).toContain("activateForAttention(index, paneId)");
     expect(focus).not.toContain("focusNextAttention");
+  });
+});
+
+describe("dock toggle wiring (MPR-4)", () => {
+  const source = readFileSync("src/ui/app.tsx", "utf8");
+  const open = source.indexOf('<div class="stage__strip-actions">');
+  const actions = source.slice(open, source.indexOf("</div>", open));
+
+  it("ends the flush stage's toolbar in both dock states, pressed while the dock is painted open", () => {
+    expect(actions.indexOf("{chromeActions}")).toBeGreaterThan(-1);
+    expect(actions.indexOf("{chromeActions}")).toBeLessThan(actions.indexOf("<DockToggle"));
+    expect(actions).toContain("flushDockToggle && !dockState.boardOpen");
+    expect(actions).toContain("open={dockPainted}");
+  });
+
+  it("hangs the Prompt Board popover from More once a collapsed project rail hides its foot", () => {
+    const onScreen = source.slice(
+      source.indexOf("const railToolsOnScreen"),
+      source.indexOf("const railToolProps"),
+    );
+    expect(onScreen).toContain("railToolsMounted");
+    expect(onScreen).toContain("effectiveSidebarCollapsed() && projectRailEnabled()");
+    // One renderer at a time: the rail's foot loses the popover exactly when More gains it.
+    expect(source).toContain("promptPopover: railToolsOnScreen ? promptPopover : undefined");
+    expect(source).toContain("railToolsMounted={railToolsOnScreen}");
+  });
+
+  it("leaves the shipped strip's closed-only toggle where it was", () => {
+    expect(source).toContain("{!flushDockToggle && stripDockToggle ? (");
   });
 });
 
@@ -886,7 +946,7 @@ describe("workspacesOrphanedByClose — the project close's file sweep (close mo
   });
 });
 
-// DL-27.29, amending DL-18.9: collapsed on Electron paints the avatar column.
+// DL-27.29, amending DL-18.9: collapsed paints the avatar column.
 describe("the sidebar's painted width", () => {
   const open = {
     liveTabCount: 2,
@@ -894,7 +954,6 @@ describe("the sidebar's painted width", () => {
     dragCollapsed: null,
     savedWidth: 275,
     liveWidth: null,
-    avatarColumn: true,
   } as const;
 
   it("paints the user's width while open", () => {
@@ -902,17 +961,15 @@ describe("the sidebar's painted width", () => {
     expect(sidebarPaintWidth({ ...open, liveWidth: 310, dragCollapsed: false })).toBe(310);
   });
 
-  it("paints the avatar column when the setting is collapsed, on Electron only", () => {
+  it("paints the avatar column when the setting is collapsed", () => {
     const collapsed = { ...open, savedCollapsed: true };
     expect(sidebarPaintWidth(collapsed)).toBe(SIDEBAR_COLUMN_WIDTH);
-    expect(sidebarPaintWidth({ ...collapsed, avatarColumn: false })).toBe(SIDEBAR_HIDDEN_WIDTH);
   });
 
   it("lands a drag past the floor on the column, and leaves the pointer free to come back", () => {
     const armed = { ...open, liveWidth: 200, dragCollapsed: true };
     expect(sidebarPaintWidth(armed)).toBe(SIDEBAR_COLUMN_WIDTH);
     expect(sidebarPaintWidth({ ...armed, dragCollapsed: false })).toBe(200);
-    expect(sidebarPaintWidth({ ...armed, avatarColumn: false })).toBe(200);
   });
 
   it("opens a collapsed column by dragging it back out", () => {
@@ -925,5 +982,70 @@ describe("the sidebar's painted width", () => {
     expect(sidebarPaintWidth({ ...open, liveTabCount: 0, savedCollapsed: true })).toBe(
       SIDEBAR_HIDDEN_WIDTH,
     );
+  });
+});
+
+describe("the stageLauncher switch in the shell policy", () => {
+  const empty = { liveTabCount: 0, savedCollapsed: false, dragCollapsed: null } as const;
+
+  it("keeps the rail at zero live tabs only with the switch on", () => {
+    expect(liveRailAvailable(0)).toBe(false);
+    expect(liveRailAvailable(0, false)).toBe(false);
+    expect(liveRailAvailable(0, true)).toBe(true);
+    expect(liveRailAvailable(2, false)).toBe(true);
+  });
+
+  it("leaves the empty window's sidebar collapsed and unpainted with the switch off", () => {
+    expect(sidebarEffectivelyCollapsed(empty)).toBe(true);
+    expect(sidebarEffectivelyCollapsed({ ...empty, railWithoutTabs: false })).toBe(true);
+    expect(
+      sidebarPaintWidth({ ...empty, savedWidth: 300, liveWidth: null, railWithoutTabs: false }),
+    ).toBe(SIDEBAR_HIDDEN_WIDTH);
+  });
+
+  it("gives the empty window the user's own sidebar choice with the switch on", () => {
+    const on = { ...empty, railWithoutTabs: true };
+    expect(sidebarEffectivelyCollapsed(on)).toBe(false);
+    expect(sidebarEffectivelyCollapsed({ ...on, savedCollapsed: true })).toBe(true);
+    expect(sidebarPaintWidth({ ...on, savedWidth: 300, liveWidth: null })).toBe(300);
+    expect(
+      sidebarPaintWidth({ ...on, savedCollapsed: true, savedWidth: 300, liveWidth: null }),
+    ).toBe(SIDEBAR_COLUMN_WIDTH);
+  });
+
+  it("raises the board on a normal boot only with the switch off", () => {
+    expect(bootRaisesTheBoard({ kind: "normal" }, false)).toBe(true);
+    expect(bootRaisesTheBoard({ kind: "normal" }, true)).toBe(false);
+  });
+
+  it("never raises the board for an adopt boot, with the switch either way", () => {
+    expect(bootRaisesTheBoard({ kind: "adopt", token: "t-1" }, false)).toBe(false);
+    expect(bootRaisesTheBoard({ kind: "adopt", token: "t-1" }, true)).toBe(false);
+    expect(bootOpensTheBoard({ kind: "adopt", token: "t-1" })).toBe(false);
+  });
+
+  describe("closing the last tab", () => {
+    const closed = {
+      stageLauncher: true,
+      previousTabCount: 1,
+      liveTabCount: 0,
+      boardOpen: true,
+    } as const;
+
+    it("takes down the board that the close raised", () => {
+      expect(boardRaisedByLastClose(closed)).toBe(true);
+    });
+
+    it("leaves the board alone with the switch off", () => {
+      expect(boardRaisedByLastClose({ ...closed, stageLauncher: false })).toBe(false);
+    });
+
+    it("leaves a board opened on an already-empty window", () => {
+      expect(boardRaisedByLastClose({ ...closed, previousTabCount: 0 })).toBe(false);
+    });
+
+    it("leaves the board while a tab remains", () => {
+      expect(boardRaisedByLastClose({ ...closed, liveTabCount: 1 })).toBe(false);
+    });
   });
 });

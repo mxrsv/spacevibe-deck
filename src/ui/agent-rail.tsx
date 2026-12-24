@@ -1,7 +1,7 @@
 import { CaretRight, X } from "@phosphor-icons/react";
 import { untracked, useSignal, useSignalEffect } from "@preact/signals";
 import type { ComponentChildren } from "preact";
-import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "preact/hooks";
 import { activeTabIndex, tabViews } from "../terminal/tabs-store";
 import { CHROME_ICON, DeckIcon } from "./controls/deck-icon";
 import {
@@ -11,7 +11,7 @@ import {
 } from "../repositories/repositories-store";
 import { paneTails } from "../terminal/session-tail-store";
 import type { FileSurfaceController } from "../files/file-surface-controller";
-import { workspacesData } from "../open-board/workspaces-store";
+import { shownWorkspaces } from "../open-board/workspaces-store";
 import { settings, updateSettings } from "../settings/settings-store";
 import { createRailClusterDragController } from "./rail-cluster-drag";
 import { pinAt, sameRailOrder } from "./rail-order";
@@ -21,13 +21,18 @@ import { requestSessionTitles, sessionEntries } from "../sessions/sessions-store
 import { focusCheckout, WorktreeCard } from "./worktree-card";
 import { needsUser } from "./worktree-card-row";
 import type { CardActions } from "./worktree-card-menus";
-import { RepositoryRail } from "./repository-rail";
-import { SidebarNewButton } from "./sidebar-toggle";
 import type { NewPaneDropDeps } from "./new-pane-drag";
-import { isTauriHost } from "../updater/migration-notice";
 import { WorkspaceIcon } from "./workspace-icon";
 import { buildRailAvatars } from "./agent-rail-collapsed-model";
 import { RailAvatarColumn } from "./agent-rail-column";
+import { RailCreate } from "./rail-create";
+import { ProjectRail, type RememberedRail } from "./project-rail/project-rail";
+import { ProjectRailAttentionPill } from "./project-rail/project-rail-attention-pill";
+import { stageAttentionPillEnabled, withPaneFlash } from "./shell-stage";
+import { onProjectRailKeyDown, ProjectRailControls } from "./project-rail/project-rail-controls";
+import { projectRailEnabled } from "./project-rail/project-rail-enabled";
+import { ProjectRailFooter } from "./project-rail/project-rail-footer";
+import type { SidebarActionsProps } from "./sidebar-actions";
 
 /**
  * The agent status rail.
@@ -39,8 +44,9 @@ import { RailAvatarColumn } from "./agent-rail-column";
  * checkout), never what selecting or closing a tab means (R4).
  *
  * One list, no mode switch: a cluster per project in the order the user opened
- * them. The `New` launcher stays above the scrolling list, beneath the
- * sidebar identity row (DL-27.14). Since 2026-08-20 (owner) the rail is no longer live work only:
+ * them. The `New` launcher is a small `+ New` on the sidebar identity row
+ * (DL-27.14, amended 2026-10-07), mounted by `App`, not by this rail. Since 2026-08-20
+ * (owner) the rail is no longer live work only:
  * a REMEMBERED project — a workspace-history entry whose last tab has closed —
  * keeps its header, so closing the work does not remove the place it ran in.
  * Since `rail-create-consolidation` (2026-09-02) that header carries no `+`;
@@ -129,6 +135,8 @@ export interface AgentRailProps {
    * a launcher that opens nothing is worse than none.
    */
   readonly cardActions?: CardActions;
+  /** `stageLauncher`: the previous session's agents, dimmed, under their projects. */
+  readonly remembered?: RememberedRail;
   /**
    * Pinned under the scrolling list: the rail's tools row (`SidebarActions`,
    * DL §28). `App` builds it, the same way it builds the toolbar once for both
@@ -136,9 +144,16 @@ export interface AgentRailProps {
    */
   footer?: ComponentChildren;
   /**
+   * What `footer` was built from. The project-first rail (`projectRail` switch) draws its own
+   * foot from these callbacks instead of mounting `footer`, with `usageSummary` as rings between
+   * its buttons; omitted, it mounts `footer` as the cluster rail does.
+   */
+  readonly tools?: SidebarActionsProps;
+  /**
    * The sidebar is collapsed (DL-27.29): the rail draws a column of project
    * avatars instead of the tree. Electron only — Tauri's `RepositoryRail`
-   * ignores it and the column is hidden there (DL-18.9).
+   * ignores it and the column is hidden there (DL-18.9). The project rail (`projectRail`
+   * switch) has no column: collapsed hides it.
    */
   readonly collapsed?: boolean;
   /**
@@ -165,31 +180,48 @@ function WorktreeCardRail(props: AgentRailProps) {
   // a mutated one (C1), so the signal actually notifies.
   const collapsedGroupKeys = useSignal<ReadonlySet<string>>(new Set());
 
-  const view = buildAgentRail({
-    tabs,
-    activeIndex: activeTabIndex.value,
-    scans: repositoryScans.value,
-    workspaceHistoryPaths: workspacesData.value.recents.map((recent) => recent.path),
-    // Tier 3 (spec §5): the newest turn each agent pane has said, kept by
-    // `session-tail-store`. Empty on Tauri and in the browser preview, where
-    // the `session_tail` channel does not exist — the model then falls back
-    // to the custom-name line it drew before this.
-    tails: paneTails.value,
-    // Per-pane model string (e.g. "claude-sonnet-5"), written alongside tails
-    // by the session-tail IPC answer. Empty on Tauri and in the browser
-    // preview — the card omits the pill when the string is absent.
-    // Do not surface `paneModels` here: its pane→session pairing is ranked by
-    // cwd/mtime and then pinned, not causally bound to the pane. Gallery/model
-    // callers may still inject trusted model facts directly into the pure view.
-    // DL-27.28: an unnamed row's first line is its session's first prompt,
-    // joined on the contract-layer session id only.
-    titles: sessionTitlesFor(tabs, sessionEntries.value),
-    // The order the user dragged these projects into (DL-27.20). App-level,
-    // so a drag in one window reorders the rail in every window.
-    railOrder: settings.value.railOrder,
-    // Read once per render and injected; the model never calls the clock.
-    now: Date.now(),
-  });
+  // The rail model is the Sidebar's only list. Preact re-renders this
+  // component for reasons that touch none of the model's inputs (focus flips,
+  // group folds, the sidebar's own resize), and `session-tail-store` now only
+  // republishes a tail map when its content actually moved — so memoize the
+  // pure build on its inputs' identities instead of running the O(rows)
+  // filter/sort/format pass on every render. A genuinely new tail or view set
+  // still invalidates the memo, exactly like the old inline build.
+  const activeIndex = activeTabIndex.value;
+  const scans = repositoryScans.value;
+  const recents = shownWorkspaces.value;
+  const tails = paneTails.value;
+  const sessions = sessionEntries.value;
+  const railOrder = settings.value.railOrder;
+  const view = useMemo(
+    () =>
+      buildAgentRail({
+        tabs,
+        activeIndex,
+        scans,
+        workspaceHistoryPaths: recents.map((recent) => recent.path),
+        // Tier 3 (spec §5): the newest turn each agent pane has said, kept by
+        // `session-tail-store`. Empty on Tauri and in the browser preview, where
+        // the `session_tail` channel does not exist — the model then falls back
+        // to the custom-name line it drew before this.
+        tails,
+        // Per-pane model string (e.g. "claude-sonnet-5"), written alongside tails
+        // by the session-tail IPC answer. Empty on Tauri and in the browser
+        // preview — the card omits the pill when the string is absent.
+        // Do not surface `paneModels` here: its pane→session pairing is ranked by
+        // cwd/mtime and then pinned, not causally bound to the pane. Gallery/model
+        // callers may still inject trusted model facts directly into the pure view.
+        // DL-27.28: an unnamed row's first line is its session's first prompt,
+        // joined on the contract-layer session id only.
+        titles: sessionTitlesFor(tabs, sessions),
+        // The order the user dragged these projects into (DL-27.20). App-level,
+        // so a drag in one window reorders the rail in every window.
+        railOrder,
+        // Read once per memo run and injected; the model never calls the clock.
+        now: Date.now(),
+      }),
+    [tabs, activeIndex, scans, recents, tails, sessions, railOrder],
+  );
 
   // The stream the drag controller answers about. It is installed ONCE — a
   // controller re-created on every render would be disposed mid-drag, since a
@@ -251,7 +283,7 @@ function WorktreeCardRail(props: AgentRailProps) {
       ...tabViews.value
         .map((tab) => tab.workspacePath)
         .filter((path): path is string => path !== null),
-      ...workspacesData.value.recents.map((recent) => recent.path),
+      ...shownWorkspaces.value.map((recent) => recent.path),
     ]);
   });
 
@@ -272,9 +304,24 @@ function WorktreeCardRail(props: AgentRailProps) {
     collapsedGroupKeys.value = next;
   }
 
-  if (props.collapsed === true) {
+  const create = (variant: "row" | "column") => (
+    <RailCreate
+      variant={variant}
+      stream={view.stream}
+      actions={props.cardActions}
+      onOpenBoard={props.legacy.onOpenWorkspace}
+      disabled={props.legacy.openWorkspaceDisabled}
+      newPaneDrop={props.newPaneDrop}
+    />
+  );
+
+  // The project rail has no avatar column: collapsed hides it (`App` writes the hidden state to
+  // `:root`), and the strip's sidebar control is the way back. It stays mounted, so its folds
+  // and focus survive.
+  if (props.collapsed === true && !projectRailEnabled()) {
     return (
       <RailAvatarColumn
+        create={create("column")}
         avatars={buildRailAvatars(view)}
         stream={view.stream}
         footer={props.footer}
@@ -290,15 +337,61 @@ function WorktreeCardRail(props: AgentRailProps) {
     );
   }
 
+  // Read at render time, never at import (release-switch convention). On, the project-first
+  // rail replaces the create row, the cluster list and the tools row; the usage summary moves
+  // into the new foot, and collapsed hides the rail instead of drawing the avatar column. Rows
+  // and tools call the same callbacks.
+  if (projectRailEnabled()) {
+    return (
+      <nav class="asr-rail asr-rail--mounted" aria-label="Agents" onKeyDown={onProjectRailKeyDown}>
+        <ProjectRailControls
+          stream={view.stream}
+          actions={props.cardActions}
+          onOpenBoard={props.legacy.onOpenWorkspace}
+          disabled={props.legacy.openWorkspaceDisabled}
+          attention={
+            // The flush stage carries the pill on its bar instead (LAY-3, `StageAttentionPill`).
+            stageAttentionPillEnabled() ? undefined : (
+              <ProjectRailAttentionPill
+                view={view}
+                onFocusPane={props.onFocusPane}
+                onSelectTab={props.onSelectTab}
+              />
+            )
+          }
+        />
+        <div class="asr-rail__list">
+          <ProjectRail
+            view={view}
+            {...withPaneFlash(props)}
+            onClosePane={props.onClosePane}
+            onCloseTab={props.onCloseTab}
+            onRenameTab={props.onRenameTab}
+            cardActions={props.cardActions}
+            remembered={props.remembered}
+            onCloseProject={props.onCloseProject}
+            onRemoveWorkspace={props.onRemoveWorkspace}
+            onOpenBoard={props.legacy.onOpenWorkspace}
+            agentDisabled={props.legacy.openWorkspaceDisabled}
+          />
+        </div>
+        {props.tools === undefined ? (
+          <>
+            {props.footer}
+            {props.usageSummary}
+          </>
+        ) : (
+          <ProjectRailFooter {...props.tools} usage={props.usageSummary} />
+        )}
+      </nav>
+    );
+  }
+
   return (
     <nav class="asr-rail asr-rail--mounted" aria-label="Agents">
-      <div class="sidebar-launcher">
-        <SidebarNewButton
-          disabled={props.legacy.openWorkspaceDisabled}
-          onOpenWorkspace={props.legacy.onOpenWorkspace}
-          newPaneDrop={props.newPaneDrop}
-        />
-      </div>
+      {/* DL-27.14 (amended 2026-10-08): the create row stands above the
+          scrolling list, always visible. */}
+      {create("row")}
       {/* The scrolling half: the rows. The footer and the banner below stay
           pinned to the bottom of the column, which is the split `.wsbar__list`
           drew before this rail replaced it. */}
@@ -517,28 +610,5 @@ function WorktreeCardRail(props: AgentRailProps) {
 }
 
 export function AgentRail(props: AgentRailProps) {
-  if (isTauriHost()) {
-    return (
-      <RepositoryRail
-        header={
-          <div class="sidebar-launcher">
-            <SidebarNewButton
-              disabled={props.legacy.openWorkspaceDisabled}
-              onOpenWorkspace={props.legacy.onOpenWorkspace}
-              newPaneDrop={props.newPaneDrop}
-            />
-          </div>
-        }
-        onSelectTab={props.onSelectTab}
-        onCloseTab={props.onCloseTab}
-        onOpenWorkspace={props.legacy.onOpenWorkspace}
-        openWorkspaceDisabled={props.legacy.openWorkspaceDisabled}
-        onFocusAttention={props.legacy.onFocusAttention}
-        onResumeWorktree={props.legacy.onResumeWorktree}
-        showAgentPresence={false}
-        fileController={props.fileController}
-      />
-    );
-  }
   return <WorktreeCardRail {...props} />;
 }

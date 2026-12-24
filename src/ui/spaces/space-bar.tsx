@@ -1,8 +1,9 @@
-import { CaretRight } from "@phosphor-icons/react";
+import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
 import { Fragment } from "preact";
 import { createPortal } from "preact/compat";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { CHROME_ICON, DeckIcon } from "../controls/deck-icon";
+import { DeckIcon, GLYPH_INLINE } from "../controls/deck-icon";
+import { shellStageEnabled } from "../shell-stage";
 import { useStageOverlayFlag, useSurfacePlacement } from "../worktree-card-menus";
 import {
   needsTone,
@@ -12,6 +13,7 @@ import {
   spaceLabel,
   type Space,
 } from "./space-model";
+import { isContextMenuKey } from "../context-menu-key";
 import { useEdgeNeeds } from "./space-edge";
 import { SpaceRenameField } from "./space-rename-field";
 
@@ -40,6 +42,8 @@ export interface SpaceBarProps {
   readonly onMenu: (space: Space, trigger: HTMLElement, x: number, y: number) => void;
   /** Name the space, or clear its name with `null`. */
   readonly onRename: (space: Space, name: string | null) => void;
+  /** Draw the breadcrumb alone, with no mark row (owner, 2026-10-09). */
+  readonly hideMarks?: boolean;
 }
 
 interface Hover {
@@ -62,15 +66,21 @@ function crumbsBefore(space: Space): readonly Crumb[] {
   return space.branch === null ? [project] : [project, { part: "branch", text: space.branch }];
 }
 
+/** An unnamed space of a lone folder reads as its project; the name would print it twice. */
+function repeatsProject(space: Space): boolean {
+  return spaceLabel(space) === space.groupLabel;
+}
+
 /** The last crumb, dropped when it would only repeat the space's name. */
 function sessionCrumb(space: Space): string | null {
   return space.session === spaceLabel(space) ? null : space.session;
 }
 
-function Separator() {
+/** The flush stage draws the mock's plain slash; the shipped bar keeps its caret icon. */
+function Separator({ flush }: { readonly flush: boolean }) {
   return (
     <span class="space-bar__sep" aria-hidden="true">
-      <DeckIcon icon={CaretRight} size={CHROME_ICON} />
+      {flush ? "/" : <DeckIcon icon={ArrowRight01Icon} size={GLYPH_INLINE} />}
     </span>
   );
 }
@@ -126,7 +136,15 @@ function useHoverCard(): {
   };
 }
 
-export function SpaceBar({ spaces, menuKey, onGo, onMenu, onRename }: SpaceBarProps) {
+export function SpaceBar({
+  spaces,
+  menuKey,
+  onGo,
+  onMenu,
+  onRename,
+  hideMarks = false,
+}: SpaceBarProps) {
+  const flush = shellStageEnabled();
   const row = useRef<HTMLDivElement>(null);
   const card = useHoverCard();
   /** Owner key of the space whose name is being edited, if any. */
@@ -170,6 +188,8 @@ export function SpaceBar({ spaces, menuKey, onGo, onMenu, onRename }: SpaceBarPr
       <span class="space-bar__name">
         {spaces.map((space) => {
           const editing = space.current && editingKey === space.key;
+          const crumbs = crumbsBefore(space);
+          const showName = editing || !repeatsProject(space);
           return (
             <span
               key={space.key}
@@ -179,32 +199,34 @@ export function SpaceBar({ spaces, menuKey, onGo, onMenu, onRename }: SpaceBarPr
               aria-hidden={space.current ? undefined : "true"}
               onDblClick={space.current ? () => setEditingKey(space.key) : undefined}
             >
-              {crumbsBefore(space).map((crumb) => (
+              {crumbs.map((crumb, at) => (
                 <Fragment key={crumb.part}>
                   <span class="space-bar__part" data-part={crumb.part}>
                     {crumb.text}
                   </span>
-                  <Separator />
+                  {(showName || at < crumbs.length - 1) && <Separator flush={flush} />}
                 </Fragment>
               ))}
-              <span class="space-bar__space">
-                <span class="space-bar__label">{spaceLabel(space)}</span>
-                {editing && (
-                  <SpaceRenameField
-                    class="space-bar__rename"
-                    initial={space.name ?? ""}
-                    placeholder={spaceAddress(space)}
-                    onCommit={(name) => {
-                      setEditingKey(null);
-                      onRename(space, name);
-                    }}
-                    onCancel={() => setEditingKey(null)}
-                  />
-                )}
-              </span>
-              {sessionCrumb(space) !== null && (
+              {showName && (
+                <span class="space-bar__space">
+                  <span class="space-bar__label">{spaceLabel(space)}</span>
+                  {editing && (
+                    <SpaceRenameField
+                      class="space-bar__rename"
+                      initial={space.name ?? ""}
+                      placeholder={spaceAddress(space)}
+                      onCommit={(name) => {
+                        setEditingKey(null);
+                        onRename(space, name);
+                      }}
+                      onCancel={() => setEditingKey(null)}
+                    />
+                  )}
+                </span>
+              )}
+              {!flush && sessionCrumb(space) !== null && (
                 <>
-                  <Separator />
+                  <Separator flush={flush} />
                   <span class="space-bar__part" data-part="session">
                     {sessionCrumb(space)}
                   </span>
@@ -214,96 +236,100 @@ export function SpaceBar({ spaces, menuKey, onGo, onMenu, onRename }: SpaceBarPr
           );
         })}
       </span>
-      <div class="space-bar__scroll">
-        <div
-          ref={row}
-          class="space-bar__marks"
-          role="tablist"
-          aria-label="Spaces"
-          onScroll={card.hide}
-        >
-          {runsByGroup(spaces).map((run) => (
-            <span
-              key={run[0].key}
-              class="space-bar__run"
-              role="group"
-              aria-label={run[0].groupLabel}
-              data-current={run.some((space) => space.current)}
-            >
-              {run.map((space) => (
-                <button
-                  type="button"
-                  key={space.key}
-                  role="tab"
-                  class="space-mark"
-                  data-space-key={space.key}
-                  aria-selected={space.current}
-                  aria-label={`${spaceLabel(space)} · ${spaceCounts(space)}`}
-                  aria-describedby={
-                    hovered?.key === space.key ? `space-card-${space.key}` : undefined
-                  }
-                  aria-haspopup="menu"
-                  aria-expanded={menuKey === space.key}
-                  data-needs={needsTone(space) ?? undefined}
-                  onMouseEnter={(event) => card.show(space.key, event.currentTarget, CARD_OPEN_MS)}
-                  onMouseLeave={() => {
-                    // A press released off the mark never fires `pointerup` here.
-                    pressing.current = false;
-                    card.hide();
-                  }}
-                  onPointerDown={() => {
-                    pressing.current = true;
-                  }}
-                  onPointerUp={() => {
-                    pressing.current = false;
-                  }}
-                  onPointerCancel={() => {
-                    // A touch press that became a scroll of the row ends here.
-                    pressing.current = false;
-                  }}
-                  onFocus={(event) => {
-                    if (!pressing.current) card.show(space.key, event.currentTarget, 0);
-                  }}
-                  onBlur={card.hide}
-                  onClick={() => {
-                    card.hide();
-                    onGo(space);
-                  }}
-                  onContextMenu={(event) => {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    card.hide();
-                    onMenu(space, event.currentTarget, event.clientX, event.clientY);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+      {!hideMarks && (
+        <div class="space-bar__scroll">
+          <div
+            ref={row}
+            class="space-bar__marks"
+            role="tablist"
+            aria-label="Spaces"
+            onScroll={card.hide}
+          >
+            {runsByGroup(spaces).map((run) => (
+              <span
+                key={run[0].key}
+                class="space-bar__run"
+                role="group"
+                aria-label={run[0].groupLabel}
+                data-current={run.some((space) => space.current)}
+              >
+                {run.map((space) => (
+                  <button
+                    type="button"
+                    key={space.key}
+                    role="tab"
+                    class="space-mark"
+                    data-space-key={space.key}
+                    aria-selected={space.current}
+                    aria-label={`${spaceLabel(space)} · ${spaceCounts(space)}`}
+                    aria-describedby={
+                      hovered?.key === space.key ? `space-card-${space.key}` : undefined
+                    }
+                    aria-haspopup="menu"
+                    aria-expanded={menuKey === space.key}
+                    data-needs={needsTone(space) ?? undefined}
+                    onMouseEnter={(event) =>
+                      card.show(space.key, event.currentTarget, CARD_OPEN_MS)
+                    }
+                    onMouseLeave={() => {
+                      // A press released off the mark never fires `pointerup` here.
+                      pressing.current = false;
+                      card.hide();
+                    }}
+                    onPointerDown={() => {
+                      pressing.current = true;
+                    }}
+                    onPointerUp={() => {
+                      pressing.current = false;
+                    }}
+                    onPointerCancel={() => {
+                      // A touch press that became a scroll of the row ends here.
+                      pressing.current = false;
+                    }}
+                    onFocus={(event) => {
+                      if (!pressing.current) card.show(space.key, event.currentTarget, 0);
+                    }}
+                    onBlur={card.hide}
+                    onClick={() => {
+                      card.hide();
+                      onGo(space);
+                    }}
+                    onContextMenu={(event) => {
                       event.preventDefault();
                       event.stopPropagation();
                       card.hide();
-                      const rect = event.currentTarget.getBoundingClientRect();
-                      onMenu(space, event.currentTarget, rect.left, rect.bottom);
-                    }
-                  }}
-                >
-                  <span class="space-mark__pill" aria-hidden="true" />
-                </button>
-              ))}
-            </span>
-          ))}
+                      onMenu(space, event.currentTarget, event.clientX, event.clientY);
+                    }}
+                    onKeyDown={(event) => {
+                      if (isContextMenuKey(event)) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        card.hide();
+                        const rect = event.currentTarget.getBoundingClientRect();
+                        onMenu(space, event.currentTarget, rect.left, rect.bottom);
+                      }
+                    }}
+                  >
+                    <span class="space-mark__pill" aria-hidden="true" />
+                  </button>
+                ))}
+              </span>
+            ))}
+          </div>
+          {(["left", "right"] as const).map(
+            (side) =>
+              edge[side] !== null && (
+                <span
+                  key={side}
+                  class="space-bar__edge"
+                  data-side={side}
+                  role="img"
+                  aria-label="A hidden space needs you"
+                />
+              ),
+          )}
         </div>
-        {(["left", "right"] as const).map(
-          (side) =>
-            edge[side] !== null && (
-              <span
-                key={side}
-                class="space-bar__edge"
-                data-side={side}
-                role="img"
-                aria-label="A hidden space needs you"
-              />
-            ),
-        )}
-      </div>
+      )}
       {hovered !== undefined && card.hover !== null && (
         <SpaceCard space={hovered} rect={card.hover.rect} />
       )}

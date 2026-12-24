@@ -11,6 +11,7 @@
  * empty, so adding an action to the registry without placing it fails a test
  * instead of shipping a row under a meaningless heading.
  */
+import { isRegisteredActionAvailable } from "../../terminal/action-availability";
 import {
   ACTION_REGISTRY,
   type ActionDefinition,
@@ -94,12 +95,17 @@ const PLACEMENT: Readonly<Record<string, ShortcutGroupId>> = {
   "zoom-in": "display",
   "zoom-out": "display",
   "zoom-reset": "display",
+  "gui-zoom-in": "display",
+  "gui-zoom-out": "display",
+  "gui-zoom-reset": "display",
 
   // "files", not "app": it changes how the open DOCUMENT draws, which is the
   // same subject as Save (design 2026-08-23 §4).
   "toggle-markdown-view": "files",
 
   "toggle-settings": "app",
+  "clone-repository": "app",
+  "open-folder": "app",
   "toggle-prompts": "app",
   // "app", not "panes": the panel is a surface of the window like Settings and
   // the Prompt Board, not something that acts on the focused pane.
@@ -112,21 +118,22 @@ const PLACEMENT: Readonly<Record<string, ShortcutGroupId>> = {
   "toggle-sidebar": "app",
   "toggle-sessions": "app",
   "toggle-usage": "app",
+  "open-usage": "app",
   "focus-next-attention": "app",
 };
 
 /**
  * Registry actions that get NO row, because no keyboard chord could run them.
  *
- * `check-for-updates` and `open-release-notes` are handled by `app.tsx`'s
- * `menu:action` listener via `isUpdateMenuAction`, not by `dispatchAction`'s
+ * `check-for-updates`, `open-release-notes` and `send-feedback` are handled by
+ * `app.tsx`'s `menu:action` listener before `isShortcutAction`, not by `dispatchAction`'s
  * command table — so a chord matched by `handleShortcut` reaches
  * `dispatchAction` and falls off the end as a silent no-op. Offering an
  * editable pill for them meant the row could display ⌘⇧U while ⌘⇧U did
  * nothing, forever.
  *
- * Removing the row loses nothing: both are still on the macOS App menu, and
- * both have their own button in the Settings about section.
+ * Removing the row loses nothing: all three are still on the macOS App menu,
+ * and each has its own button in the Settings about section.
  *
  * `shortcut-groups.test.ts` asserts this set is exactly the registry actions
  * `DISPATCHABLE_ACTIONS` does not contain, so an action that becomes
@@ -135,6 +142,7 @@ const PLACEMENT: Readonly<Record<string, ShortcutGroupId>> = {
 export const NOT_REBINDABLE: ReadonlySet<string> = new Set([
   "check-for-updates",
   "open-release-notes",
+  "send-feedback",
 ]);
 
 /**
@@ -172,7 +180,7 @@ export function shortcutGroups(): readonly ShortcutGroup[] {
     byGroup.set(group.id, []);
   }
   for (const action of ACTION_REGISTRY as readonly ActionDefinition[]) {
-    if (NOT_REBINDABLE.has(action.id)) {
+    if (NOT_REBINDABLE.has(action.id) || !isRegisteredActionAvailable(action.id)) {
       continue;
     }
     const target = PLACEMENT[action.id] ?? "other";

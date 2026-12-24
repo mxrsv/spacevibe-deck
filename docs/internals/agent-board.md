@@ -2,8 +2,9 @@
 
 > For maintainers. Using Deck? See [docs/user/](../user/).
 
-> **Retired 2026-09-28.** [Mission Control](mission-control.md) took the Board's chord, menu
-> item and toolbar button. This page describes code that still builds behind
+> **Retired 2026-09-28.** [Mission Control](mission-control.md) took the Board's chord and
+> menu item; the toolbar button it also took has been hidden since 2026-10-04 (a constant in
+> [`deck-toolbar.tsx`](../../src/ui/toolbar/deck-toolbar.tsx)). This page describes code that still builds behind
 > `AGENT_BOARD_RETIRED` and is what a revert of that switch brings back; nothing on screen
 > raises the Board while it is on.
 
@@ -28,8 +29,9 @@ they last said, because only the layout differs.
   `view`, every effect leaves through `actions`. That is what lets the gallery mount the real
   component over a fixture.
 - `AgentBoardNav` (a STATUS/PROJECTS column) and `AgentBoardPanel` (a detail column quoting
-  the selected pane) still build and keep their suites, but nothing mounts them, so
-  `view.selected` stays null. This is the theme-gallery retirement pattern, not dead code.
+  the selected pane) still build and keep their suites, but nothing mounts them. A card press
+  still records the selection in the store; only these two unmounted columns would read it.
+  This is the retirement pattern the live switches use, not dead code.
 
 ## Seams it took
 
@@ -75,14 +77,3 @@ A card's composer places text in the pane; whether it presses Enter is a separat
   `hasRun` input — so pressing Enter there would answer a security prompt on the user's
   behalf. A pane that has never run a turn can only be pasted into, and the card says so.
 - Facts Deck cannot know are drawn as absent, never invented.
-
-## Host scope
-
-`hostHasAgentBoard` gates the **keystroke only**. The menu path never asks it,
-`menu_registry.rs` carries View ▸ Agent Board, and the surface mounts on
-`agentBoardSurfaceActive` with no host gate — so on Tauri that menu item opens a Board with
-no tails and no worktree grouping. `toggle-browser` has the identical exposure, which is why
-this is recorded as the repository's existing posture rather than a guard this page claims.
-
-`agentBoardOpen` is a `WindowRecord` field and `taskPrompt` a `SessionPane` field, so the chip
-and its draft survive quit and relaunch. See [session-restore.md](session-restore.md).

@@ -1,20 +1,22 @@
 export const messages = {
   en: {
     navProduct: "Deck",
+    navDocs: "Docs",
     navChangelog: "Changelog",
-    navDiscord: "Discord",
     navGithub: "GitHub",
-    releaseLabel: "Deck 2.6.0",
-    agentStripTail: "or any binary on your $PATH",
-    headlineLead: "Run the grid.",
-    headlineTail: "Keep every agent in sight.",
-    subhead:
-      "SpaceVibe Deck is a desktop terminal built to launch, watch, and steer AI coding agents in parallel.",
+    navDownload: "Download",
+    headline: "Keep every agent in sight.",
     seeFeatures: "See how it works",
     installMac: "Install for macOS",
     installWin: "Install for Windows",
     secondaryCta: "View on GitHub",
     downloadCountUnit: "downloads",
+    statBandLabel: "Deck in numbers",
+    statAgentsUnit: "agent CLIs, built in",
+    statFreeUnit: "free, MIT licensed",
+    chapterWatch: "Watch.",
+    chapterLaunch: "Launch.",
+    chapterKeep: "Keep.",
     changelogBack: "Back to Deck",
     changelogTitle: "Changelog",
     changelogIntro:
@@ -26,15 +28,22 @@ export const messages = {
     changelogPreview: "Preview",
     changelogNoNotes: "No release notes were published.",
     changelogViewRelease: "View release",
+    docsTitle: "Docs",
+    docsIntro:
+      "Install Deck, launch your agents, and find your way around panes, files, shortcuts and settings. These guides live beside the app's source and go live with every change to them.",
+    docsNavLabel: "Guides",
+    docsFeedbackLead: "Something unclear or out of date?",
+    docsFeedbackLink: "Tell us",
+    docsUntranslated:
+      "This guide changed recently and its translation has not caught up yet, so you are reading the latest English version.",
     localeLabel: "Language",
     navFeedback: "Feedback",
-    heroFeedbackBoard: "Feedback board",
     feedbackTitle: "Feedback",
     feedbackIntro:
-      "Hit a bug, or wish Deck did something new? Tell us. Accepted requests show up on the board and move along as we work on them.",
+      "Hit a bug, or wish Deck did something new? Tell us. Your feedback appears on the board and move along as we work on them.",
     feedbackTitleHint: "At least 3 characters",
     feedbackSentBody:
-      "Saved for review. We will email you when it is approved and when work starts.",
+      "Your feedback and screenshots are now public on the board. Thank you for helping improve Deck.",
     feedbackSendAnother: "Send another",
     feedbackEmptyPending: "Nothing waiting right now.",
     feedbackEmptyReview: "Nothing in progress yet.",
@@ -51,14 +60,15 @@ export const messages = {
     feedbackSubmit: "Send feedback",
     feedbackSending: "Sending…",
     feedbackSent: "Thank you — it is in!",
-    feedbackErrorInvalid: "Check the title (3–120 characters) and the details (up to 2,000).",
+    feedbackErrorInvalid:
+      "Check the title (3–120 characters), details (up to 2,000), and images (up to 3, 5 MB each).",
     feedbackErrorAuth: "Sign in with Google again. Your draft has been kept.",
     feedbackErrorConflict:
       "This draft was already received with different details. Copy your edits before starting another report.",
     feedbackErrorRate: "Too many submissions right now. Try again in a minute.",
     feedbackErrorServer: "Could not send your feedback. Try again later.",
     feedbackNotice:
-      "After approval, your title, details and feedback type are public. Keep personal information out of your report. Your Google email stays private and receives approval and progress updates.",
+      "No sign-in needed. Your title, details and screenshots become public when you send. Keep personal information out of your report.",
     feedbackBoardTitle: "Board",
     feedbackColumnPending: "Pending",
     feedbackColumnReview: "In progress",
@@ -71,51 +81,44 @@ export const messages = {
     feedbackDraftSaved: "Draft saved on this device",
     feedbackDraftRefused: "This browser will not keep a draft. Copy your text before you leave.",
     feedbackBoardSoon: "The board appears once sending opens.",
-    panelRestoreTitle: "Close it. Reopen it. Nothing lost the thread.",
+    demoLoopTitle: "See it in ten seconds.",
+    demoLoopAlt:
+      "Silent looping demo of Deck: the rail marks one of three agents as needing you, ⌘⇧A jumps to its pane, and ⌘E expands it.",
+    panelRestoreTitle: "Close Deck. Reopen it. Pick up where the agents left off.",
     panelRestoreBody:
-      "Deck brings back every tab and pane, then types each agent's own resume command — claude --resume, codex resume, opencode -s. The conversation carries on from where it stopped.",
+      "Press Reopen on the start screen and every tab and pane returns, each agent resuming its own conversation. Scrollback and unsaved edits are not restored.",
     panelRailTitle: "Read the room without opening a single pane.",
     panelRailBody:
-      "Every checkout is a card. Open one and each agent's row carries the last thing it actually said, read straight from its own session log; close it and the agents fold into one strip. The marks say the rest — red failed, yellow waiting on you, three moving bars while it works, quiet gray once it is done, a square once it has ended. Claude Code, Codex and OpenCode today.",
+      "Each agent is a row under its project and branch: what it is working on and the last thing it said. A badge on its logo shows state: red failed, yellow waiting on you, a spinner working, gray done.",
     panelBoardTitle: "Every agent on one board.",
     panelBoardBody:
       "⌘⇧O opens the Agent Board: one card per running agent, across every project and worktree in the window — its state, the last thing it said, how long it has been up. The loudest cards come first, and pressing one takes you straight to that agent's pane.",
     panelWorktreeTitle: "Open an agent straight into a branch.",
     panelWorktreeBody:
-      "⌘T opens New Agent for the checkout you are working in. The worktree and its branch are named at the top, your agents are listed with the command each will type, and Open another project… closes the list. Every card in the rail keeps the same list behind its +.",
-    panelSurfacesTitle: "The terminal is not the only thing on the stage.",
+      "⌘T opens Quick Launch on the checkout you are in. Pick the project and branch, then press an agent to split beside your pane, or + for a new space.",
+    panelSurfacesTitle: "Files, usage and session history sit beside your terminals.",
     panelSurfacesBody:
-      "A file tree, an editor, a browser and a token-usage dashboard share the tab strip with your panes. ⌘⇧B opens the explorer, its first row naming the folder it is rooted at; Markdown opens rendered and ⌘⇧V flips it to source; ⌘S saves, ⌘W closes whatever is in front.",
+      "⌘⇧B opens the Explorer: a file opens beside your terminals, Markdown rendered, ⌘⇧V for source, ⌘S to save. Changes shows what the checkout changed since the last commit.",
     panelUsageTitle: "What the agents cost, read off your own disk.",
     panelUsageBody:
-      "⌘⇧U opens Token usage. It reads the session files Claude Code and Codex already write in ~/.claude and ~/.codex — today, 7 days, 30 days, or all of it, estimated at API prices. No account, no upload.",
+      "⌘⇧U opens Token usage. It reads the session files Claude Code and Codex already write in ~/.claude and ~/.codex — today, 7 days, 30 days, or all of it, estimated at API prices. No account, no upload. Priced at API rates, not your subscription bill.",
     panelCatalogTitle: "Every agent Deck knows, and the command it will type.",
     panelCatalogBody:
-      "Settings → Agents splits the list in two: Installed, counted off your $PATH, and Available to install. Every row prints the command it ships with — claude --dangerously-skip-permissions, opencode bare — and Enabled/Disabled is what takes one out of the ⌘T list.",
+      "Settings → Agents lists every agent Deck can run, Installed (on your PATH) or Available to install, with each command. An on/off switch hides one from the launch lists; a missing one shows Install.",
     downloadMac: "Download for macOS",
     downloadWin: "Download for Windows",
     comingSoon: "coming soon",
-    newBadge: "New",
     winPreviewTag: "preview",
-    winUnsignedNote:
-      "Unsigned build — Windows will show a SmartScreen warning. Choose More info → Run anyway.",
     finaleTitle: "Your shell, intact.",
     proofPtyTitle: "Real PTY, real shell",
     proofPtyBody:
-      "Every pane runs your login shell ($SHELL -l) — PATH, aliases, and dotfiles just work.",
+      "Every pane runs your own shell and loads your login files — PATH, aliases, and dotfiles just work.",
     proofOpenTitle: "Open source, MIT licensed",
     proofOpenBody: "The whole app is on GitHub — read it, build it, fork it, ship a patch.",
     proofLocalTitle: "Your work stays on your machine",
-    proofLocalBody:
-      "Your code, terminals and agent sessions stay local. Deck sends first-party usage analytics — always on, with no opt-out, never code, file paths or prompts — and Settings → Privacy states exactly what is sent.",
-    scSplit: "split",
-    scSplitH: "split down",
-    scTab: "new agent",
-    scExpand: "focus expand",
-    scFind: "find",
-    scClear: "clear",
-    scExplorer: "file explorer",
-    scSessions: "session history",
+    proofLocalNote:
+      "First-party usage analytics are always on, with no opt-out — never code, file paths or prompts.",
+    privacyLink: "What is sent",
     footerTagline: "A desktop terminal for running AI agent CLIs side by side.",
     footerColProduct: "Product",
     footerColProject: "Project",
@@ -131,23 +134,27 @@ export const messages = {
     releaseModalPrimary: "See the release",
     releaseModalDismiss: "Later",
     releaseModalClose: "Close release notice",
+    heroMetaFree: "Free · Open source",
+    heroAgentsTail: "or any CLI on your $PATH",
   },
   vi: {
     navProduct: "Deck",
+    navDocs: "Tài liệu",
     navChangelog: "Changelog",
-    navDiscord: "Discord",
     navGithub: "GitHub",
-    releaseLabel: "Deck 2.6.0",
-    agentStripTail: "hoặc bất kỳ binary nào trong $PATH",
-    headlineLead: "Vận hành cả đội hình.",
-    headlineTail: "Không agent nào rời khỏi tầm mắt.",
-    subhead:
-      "SpaceVibe Deck là terminal desktop để khởi chạy, quan sát và điều phối nhiều AI coding agent song song.",
+    navDownload: "Tải về",
+    headline: "Không agent nào rời khỏi tầm mắt.",
     seeFeatures: "Xem nó chạy thế nào",
     installMac: "Cài đặt cho macOS",
     installWin: "Cài đặt cho Windows",
     secondaryCta: "Xem trên GitHub",
     downloadCountUnit: "downloads",
+    statBandLabel: "Deck qua các con số",
+    statAgentsUnit: "agent CLI có sẵn",
+    statFreeUnit: "miễn phí, giấy phép MIT",
+    chapterWatch: "Theo dõi.",
+    chapterLaunch: "Khởi chạy.",
+    chapterKeep: "Giữ lại.",
     changelogBack: "Về trang Deck",
     changelogTitle: "Thay đổi",
     changelogIntro:
@@ -159,15 +166,22 @@ export const messages = {
     changelogPreview: "Thử nghiệm",
     changelogNoNotes: "Bản phát hành này không có ghi chú.",
     changelogViewRelease: "Xem bản phát hành",
+    docsTitle: "Tài liệu",
+    docsIntro:
+      "Cài Deck, chạy agent rồi làm quen dần với pane, file, phím tắt và phần cài đặt. Các hướng dẫn này nằm ngay cạnh mã nguồn của app, sửa lúc nào là lên trang lúc đó.",
+    docsNavLabel: "Hướng dẫn",
+    docsFeedbackLead: "Có chỗ nào khó hiểu hay đã cũ?",
+    docsFeedbackLink: "Báo cho chúng tôi",
+    docsUntranslated:
+      "Hướng dẫn này vừa được cập nhật và bản tiếng Việt chưa kịp theo, nên bạn đang xem bản tiếng Anh mới nhất.",
     localeLabel: "Ngôn ngữ",
     navFeedback: "Góp ý",
-    heroFeedbackBoard: "Bảng góp ý",
     feedbackTitle: "Góp ý",
     feedbackIntro:
       "Gặp lỗi, hay muốn Deck làm thêm điều gì? Cứ kể cho chúng tôi. Góp ý được duyệt sẽ lên bảng và đi dần qua các cột theo tiến độ.",
     feedbackTitleHint: "Tối thiểu 3 ký tự",
     feedbackSentBody:
-      "Saved for review. We will email you when it is approved and when work starts.",
+      "Your feedback and screenshots are now public on the board. Thank you for helping improve Deck.",
     feedbackSendAnother: "Gửi thêm góp ý",
     feedbackEmptyPending: "Hiện chưa có gì đang chờ.",
     feedbackEmptyReview: "Nothing in progress yet.",
@@ -193,7 +207,7 @@ export const messages = {
     feedbackErrorRate: "Đang có quá nhiều lượt gửi. Thử lại sau một phút.",
     feedbackErrorServer: "Không gửi được góp ý. Thử lại sau nhé.",
     feedbackNotice:
-      "After approval, your title, details and feedback type are public. Keep personal information out of your report. Your Google email stays private and receives approval and progress updates.",
+      "No sign-in needed. Your title, details and screenshots become public when you send. Keep personal information out of your report.",
     feedbackBoardTitle: "Bảng tiến độ",
     feedbackColumnPending: "Đang chờ",
     feedbackColumnReview: "In progress",
@@ -207,6 +221,9 @@ export const messages = {
     feedbackDraftRefused:
       "Trình duyệt này không cho lưu nháp. Hãy chép lại nội dung trước khi rời trang.",
     feedbackBoardSoon: "Bảng sẽ hiện khi mở gửi góp ý.",
+    demoLoopTitle: "Xem nó chạy trong mười giây.",
+    demoLoopAlt:
+      "Video lặp không tiếng về Deck: rail đánh dấu một trong ba agent đang cần bạn, ⌘⇧A nhảy tới pane của nó, ⌘E phóng to pane đó.",
     panelRestoreTitle: "Đóng rồi mở lại. Không mất mạch nào.",
     panelRestoreBody:
       "Deck dựng lại mọi tab và pane, rồi tự gõ đúng lệnh resume của từng agent — claude --resume, codex resume, opencode -s. Cuộc hội thoại chạy tiếp từ chỗ nó dừng.",
@@ -234,27 +251,17 @@ export const messages = {
     // Kept English in both locales (owner, 2026-08-17): the badge is one word
     // that reads the same either way, and "New" beside a Vietnamese CTA is
     // shorter and louder than "Mới".
-    newBadge: "New",
     winPreviewTag: "thử nghiệm",
-    winUnsignedNote:
-      "Bản chưa ký — Windows sẽ hiện cảnh báo SmartScreen. Chọn More info → Run anyway.",
     finaleTitle: "Shell của bạn, nguyên vẹn.",
     proofPtyTitle: "PTY thật, shell thật",
     proofPtyBody:
-      "Mỗi pane chạy đúng login shell của bạn ($SHELL -l) — PATH, alias, dotfiles hoạt động y nguyên.",
+      "Mỗi pane chạy đúng shell của bạn và nạp các file login của bạn — PATH, alias, dotfiles hoạt động y nguyên.",
     proofOpenTitle: "Mã nguồn mở, giấy phép MIT",
     proofOpenBody: "Toàn bộ app nằm trên GitHub — đọc, tự build, fork hay gửi patch đều được.",
     proofLocalTitle: "Công việc của bạn ở lại trên máy bạn",
-    proofLocalBody:
-      "Code, terminal và phiên agent đều nằm local. Deck gửi usage analytics first-party — luôn bật, không tắt được, và không bao giờ kèm code, đường dẫn file hay prompt — Settings → Privacy ghi rõ những gì được gửi.",
-    scSplit: "chia dọc",
-    scSplitH: "chia ngang",
-    scTab: "agent mới",
-    scExpand: "focus expand",
-    scFind: "tìm kiếm",
-    scClear: "xoá buffer",
-    scExplorer: "cây file",
-    scSessions: "lịch sử session",
+    proofLocalNote:
+      "Usage analytics first-party luôn bật, không tắt được — không bao giờ kèm code, đường dẫn file hay prompt.",
+    privacyLink: "Những gì được gửi",
     footerTagline: "Terminal desktop để chạy song song nhiều AI agent CLI.",
     footerColProduct: "Sản phẩm",
     footerColProject: "Dự án",

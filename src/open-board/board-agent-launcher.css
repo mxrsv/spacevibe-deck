@@ -6,18 +6,20 @@
   width: min(800px, calc(100% - 48px));
 }
 .nt-agent-launcher {
-  margin-top: 28px;
+  margin-top: 24px;
 }
 .nt-agent-launcher__destination {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 18px;
-  padding: 12px 16px;
-  border-radius: var(--radius-surface);
+  gap: 12px;
+  margin-bottom: 16px;
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius-control);
   background: color-mix(in srgb, var(--chrome-1) 65%, var(--bg));
-  box-shadow: inset 0 0 0 1px var(--hair);
+  box-shadow: inset 0 0 0 1px var(--control-frame);
 }
 /* DL-13.1 / DL-13.3: the folder choice is a popover of single-line rows. */
 .nt-workspace-picker {
@@ -35,8 +37,18 @@
   border-radius: var(--radius-control);
   color: var(--text-primary);
   background: transparent;
-  font: 550 var(--type-body)/1.4 var(--ui-font);
+  font: 600 var(--type-body)/1.4 var(--ui-font);
   cursor: pointer;
+  transition: background var(--duration) var(--ease);
+}
+/* The board's folder bar is a compact control: the trigger fills it and reads at meta size. */
+.nt-agent-launcher__destination .nt-workspace-picker__trigger {
+  padding: 0;
+  font-size: var(--type-meta);
+}
+.nt-workspace-picker__trigger:is(:hover, :focus-visible):not([aria-disabled="true"]) {
+  outline: none;
+  background: var(--state-hover-bg);
 }
 .nt-workspace-picker__trigger > span,
 .nt-workspace-picker__name,
@@ -60,7 +72,7 @@
   width: min(300px, calc(100cqw - 80px));
   max-height: min(360px, 60vh);
   overflow-y: auto;
-  padding: 5px;
+  padding: 4px;
   border-radius: var(--radius-surface);
   background: var(--chrome-2);
   box-shadow: inset 0 0 0 1px var(--seam-raised);
@@ -69,7 +81,7 @@
 .nt-workspace-picker__menu button {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   box-sizing: border-box;
   width: 100%;
   padding: 10px;
@@ -77,7 +89,7 @@
   border-radius: var(--radius-control);
   color: inherit;
   background: transparent;
-  font: 450 var(--type-body)/1.4 var(--ui-font);
+  font: 400 var(--type-body)/1.4 var(--ui-font);
   text-align: left;
   cursor: pointer;
 }
@@ -95,17 +107,12 @@
 }
 .nt-workspace-picker__menu button:hover,
 .nt-workspace-picker__menu button:focus-visible {
+  outline: none;
   background: var(--state-hover-bg);
 }
-.nt-workspace-picker__trigger:focus-visible,
-.nt-workspace-picker__menu button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
+/* A gap between groups, not a rule (CMP-14). */
 .nt-workspace-picker__separator {
-  height: 1px;
-  margin: 5px 8px;
-  background: var(--hair);
+  height: 4px;
 }
 .nt-agent-launcher__hint {
   flex-shrink: 0;
@@ -116,81 +123,66 @@
   font-size: var(--type-body);
   color: var(--text-muted);
 }
-/* DL-13.1 / DL-32.1: secondary actions stay behind one quiet disclosure. */
-.nt-board__more {
-  position: relative;
-  width: fit-content;
-  margin: 14px 0 0 auto;
-  font: 450 var(--type-meta)/1.4 var(--ui-font);
+/* The bars above the agent cards fit a share of the column instead of spanning it. */
+.nt-board--agents .nt-last-session {
+  box-sizing: border-box;
+  width: 60%;
+  min-width: min(100%, 340px);
 }
-.nt-board__more summary {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 0 6px 8px;
-  border-radius: var(--radius-control);
-  color: var(--text-muted);
-  cursor: pointer;
-  list-style: none;
-}
-.nt-board__more summary::-webkit-details-marker {
-  display: none;
-}
-.nt-board__more summary:hover,
-.nt-board__more[open] summary {
-  color: var(--text-primary);
-}
-.nt-board__more summary[aria-disabled="true"] {
-  opacity: 0.5;
-  cursor: default;
-}
-.nt-board__more-actions {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 4px);
-  z-index: 2;
-  display: grid;
-  gap: 2px;
-  width: min(240px, calc(100cqw - 48px));
-  padding: 5px;
-  border-radius: var(--radius-surface);
-  color: var(--text-primary);
-  background: var(--chrome-2);
-  box-shadow: inset 0 0 0 1px var(--seam-raised);
-}
-.nt-board__more-actions button {
+/* The folder bar and the three most-used actions share one row. */
+.nt-agent-launcher__bar {
   display: flex;
   align-items: center;
   gap: 8px;
+  margin-bottom: 16px;
+}
+.nt-agent-launcher__bar > .nt-agent-launcher__destination {
+  flex: 1 1 0;
   min-width: 0;
-  padding: 9px 10px;
+  margin-bottom: 0;
+}
+.nt-agent-launcher__actions {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+/* Compact controls, a step below the agent cards they sit above. */
+.nt-agent-launcher__action {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
   border: 0;
   border-radius: var(--radius-control);
+  color: var(--text-muted);
   background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
+  box-shadow: inset 0 0 0 1px var(--control-frame);
+  font: 400 var(--type-meta)/1 var(--ui-font);
+  white-space: nowrap;
   cursor: pointer;
+  transition: background var(--duration) var(--ease);
 }
-.nt-board__more-actions button:hover:not(:disabled) {
+.nt-agent-launcher__action:is(:hover, :focus-visible):not(:disabled) {
+  outline: none;
+  color: var(--text-primary);
   background: var(--state-hover-bg);
 }
-.nt-board__more summary:focus-visible,
-.nt-board__more-actions button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+.nt-agent-launcher__action:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 /* Recents and the GitHub ask recede below the primary folder/agent choice. */
 .nt-board--agents .board-home__recents {
   width: 100%;
-  margin-top: 26px;
+  margin-top: 24px;
 }
 .nt-board--agents .board-home__recents-head {
   padding: 0 8px 8px;
   color: var(--text-muted);
 }
 .nt-board--agents .board-home__star {
-  padding: 4px 8px;
+  padding: 0 8px;
   border: 0;
   background: transparent;
   box-shadow: none;
@@ -201,11 +193,13 @@
 .nt-board--agents .board-home__star-mark {
   color: inherit;
 }
-.nt-board--agents .board-home__star:hover:not(:disabled) {
+.nt-board--agents .board-home__star:is(:hover, :focus-visible):not(:disabled) {
+  outline: none;
   background: transparent;
   color: var(--text-muted);
 }
-.nt-board--agents .board-home__star:hover .board-home__star-text {
+.nt-board--agents .board-home__star:is(:hover, :focus-visible) .board-home__star-text {
+  outline: none;
   text-decoration: underline;
 }
 .nt-board--folder-over .nt-agent-launcher__destination {
@@ -227,7 +221,21 @@
   background: var(--chrome-2);
   pointer-events: none;
 }
+@container (max-width: 760px) {
+  .nt-agent-launcher__action > span {
+    display: none;
+  }
+  .nt-agent-launcher__action {
+    padding: 0 8px;
+  }
+}
 @container (max-width: 440px) {
+  .nt-agent-launcher__bar {
+    flex-direction: column;
+  }
+  .nt-agent-launcher__actions {
+    flex-wrap: wrap;
+  }
   .nt-agent-launcher__destination {
     align-items: flex-start;
     flex-direction: column;
@@ -235,7 +243,7 @@
   }
   .nt-board--agents .board-home__recents .row__meta {
     flex-wrap: wrap;
-    gap: 3px 8px;
+    gap: var(--space-4) var(--space-8);
   }
   .nt-board--agents .board-home__recents .row__path {
     flex-basis: 100%;

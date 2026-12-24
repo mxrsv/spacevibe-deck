@@ -26,7 +26,6 @@ import {
   activeStripIndex,
   activeWorkspace,
   closeFileSurface,
-  clearExplorerStatus,
   closeWorkspaceSurface,
   collapseAllDirectories,
   documentFor,
@@ -38,10 +37,10 @@ import {
   requestReveal,
   requestTreeFocus,
   setExplorerStatus,
+  setIgnored,
   setListing,
   setListingError,
   setRootExpanded,
-  setShowHidden,
   surfaceFor,
   stripFileTabs,
   toggleDirectory,
@@ -53,7 +52,8 @@ import {
 import { isMarkdownPath } from "./markdown-policy";
 import { createPushingDirtyRegistry } from "./dirty-registry";
 import { defaultFileClient, type EntryKind, type FileClient } from "./file-client";
-import { isHidden } from "./file-tree";
+import { showCreatedEntry } from "./created-entry-filters";
+import { listingVerdict } from "./listing-ignore";
 import { createTreeRefresh } from "./tree-refresh";
 
 /**
@@ -84,8 +84,14 @@ export interface FileSurfaceController extends SurfaceStrip {
     keep: boolean,
     position?: { readonly line: number; readonly column: number },
   ): Promise<void>;
+  /**
+   * Open a file's tab without bringing it to the stage: no `beforeActivate`, no editor focus.
+   * The dock's Changes view uses it, so pressing a path adds a preview tab and the diffs stay
+   * on screen until the user picks that tab.
+   */
+  openFileInBackground(workspacePath: string, path: string, keep: boolean): Promise<void>;
   /** Bring an already-open file tab to the stage. */
-  activateFile(workspacePath: string, path: string): void;
+  activateFile(workspacePath: string, path: string, focus?: boolean): void;
   /** Expand or collapse a directory, loading its listing on demand. */
   toggleDirectory(workspacePath: string, directory: string): void;
   /**
@@ -231,7 +237,18 @@ export function createFileSurfaceController(deps: FileSurfaceDeps = {}): FileSur
       if (disposed || listingGenerations.get(key) !== forGeneration) {
         return;
       }
-      setListing(workspacePath, directory, entries);
+      // IGN15: the listing and git's verdict land in one write. A verdict
+      // past the budget is applied later, while this listing is still current.
+      const verdict = await listingVerdict(client, workspacePath, directory, entries, (late) => {
+        if (!disposed && listingGenerations.get(key) === forGeneration) {
+          setIgnored(workspacePath, directory, late);
+          refreshWatch();
+        }
+      });
+      if (disposed || listingGenerations.get(key) !== forGeneration) {
+        return;
+      }
+      setListing(workspacePath, directory, entries, verdict);
       refreshWatch();
     } catch (error: unknown) {
       if (disposed || listingGenerations.get(key) !== forGeneration) {
@@ -369,6 +386,16 @@ export function createFileSurfaceController(deps: FileSurfaceDeps = {}): FileSur
     }
   }
 
+  /** The tab and its document, without the stage: what both opens share. */
+  async function openTab(workspacePath: string, path: string, keep: boolean): Promise<void> {
+    const isNew = openFileTab(workspacePath, path, { keep });
+    notify();
+    refreshWatch();
+    if (isNew) {
+      await readDocument(workspacePath, path);
+    }
+  }
+
   async function closePath(workspacePath: string, path: string): Promise<void> {
     const document = documentFor(path);
     if (document?.dirty === true && !(await confirmDiscard([path]))) {
@@ -426,21 +453,18 @@ export function createFileSurfaceController(deps: FileSurfaceDeps = {}): FileSur
         requestReveal(path, position.line, position.column);
       }
       deps.beforeActivate?.();
-      const isNew = openFileTab(workspacePath, path, { keep });
-      notify();
-      refreshWatch();
-      if (isNew) {
-        await readDocument(workspacePath, path);
-      }
-      if (deps.canFocus?.() !== false) focusEditor?.();
+      await openTab(workspacePath, path, keep);
+      if (activeFileTab.value === path && deps.canFocus?.() !== false) focusEditor?.();
     },
 
-    activateFile(workspacePath, path) {
+    openFileInBackground: openTab,
+
+    activateFile(workspacePath, path, focus = true) {
       deps.beforeActivate?.();
       activateFileTab(workspacePath, path);
       notify();
       refreshWatch();
-      if (deps.canFocus?.() !== false) focusEditor?.();
+      if (focus && deps.canFocus?.() !== false) focusEditor?.();
       void this.reconcile();
     },
 
@@ -505,16 +529,6 @@ export function createFileSurfaceController(deps: FileSurfaceDeps = {}): FileSur
       if (disposed) {
         return true;
       }
-      // Design §5.3.4: a hidden name under a hidden filter would create
-      // something invisible. Turning the filter on is the honest answer, and
-      // it is said out loud. There is no control to turn it back off — a known
-      // gap, recorded in the spec's §15.
-      if (isHidden(name) && !surfaceFor(workspacePath).showHidden) {
-        setShowHidden(workspacePath, true);
-        setExplorerStatus(workspacePath, `Showing hidden files so ${name} is visible.`, false);
-      } else {
-        clearExplorerStatus();
-      }
       if (parent === workspacePath) {
         if (!surfaceFor(workspacePath).rootExpanded) {
           setRootExpanded(workspacePath, true);
@@ -529,6 +543,7 @@ export function createFileSurfaceController(deps: FileSurfaceDeps = {}): FileSur
       if (disposed) {
         return true;
       }
+      showCreatedEntry(workspacePath, parent, name);
       requestTreeFocus(created);
       refreshWatch();
       if (kind === "file") {
@@ -695,7 +710,7 @@ export function createFileSurfaceController(deps: FileSurfaceDeps = {}): FileSur
     // ---- SurfaceStrip: everything `TabManager` is allowed to know ----
     count: () => stripFileTabs().length,
     total: () => totalFileTabs(),
-    activeIndex: () => activeStripIndex(),
+    activeIndex: () => (deps.canFocus?.() === false ? -1 : activeStripIndex()),
     // The whole of what the merged strip asks a surface for: when it opened.
     // An index nothing occupies reads as `UNSEQUENCED` rather than throwing —
     // `count()` and this are read in separate turns, and a tab can close
@@ -707,7 +722,7 @@ export function createFileSurfaceController(deps: FileSurfaceDeps = {}): FileSur
     // file — `activeFileTab` is the one truth about what is on the stage.
     canToggleView: () => {
       const path = activeFileTab.value;
-      return path !== null && isMarkdownPath(path);
+      return deps.canFocus?.() !== false && path !== null && isMarkdownPath(path);
     },
     toggleView() {
       const path = activeFileTab.value;

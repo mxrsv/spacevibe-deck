@@ -18,6 +18,7 @@ import { useSignal, useSignalEffect } from "@preact/signals";
 import { baseName } from "../../lib/path-name";
 import { settings } from "../../settings/settings-store";
 import { monoFontFallback } from "../../settings/mono-font-fallback";
+import { textFontSize } from "../../settings/gui-zoom";
 import {
   applyMonacoTheme,
   DECK_THEME_ID,
@@ -25,7 +26,7 @@ import {
   loadMonaco,
   type MonacoApi,
 } from "../editor-host";
-import { clearReveal, documentFor, pendingReveal } from "../file-surface-store";
+import { activeFileTab, clearReveal, documentFor, pendingReveal } from "../file-surface-store";
 import { editorSettings, type FileSurfaceController } from "../file-surface-controller";
 import { ExternalChangeBar } from "./external-change-bar";
 
@@ -46,6 +47,9 @@ interface EditorHandle {
   /** True while the component is writing the model, so the change listener
    * does not report Deck's own reload as a user edit. */
   applying: boolean;
+  /** Paths whose document has not been read yet: their next fill is the first
+   * real content, so it must not leave anything on the undo stack. */
+  readonly unread: Set<string>;
 }
 
 export function FileEditor(props: FileEditorProps) {
@@ -110,7 +114,7 @@ export function FileEditor(props: FileEditorProps) {
           scrollbar: { useShadows: false },
           renderLineHighlight: "line",
           fontFamily: `${settings.value.fontFamily}, ${monoFontFallback()}`,
-          fontSize: settings.value.fontSize,
+          fontSize: textFontSize(settings.value),
           tabSize: 2,
           // The file's own ending is restored on save (`applyEol`); the editor
           // works in LF throughout so nothing rewrites endings silently.
@@ -123,6 +127,7 @@ export function FileEditor(props: FileEditorProps) {
           viewStates: new Map(),
           current: null,
           applying: false,
+          unread: new Set(),
         };
         handleRef.current = handle;
         editor.onDidChangeModelContent(() => {
@@ -176,7 +181,7 @@ export function FileEditor(props: FileEditorProps) {
           editor.trigger("deck-menu", command, null);
           return true;
         });
-        editor.focus();
+        if (activeFileTab.value === props.path) editor.focus();
         // Re-runs the model effect now that there is something to attach to.
         ready.value += 1;
       })
@@ -220,9 +225,21 @@ export function FileEditor(props: FileEditorProps) {
       model = monaco.editor.createModel(document.text, languageForPath(props.path) ?? undefined);
       handle.models.set(props.path, model);
     }
+    // Nothing a model holds before its document's first read is the user's: the
+    // empty text of a read still in flight, or a closed document's last text in
+    // a model kept since. Writing over it with an undoable edit put "" on the
+    // undo stack, so ⌘Z emptied a freshly opened file and ⌘S wrote 0 bytes.
+    const firstFill = document.file === null || handle.unread.has(props.path);
+    if (document.file === null) {
+      handle.unread.add(props.path);
+    } else {
+      handle.unread.delete(props.path);
+    }
     handle.applying = true;
     try {
-      if (model.getValue() !== document.text) {
+      if (model.getValue() !== document.text && firstFill) {
+        model.setValue(document.text);
+      } else if (model.getValue() !== document.text) {
         // `pushEditOperations` over the whole range rather than `setValue`:
         // setValue resets the undo stack AND the cursor, and holding both is
         // the point of the clean+changed row (spec §5).
@@ -254,7 +271,7 @@ export function FileEditor(props: FileEditorProps) {
     if (reveal !== null && reveal.path === props.path && document.file !== null) {
       editor.revealLineInCenter(reveal.line);
       editor.setPosition({ lineNumber: reveal.line, column: reveal.column });
-      editor.focus();
+      if (activeFileTab.value === props.path) editor.focus();
       clearReveal(reveal.path);
     }
   }, [props.path, document?.text, document?.file, ready.value, reveal]);
@@ -271,7 +288,7 @@ export function FileEditor(props: FileEditorProps) {
     applyMonacoTheme(handle.monaco, next);
     handle.editor.updateOptions({
       fontFamily: `${next.fontFamily}, ${monoFontFallback()}`,
-      fontSize: next.fontSize,
+      fontSize: textFontSize(next),
     });
   });
 

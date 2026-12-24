@@ -53,8 +53,8 @@
    fallback the quick picker's chips use. */
 .lp-mark {
   flex: 0 0 auto;
-  width: 15px;
-  height: 15px;
+  width: var(--icon-16);
+  height: var(--icon-16);
   object-fit: contain;
 }
 
@@ -106,7 +106,7 @@
      on the same right edge as each row's disclosure (margin 4 + padding 10). A heading
      inset 16 and a control inset 14 is a 2px stagger you see once and cannot
      unsee. */
-  padding: 16px 14px 6px;
+  padding: var(--space-16) var(--space-12) var(--space-6);
 }
 
 /* The first heading follows the section's own title, which already spent the
@@ -119,17 +119,19 @@
   padding-left: 2px;
   font-family: var(--ui-font);
   font-size: var(--type-title);
-  font-weight: 560;
+  font-weight: 600;
   color: var(--text-muted);
 }
 
-/* The count is a fact about the list, not a control: a quiet pill, never a
-   badge that could be mistaken for something to press. */
+/* The count is a fact about the list, not a control: a read-only badge (CMP-6). */
 .lp-head__count {
-  padding: 1px 8px;
-  border-radius: var(--radius-control);
-  background: var(--chrome-2);
-  color: var(--text-faint);
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--muted);
+  color: var(--muted-foreground);
   font-size: var(--type-meta);
 }
 
@@ -155,13 +157,6 @@
   border-radius: var(--radius-control);
 }
 
-/* Between rows, not above the first: the heading already separates the list
-   from what precedes it, and a rule directly under a label reads as an
-   underline. */
-.lp-agent-item + .lp-agent-item {
-  border-top: 1px solid var(--seam-recessed);
-}
-
 /* A disabled agent stays fully legible — it is a choice the user made, not a
    failure — and says so by its toggle, not by being dimmed to unreadable. */
 .lp-agent.is-off .lp-agent__name {
@@ -171,7 +166,7 @@
 .lp-agent__text {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
   min-width: 0;
   flex: 1;
 }
@@ -199,7 +194,7 @@
 
 .lp-agent__disclosure {
   flex: 0 0 auto;
-  padding: 5px;
+  padding: 4px;
 }
 
 .lp-agent-item {
@@ -207,6 +202,7 @@
 }
 
 .lp-agent-details {
+  /* ui-scale: lines the details up with the agent's name after its mark */
   margin: 0 4px 12px 29px;
 }
 
@@ -222,8 +218,8 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 290px);
   align-items: center;
   gap: 16px;
-  padding-top: 9px;
-  padding-bottom: 9px;
+  padding-top: 8px;
+  padding-bottom: 8px;
 }
 
 .lp-agent-details .cfg-row__value {
@@ -261,7 +257,6 @@
 }
 
 .lp-agent-group {
-  border-top: 1px solid var(--seam-recessed);
   margin-top: 12px;
 }
 
@@ -292,8 +287,38 @@
   min-width: 0;
 }
 
+/* The Install / Get control on a missing agent's row or launch tile, shared by
+   every agent list (agent-install-control.tsx). It shrinks and wraps so a
+   failure message never widens the 480px Settings row or a launch tile. */
+.agent-install {
+  display: inline-flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* On a row the control may take at most half the width, so a failure message
+   wraps under the button instead of squeezing the agent's name to a letter. */
+.lp-agent > .agent-install {
+  max-width: 50%;
+  justify-content: flex-end;
+}
+
+.agent-install__get {
+  text-decoration: none;
+}
+
+.agent-install__error {
+  min-width: 0;
+  font-size: var(--type-micro);
+  color: var(--red);
+  overflow-wrap: anywhere;
+}
+
 .lp-install-help {
-  margin: 8px 14px;
+  margin: var(--space-8) var(--space-12);
   color: var(--text-muted);
   font-size: var(--type-meta);
   line-height: 1.45;
@@ -361,13 +386,13 @@
 }
 
 .lp-runtime__error {
-  margin: 5px 0 0;
+  margin: 4px 0 0;
   color: var(--red);
   font-size: var(--type-meta);
 }
 
 .lp-runtime-help {
-  margin: 5px 0 0;
+  margin: 4px 0 0;
   color: var(--text-faint);
   font-size: var(--type-micro);
   line-height: 1.45;
@@ -387,7 +412,8 @@
   cursor: pointer;
 }
 
-.lp-star:hover {
+.lp-star:is(:hover, :focus-visible) {
+  outline: none;
   color: var(--text-muted);
 }
 

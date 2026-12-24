@@ -6,8 +6,8 @@
  * `validateHookRequest` and nothing else decides whether it reaches the
  * tracker. The rules, each with the failure it closes:
  *
- * - **POST to `/hook`, and only that.** Anything else is a 404: the endpoint
- *   has one job and answers no other question about the process.
+ * - **POST to `/hook`, `/hook/codex` or `/hook/opencode`, and only those.** Anything else is
+ *   a 404: the endpoint has one job and answers no other question about the process.
  * - **`X-Deck-Pane` names a LIVE pane** and **`X-Deck-Token` matches that
  *   pane's token** under a constant-time compare. The pane env carries both
  *   (`DECK_PANE_ID`, `DECK_HOOK_TOKEN`); a post that knows neither is not
@@ -29,11 +29,42 @@ import { timingSafeEqual } from "node:crypto";
 
 export const HOOK_PATH = "/hook";
 export const CODEX_HOOK_PATH = "/hook/codex";
+export const OPENCODE_HOOK_PATH = "/hook/opencode";
 export const HOOK_MAX_BODY_BYTES = 64 * 1024;
-/** Codex sends the full prompt on UserPromptSubmit; only bounded metadata is forwarded. */
+/** Only `Stop` forwards stdin; every other Codex event posts a bounded body of its own. */
 export const CODEX_HOOK_MAX_BODY_BYTES = 8 * 1024 * 1024;
 export const HEADER_PANE = "x-deck-pane";
 export const HEADER_TOKEN = "x-deck-token";
+/** The tty of the `codex` process that ran the hook; see `validateHookHead`. */
+export const HEADER_TTY = "x-deck-tty";
+/** A pane id as the `X-Deck-Pane` header and `DECK_PANE_ID` write it: no sign, no leading zero. */
+export const PANE_ID_PATTERN = /^[1-9][0-9]{0,9}$/;
+
+/** The Codex events Deck registers, and the two that are session-scoped and carry no `turn_id`. */
+const CODEX_EVENTS = [
+  "SessionStart",
+  "SessionEnd",
+  "UserPromptSubmit",
+  "PreToolUse",
+  "PostToolUse",
+  "PermissionRequest",
+  "Stop",
+  "Interrupt",
+];
+const CODEX_SESSION_EVENTS = ["SessionStart", "SessionEnd"];
+/**
+ * The seven events Deck's opencode plugin posts (OC1). `Start`/`Stop` are the busy and idle
+ * edges of the pane's root session; `PermissionReplied` ends an ask.
+ */
+const OPENCODE_EVENTS = [
+  "SessionStart",
+  "SessionEnd",
+  "Start",
+  "Stop",
+  "Failed",
+  "PermissionRequest",
+  "PermissionReplied",
+];
 
 const SESSION_ID_SAFE = /^[A-Za-z0-9._-]{1,128}$/;
 /** Event names are CLI identifiers: letters only, bounded. */
@@ -48,7 +79,7 @@ export interface HookRequestHead {
 
 /** What survives validation: the fields the renderer's map reads, and nothing else. */
 export interface HookPost {
-  readonly agent?: "codex";
+  readonly agent?: "codex" | "opencode";
   readonly turnId?: string;
   readonly paneId: number;
   readonly event: string;
@@ -56,15 +87,39 @@ export interface HookPost {
   readonly cwd: string | null;
   /** `last_assistant_message` on `Stop`, first line, capped. */
   readonly message: string | null;
-  /** `notification_type` / matcher on `Notification`, `tool_name` on `PermissionRequest`. */
+  /**
+   * `notification_type` / matcher on `Notification`, `tool_name` on `PermissionRequest`; the
+   * capped error message on opencode's `Failed`.
+   */
   readonly detail: string | null;
+}
+
+export type HookAgent = "claude" | "codex" | "opencode";
+
+/** The agent a request path belongs to; null for a path the endpoint does not serve. */
+export function hookAgentOfUrl(url: string | undefined): HookAgent | null {
+  switch ((url ?? "").split("?")[0]) {
+    case HOOK_PATH:
+      return "claude";
+    case CODEX_HOOK_PATH:
+      return "codex";
+    case OPENCODE_HOOK_PATH:
+      return "opencode";
+    default:
+      return null;
+  }
+}
+
+/** Only a Codex `Stop` forwards stdin; every other agent's post is small. */
+export function hookMaxBodyBytes(agent: HookAgent): number {
+  return agent === "codex" ? CODEX_HOOK_MAX_BODY_BYTES : HOOK_MAX_BODY_BYTES;
 }
 
 export type HookRefusal =
   | { readonly ok: false; readonly status: 404 | 405 | 400 | 403 | 413; readonly reason: string }
   | { readonly ok: true; readonly paneId: number };
 
-function headerValue(headers: HookRequestHead["headers"], name: string): string | undefined {
+export function headerValue(headers: HookRequestHead["headers"], name: string): string | undefined {
   const value = headers[name];
   return Array.isArray(value) ? value[0] : value;
 }
@@ -76,17 +131,17 @@ function headerValue(headers: HookRequestHead["headers"], name: string): string 
 export function validateHookHead(
   head: HookRequestHead,
   tokenFor: (paneId: number) => string | null,
+  ttyFor: (paneId: number) => string | null,
 ): HookRefusal {
-  const url = head.url ?? "";
-  const pathOnly = url.split("?")[0];
-  if (pathOnly !== HOOK_PATH && pathOnly !== CODEX_HOOK_PATH) {
+  const agent = hookAgentOfUrl(head.url);
+  if (agent === null) {
     return { ok: false, status: 404, reason: "unknown path" };
   }
   if (head.method !== "POST") {
     return { ok: false, status: 405, reason: "method" };
   }
   const paneHeader = headerValue(head.headers, HEADER_PANE) ?? "";
-  const paneId = /^[1-9][0-9]{0,9}$/.test(paneHeader) ? Number(paneHeader) : null;
+  const paneId = PANE_ID_PATTERN.test(paneHeader) ? Number(paneHeader) : null;
   if (paneId === null) {
     return { ok: false, status: 400, reason: "pane header" };
   }
@@ -97,12 +152,19 @@ export function validateHookHead(
     // exactly what a probe would want to learn.
     return { ok: false, status: 403, reason: "pane or token" };
   }
+  // Codex 0.162 hosts an interactive session in a shared app-server daemon, and a hook runs with
+  // the HOSTING process's environment, so a daemon started from a pane carries that pane's
+  // token. The script reports the tty of the `codex` process it runs under; a daemon has none
+  // (`??`), and another pane's codex has another tty.
+  if (agent === "codex") {
+    const tty = ttyFor(paneId) ?? "";
+    const offered = headerValue(head.headers, HEADER_TTY)?.trim() ?? "";
+    if (tty === "" || offered !== tty) {
+      return { ok: false, status: 403, reason: "tty" };
+    }
+  }
   const length = headerValue(head.headers, "content-length");
-  if (
-    length !== undefined &&
-    Number(length) >
-      (pathOnly === CODEX_HOOK_PATH ? CODEX_HOOK_MAX_BODY_BYTES : HOOK_MAX_BODY_BYTES)
-  ) {
+  if (length !== undefined && Number(length) > hookMaxBodyBytes(agent)) {
     return { ok: false, status: 413, reason: "body too large" };
   }
   return { ok: true, paneId };
@@ -140,12 +202,9 @@ function optionalText(value: unknown): string | null {
 export function parseHookBody(
   paneId: number,
   body: string,
-  agent: "claude" | "codex" = "claude",
+  agent: HookAgent = "claude",
 ): HookPost | null {
-  if (
-    Buffer.byteLength(body, "utf8") >
-    (agent === "codex" ? CODEX_HOOK_MAX_BODY_BYTES : HOOK_MAX_BODY_BYTES)
-  ) {
+  if (Buffer.byteLength(body, "utf8") > hookMaxBodyBytes(agent)) {
     return null;
   }
   let parsed: unknown;
@@ -169,12 +228,28 @@ export function parseHookBody(
     return null;
   }
   if (agent === "codex") {
-    if (!["SessionStart", "UserPromptSubmit", "Stop", "Interrupt"].includes(event)) return null;
+    if (!CODEX_EVENTS.includes(event)) return null;
+    // SUB1: a top-level `agent_id` means the hook fired inside a subagent. It is dropped here,
+    // before the generation check, so it can neither change the pane's state nor its session.
+    if (typeof node.agent_id === "string" && node.agent_id !== "") return null;
     if (
-      event !== "SessionStart" &&
+      !CODEX_SESSION_EVENTS.includes(event) &&
       (typeof node.turn_id !== "string" || !SESSION_ID_SAFE.test(node.turn_id))
     )
       return null;
+  }
+  if (agent === "opencode") {
+    // The plugin sends the event, the session and, for `Failed`, a message: nothing else is read.
+    if (!OPENCODE_EVENTS.includes(event)) return null;
+    return {
+      agent,
+      paneId,
+      event,
+      sessionId,
+      cwd: null,
+      message: null,
+      detail: event === "Failed" ? optionalText(node.message) : null,
+    };
   }
   const detail =
     optionalText(node.notification_type) ??

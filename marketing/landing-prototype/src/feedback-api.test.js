@@ -59,6 +59,27 @@ describe("durable submission", () => {
     id: "draft-uuid",
     credential: "google-credential",
   };
+  it("accepts public submission receipts and later-state retries", async () => {
+    for (const status of ["pending", "review", "done", "hidden"])
+      await expect(
+        submitFeedback(input, async (url) => {
+          expect(new URL(url).searchParams.get("receipt")).toBe("state");
+          return json({ id: "stored-id", status }, 201);
+        }),
+      ).resolves.toBeUndefined();
+  });
+  it("sends attached images as multipart without forcing a content-type boundary", async () => {
+    const file = new File(["image"], "shot.png", { type: "image/png" });
+    let sent;
+    await submitFeedback({ ...input, images: [file] }, async (_url, init) => {
+      sent = init;
+      return json({ id: "stored-id", status: "private" }, 201);
+    });
+    expect(sent.body).toBeInstanceOf(FormData);
+    expect(sent.headers["content-type"]).toBeUndefined();
+    expect(sent.body.getAll("images")).toHaveLength(1);
+    expect(JSON.parse(sent.body.get("feedback")).id).toBe(input.id);
+  });
   it("sends auth only in the header and accepts a persisted receipt", async () => {
     let sent;
     await submitFeedback(input, async (_url, init) => {

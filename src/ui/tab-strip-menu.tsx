@@ -1,7 +1,9 @@
 import { createPortal } from "preact/compat";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
-import { PushPin, PushPinSlash, X } from "@phosphor-icons/react";
-import { DeckIcon, CHROME_ICON } from "./controls/deck-icon";
+import { Cancel01Icon, Pin02Icon, PinOffIcon } from "@hugeicons/core-free-icons";
+import { DeckIcon, GLYPH_FEATURE } from "./controls/deck-icon";
+import { Kbd } from "./controls/kbd";
+import { shellStageEnabled } from "./shell-stage";
 import {
   useDismiss,
   useStageOverlayFlag,
@@ -24,26 +26,46 @@ interface Props {
   readonly canPin: boolean;
   readonly canCloseOthers: boolean;
   readonly canCloseRight: boolean;
+  /**
+   * The chord that closes this tab, drawn as one badge on Close (RCP-13). Pass it only while the
+   * chord does close this tab: the badge promises the key, and a chord closes the tab on the stage.
+   */
+  readonly closeChord?: string | null;
   readonly onAction: (action: StripMenuAction) => void;
   readonly onClose: () => void;
 }
 
 /** A portalled menu clears the strip's scroll clip and the browser's native
- * stage layer. Reuse Deck's placement, dismissal and row treatment. */
+ * stage layer. Reuse Deck's placement, dismissal and row treatment. The flush stage
+ * (`shellStage`) draws the mock's menu recipe: 240 wide, 32 items, no separator (MPR-4). */
 export function TabStripMenu(props: Props) {
   const { ref, style, placed } = useSurfacePlacement(props.anchor.rect, "below");
   useDismiss(props.onClose, ref, null);
   useStageOverlayFlag();
+  const flush = shellStageEnabled();
   const rows = [
     {
       id: "pin",
       label: props.pinned ? "Unpin" : "Pin",
-      icon: props.pinned ? PushPinSlash : PushPin,
+      icon: props.pinned ? PinOffIcon : Pin02Icon,
       disabled: !props.canPin,
+      chord: null,
     },
-    { id: "close", label: "Close", icon: X, disabled: false },
-    { id: "others", label: "Close Others", icon: X, disabled: !props.canCloseOthers },
-    { id: "right", label: "Close to the Right", icon: X, disabled: !props.canCloseRight },
+    { id: "close", label: "Close", icon: Cancel01Icon, disabled: false, chord: props.closeChord },
+    {
+      id: "others",
+      label: "Close Others",
+      icon: Cancel01Icon,
+      disabled: !props.canCloseOthers,
+      chord: null,
+    },
+    {
+      id: "right",
+      label: "Close to the Right",
+      icon: Cancel01Icon,
+      disabled: !props.canCloseRight,
+      chord: null,
+    },
   ] as const;
 
   const closeRef = useRef(props.onClose);
@@ -71,7 +93,7 @@ export function TabStripMenu(props: Props) {
   return createPortal(
     <div
       ref={ref}
-      class="toolbar-menu tab-strip-menu"
+      class={flush ? "tab-strip-menu tab-strip-menu--flush" : "toolbar-menu tab-strip-menu"}
       role="menu"
       aria-label={`Actions for ${props.label}`}
       style={style}
@@ -98,16 +120,17 @@ export function TabStripMenu(props: Props) {
     >
       {rows.map((row, index) => (
         <div key={row.id} role="none">
-          {index === 1 && <span class="toolbar-menu__sep" role="separator" />}
+          {!flush && index === 1 && <span class="toolbar-menu__sep" role="separator" />}
           <button
             type="button"
             role="menuitem"
-            class="toolbar-menu__row"
+            class={flush ? "tab-strip-menu__row" : "toolbar-menu__row"}
             disabled={row.disabled}
             onClick={() => props.onAction(row.id)}
           >
-            <DeckIcon icon={row.icon} size={CHROME_ICON} />
-            <span class="toolbar-menu__label">{row.label}</span>
+            <DeckIcon icon={row.icon} size={GLYPH_FEATURE} />
+            <span class={flush ? "tab-strip-menu__label" : "toolbar-menu__label"}>{row.label}</span>
+            {flush && row.chord ? <Kbd className="tab-strip-menu__kbd">{row.chord}</Kbd> : null}
           </button>
         </div>
       ))}

@@ -1,31 +1,34 @@
-/* ── Usage screen: full-window shell (usage-screen.tsx, DL-11.1) ───────── */
+/* ── Usage page: the stage-content shell (usage-page.tsx, DL-11.1) ─────── */
 
-/* These are their own rules rather than extra selectors bolted onto the
-   `.settings-screen` block above. The two screens share a shape, not an
-   owner: Settings must stay free to re-tune its 620px measure or its rail
-   without silently re-laying-out a screen it knows nothing about, and this
-   one needs a section area with horizontal padding and no measure clamp,
-   because a table has to be allowed to be wide (DL-15.3). */
+/* Laid over the whole stage, the way Settings lies over the window: only the
+   rail stays uncovered (owner, 2026-10-15). The stage strip, an open dock and
+   a docked diff column all go under it — their breadcrumb and pane controls
+   describe the terminal, not this page. The terminal grid underneath keeps its
+   measured size, so opening and closing costs no pane a resize, and the dock
+   stays mounted with its state; `App` makes it inert while covered.
+   Full-bleed like Settings (DL-20.1): a surface with no edge to meet gets no
+   gutter, radius or seam. */
 
 .usage-screen {
   position: absolute;
-  /* Full-bleed over the stage: the surface meets the sidebar's hairline and
-     the toolbar's, so it reads as one block with the chrome. */
   inset: 0;
-  background: var(--chrome-2);
   display: flex;
-  flex-direction: column;
-  /* The same layer as the Settings screen. Safe because the two are mutually
-     exclusive — opening one closes the other — so they never stack. Above
-     the Open board (30), below a modal draft (40). */
-  z-index: 35;
-  /* A full-window surface fades and settles; it does not slide in from an
-     edge it no longer has (DL-1.2 — transform/opacity only, under 300ms). */
+  min-width: 0;
+  min-height: 0;
+  /* The stage's own background: the rail keeps a colour of its own, every
+     other surface shares one (owner, 2026-10-15). */
+  background: var(--bg);
+  /* `.stage__surface`'s layer, for its reason: terminal chrome inside
+     `.stage__tabs` carries z-indexes of its own and would paint through. Below
+     the open board (30), Settings (35), the modal tier (40). */
+  z-index: 20;
+  /* The page fades and settles; it does not slide from an edge (DL-1.2 —
+     transform/opacity only, under 300ms). */
   opacity: 0;
   transform: translateY(4px);
   pointer-events: none;
-  /* visibility (not just opacity) takes the closed screen's controls out of
-     the tab order, matching aria-hidden. Delayed so the fade-out still plays. */
+  /* visibility takes the closed page's controls out of the tab order,
+     matching aria-hidden. Delayed so the fade-out still plays. */
   visibility: hidden;
   transition:
     transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
@@ -44,26 +47,85 @@
     visibility 0s;
 }
 
+.usage-screen__card {
+  flex: 1;
+  max-width: 1050px;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .usage-screen__head {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 12px 16px;
+  gap: 12px;
+  padding: 8px 16px;
   flex-shrink: 0;
-  border-bottom: 1px solid var(--hair);
 }
 
-.usage-screen__path {
-  margin: 0;
+/* In the sidebar layout the head stands where the stage strip was, so it takes
+   that row's obligations, as `.settings-screen__head` does: at least the row's
+   height, a drag surface with its controls opted out, and the macOS lights'
+   footprint once the rail no longer covers it (02-shell, 04e). In the top-tab
+   layout the tab bar is still the frame row above, and none of this applies. */
+.stage--strip .usage-screen__head {
+  min-height: var(--frame-h);
+  box-sizing: border-box;
+  -webkit-app-region: drag;
+}
+
+.stage--strip .usage-screen__head button {
+  -webkit-app-region: no-drag;
+}
+
+[data-sidebar-collapsed="true"] .stage--strip .usage-screen__head {
+  padding-left: calc(var(--frame-lights-w) + 16px);
+}
+
+[data-sidebar-collapsed="column"] .stage--strip .usage-screen__head {
+  padding-left: calc(max(0px, var(--frame-lights-w) - var(--sidebar-w)) + 16px);
+}
+
+/* Back, not a close X: leaving is going back to the work (same word and shape
+   as `.settings-screen__back`; its own rule so Settings can re-tune freely). */
+.usage-screen__back {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px 0 6px;
+  border: 1px solid var(--control-frame);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-muted);
   font-family: var(--ui-font);
   font-size: var(--type-body);
-  font-weight: 400;
+  cursor: pointer;
+  /* DL-21.5: state changes ride the shared motion pair. */
+  transition:
+    background var(--duration) var(--ease),
+    border-color var(--duration) var(--ease),
+    color var(--duration) var(--ease);
+}
+
+.usage-screen__back:hover,
+.usage-screen__back:focus-visible {
+  outline: none;
+  background: var(--state-hover-bg);
+  border-color: var(--control-frame-hover);
   color: var(--text-primary);
 }
 
-.usage-screen__path b {
-  color: var(--accent);
+.usage-screen__title {
+  margin: 0;
+  font-family: var(--ui-font);
+  font-size: var(--type-body);
   font-weight: 600;
+  color: var(--text-primary);
 }
 
 /* The scope of the numbers, stated beside the title: one OS user's history
@@ -73,11 +135,6 @@
   font-family: var(--ui-font);
   font-size: var(--type-micro);
   color: var(--text-faint);
-}
-
-/* Same close control as the settings screen — see `.settings-screen__esc`. */
-.usage-screen__esc {
-  margin-left: auto;
 }
 
 /* One column: there is a single view, so no rail (2026-09-26). The view
@@ -97,7 +154,7 @@
   overflow-y: auto;
   /* Horizontal padding here, unlike the settings section: a config row brings
      its own 14px, a table does not. */
-  padding: 6px 16px 16px;
+  padding: 12px 16px 16px;
 }
 
 /* The section's scrollbar is the app-wide one (`01-tokens.css`, 2026-08-17). */
@@ -110,10 +167,9 @@
 .usage-status {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 14px;
-  padding: 7px 16px;
+  gap: 4px 12px;
+  padding: 6px 16px;
   flex-shrink: 0;
-  border-bottom: 1px solid var(--hair);
 }
 
 .usage-status:empty {
@@ -167,7 +223,7 @@
   margin: 2px 0 0;
   font-family: var(--ui-font);
   font-size: 40px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.1;
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
@@ -179,7 +235,7 @@
 
 .usage-hero__footnote,
 .usage-hero__estimate {
-  margin: 3px 0 0;
+  margin: 4px 0 0;
   font-family: var(--ui-font);
   font-size: var(--type-micro);
   color: var(--text-faint);
@@ -193,40 +249,44 @@
 .usage-range {
   display: flex;
   flex-wrap: wrap;
-  gap: 1px;
+  gap: var(--space-2);
   margin: 12px 0 0;
 }
 
 .usage-range__option {
+  box-sizing: border-box;
+  height: 24px;
   border: none;
   background: transparent;
   color: var(--text-faint);
   font-family: var(--ui-font);
   font-size: var(--type-meta);
-  padding: 3px 6px;
-  border-radius: var(--radius-tight);
+  padding: 0 8px;
+  border-radius: var(--radius-control);
   cursor: pointer;
   transition:
-    background 0.13s ease,
-    color 0.13s ease;
+    background var(--duration) var(--ease),
+    color var(--duration) var(--ease);
 }
 
-.usage-range__option:hover {
+.usage-range__option:hover,
+.usage-range__option:focus-visible {
+  outline: none;
+  background: var(--state-hover-bg);
   color: var(--text-primary);
 }
 
 .usage-range__option.is-active {
-  background: color-mix(in srgb, var(--fg) 4%, transparent);
+  background: var(--tab-active-bg);
   color: var(--text-primary);
 }
 
-.usage-range__option:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+.usage-range__option.is-active:focus-visible {
+  background: var(--tab-active-focus-bg);
 }
 
 .usage-hero__empty {
-  margin: 14px 0 0;
+  margin: 12px 0 0;
   font-family: var(--ui-font);
   font-size: var(--type-micro);
   color: var(--text-faint);
@@ -234,12 +294,12 @@
 
 .usage-hero__agents {
   list-style: none;
-  margin: 26px 0 0;
+  margin: 24px 0 0;
   padding: 0;
 }
 
 .usage-agent + .usage-agent {
-  margin-top: 18px;
+  margin-top: 16px;
 }
 
 .usage-agent__line {
@@ -249,8 +309,8 @@
 }
 
 .usage-agent__logo {
-  width: 18px;
-  height: 18px;
+  width: var(--icon-16);
+  height: var(--icon-16);
   flex: none;
   display: block;
 }
@@ -273,7 +333,7 @@
   height: 4px;
   border-radius: var(--radius-tight);
   background: color-mix(in srgb, var(--fg) 8%, transparent);
-  margin: 7px 0 5px;
+  margin: 8px 0 4px;
   overflow: hidden;
 }
 
@@ -335,25 +395,56 @@
   font-weight: 600;
 }
 .usage-overview__note {
-  margin: 5px 0 10px;
+  margin: 4px 0 10px;
   color: var(--text-muted);
   font-size: var(--type-micro);
 }
-.usage-overview > .usage-range {
-  margin: 22px 0 18px;
-}
 .usage-overview .usage-hero {
   max-width: none;
-  padding: 0 0 20px;
-  border-bottom: 1px solid var(--hair);
-  margin-bottom: 20px;
+  padding: 0 0 16px;
+  margin-bottom: 16px;
+}
+.usage-hero__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.usage-hero__head .usage-range {
+  margin: 0;
+  flex-wrap: nowrap;
 }
 .usage-overview .usage-hero__figure {
-  font-size: 28px;
+  font-size: 36px;
   margin: 4px 0;
 }
+/* Agents are tiles like the allowance above, so the two blocks read as one family. */
 .usage-overview .usage-hero__agents {
-  margin-top: 18px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+.usage-overview .usage-agent {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-control);
+}
+.usage-overview .usage-agent + .usage-agent {
+  margin-top: 0;
+}
+.usage-overview .usage-agent__line {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 8px;
+}
+.usage-overview .usage-agent__amount {
+  grid-column: 1 / -1;
+  margin: 2px 0 0;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.1;
 }
 .usage-overview__table-scroll {
   max-width: 100%;
@@ -387,60 +478,112 @@
   padding: 10px 0;
 }
 .usage-allowance {
-  padding-top: 10px;
+  padding: 0 0 16px;
+  margin-bottom: 16px;
 }
-.usage-allowance table {
-  table-layout: auto;
+.usage-allowance :where(ul, p) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.usage-allowance td {
-  min-width: 96px;
+.usage-allowance__agents {
+  display: grid;
+  gap: 12px;
+  margin-top: 10px;
 }
-.usage-allowance__agent {
+.usage-allowance__name {
   display: flex;
   align-items: center;
   gap: 6px;
   white-space: nowrap;
 }
 .usage-allowance__logo {
-  width: 16px;
-  height: 16px;
+  width: var(--icon-16);
+  height: var(--icon-16);
   flex: none;
 }
-.usage-allowance strong {
-  font-size: var(--type-title);
-  font-weight: 600;
+.usage-allowance__windows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+  margin-top: 8px;
 }
-.usage-allowance small,
-.usage-allowance time {
-  display: block;
-  color: var(--text-muted);
+/* One tile per window: label, the remaining percentage as the figure, bar, reset. */
+.usage-allowance__window {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-control);
   font-size: var(--type-micro);
 }
+.usage-allowance__label {
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.usage-allowance__bar {
+  --allowance-warm: color-mix(in srgb, var(--yellow) 75%, var(--fg));
+  --allowance-low: color-mix(in srgb, var(--red) 80%, var(--fg));
+  position: relative;
+  height: 4px;
+  border-radius: var(--radius-tight);
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+}
+.usage-allowance__fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-tight);
+}
+.usage-allowance strong {
+  order: 1;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+.usage-allowance__bar {
+  order: 2;
+  margin: 4px 0;
+}
 .usage-allowance time {
-  margin-top: 2px;
+  order: 3;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.usage-allowance__none {
+  margin-top: 6px;
+  font-size: var(--type-micro);
+}
+.usage-allowance__none small {
+  margin-left: 8px;
+  color: var(--text-muted);
+  font-size: var(--type-micro);
 }
 .usage-allowance__unknown {
   color: var(--text-faint);
 }
 .usage-allowance__low strong,
 .usage-allowance__warning {
-  color: color-mix(in srgb, var(--yellow) 60%, var(--fg));
+  color: color-mix(in srgb, var(--red) 65%, var(--fg));
+}
+/* New figures are on their way; keep the old ones visible and quiet. */
+.usage-overview.is-reloading :where(.usage-hero, .usage-timeline) {
+  opacity: 0.6;
+  transition: opacity var(--duration) var(--ease);
 }
 .usage-allowance__warning {
-  font-size: var(--type-micro);
   margin-left: 4px;
 }
 .usage-timeline__plot {
   display: flex;
   gap: 10px;
-  margin: 18px 0 8px;
+  margin: 16px 0 8px;
   height: 154px;
 }
 .usage-timeline__scale {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding-bottom: 26px;
+  padding-bottom: var(--space-24);
   min-width: 36px;
   font-size: var(--type-micro);
   color: var(--text-muted);
@@ -449,7 +592,7 @@
 .usage-timeline__columns {
   display: grid;
   flex: 1;
-  gap: 5px;
+  gap: 4px;
   min-width: 0;
 }
 .usage-timeline__column {
@@ -504,7 +647,7 @@
 }
 .usage-timeline__legend {
   display: flex;
-  gap: 14px;
+  gap: 12px;
   flex-wrap: wrap;
   font-size: var(--type-micro);
   color: var(--text-muted);
@@ -512,7 +655,7 @@
 .usage-timeline__legend > span {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
 }
 .usage-timeline__legend i {
   width: 7px;
@@ -527,6 +670,8 @@
 .usage-overview__details summary {
   cursor: pointer;
   width: fit-content;
+  border-radius: var(--radius-tight);
+  transition: background var(--duration) var(--ease);
 }
 .usage-overview__details p {
   overflow-wrap: anywhere;
@@ -536,16 +681,171 @@
   min-width: 140px;
   overflow-wrap: anywhere;
 }
+/* Focus reads as hover (CMP-11). The table scroller has no hover, so it takes
+   the same wash the summary does. */
+.usage-overview summary:hover,
 .usage-overview summary:focus-visible,
 .usage-overview__table-scroll:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: none;
+  background: var(--state-hover-bg);
 }
 @container usage-overview (max-width: 400px) {
   .usage-timeline__columns {
-    gap: 3px;
+    gap: 2px;
   }
   .usage-timeline__column:not(:last-child) .usage-timeline__label--alternate {
     visibility: hidden;
   }
+}
+
+/* ── Details page: totals strip and model table (usage-details-sections.tsx) ─ */
+.usage-totals,
+.usage-models,
+.usage-repo-tiles {
+  margin-top: 24px;
+}
+.usage-totals__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 16px;
+  margin: 10px 0 0;
+}
+@container usage-overview (min-width: 640px) {
+  .usage-totals__grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+.usage-totals__grid > div {
+  min-width: 0;
+}
+.usage-totals dt {
+  color: var(--text-muted);
+  font-size: var(--type-micro);
+}
+.usage-totals dd {
+  margin: 2px 0 0;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+.usage-totals small {
+  display: block;
+  margin-top: 2px;
+  color: var(--text-faint);
+  font-size: var(--type-micro);
+}
+.usage-models__name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.usage-models__logo {
+  width: var(--icon-14);
+  height: var(--icon-14);
+  flex: none;
+}
+.usage-models__empty {
+  text-align: left;
+  color: var(--text-faint);
+}
+
+/* ── Usage by repository (usage-repo-tiles.tsx, DL-16) ────────────────────
+   Tiles, not a table: one per repository, read-only. Rides on the
+   `.usage-overview` wrapper for the box-sizing reset. */
+.usage-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.usage-repo-tiles.is-reloading .usage-tiles {
+  opacity: 0.6;
+  transition: opacity var(--duration) var(--ease);
+}
+.usage-tile {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-control);
+}
+.usage-tile--placeholder {
+  min-height: 132px;
+}
+.usage-tile :where(p) {
+  margin: 0;
+}
+.usage-tile__name {
+  font-size: var(--type-body);
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.usage-tile__parent,
+.usage-tile__summary,
+.usage-tile__meta {
+  font-size: var(--type-micro);
+  color: var(--text-faint);
+  overflow-wrap: anywhere;
+}
+.usage-tile__parent {
+  margin-top: 2px;
+}
+.usage-tile__cost {
+  margin-top: 10px;
+  font-size: var(--type-title);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.usage-tile__cost--absent {
+  color: var(--text-faint);
+}
+.usage-tile__share {
+  margin-left: 8px;
+  font-size: var(--type-meta);
+  font-weight: 400;
+  color: var(--text-faint);
+}
+.usage-tile__bar {
+  display: block;
+  height: 4px;
+  margin: 8px 0 6px;
+  overflow: hidden;
+  border-radius: var(--radius-tight);
+  background: color-mix(in srgb, var(--fg) 8%, transparent);
+}
+.usage-tile__fill {
+  display: flex;
+  gap: var(--space-2);
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-tight);
+}
+.usage-tile__meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.usage-tile__logo {
+  width: var(--icon-14);
+  height: var(--icon-14);
+}
+.usage-tiles__empty {
+  margin: 12px 0 0;
+  font-size: var(--type-micro);
+  color: var(--text-faint);
+}
+.usage-tile__agent {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.usage-tile__agent i {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
 }

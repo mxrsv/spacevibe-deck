@@ -30,6 +30,7 @@ const SEEDED_SNAPSHOT: UsageSnapshot = {
       bucketStartMs: 1_754_800_000_000,
       agent: "claude",
       model: "claude-opus-4-5-20251101",
+      repo: null,
       counters: {
         inputUncached: 1_000_000,
         cacheRead: 200_000,
@@ -43,6 +44,7 @@ const SEEDED_SNAPSHOT: UsageSnapshot = {
       bucketStartMs: 1_754_800_000_000,
       agent: "codex",
       model: "gpt-5-codex",
+      repo: null,
       counters: {
         inputUncached: 400_000,
         cacheRead: 0,
@@ -147,6 +149,10 @@ describe("UsageBody", () => {
     const dockText = host.querySelector(".usage-dock__section")?.textContent;
 
     expect(screenText).not.toBeUndefined();
-    expect(dockText).toBe(screenText);
+    // The page adds the repository tiles after the overview; the dock stays
+    // the overview alone, so the screen is the dock's text plus that section.
+    expect(screenText).toContain(dockText);
+    expect(screenText).toContain("Usage by repository");
+    expect(dockText).not.toContain("Usage by repository");
   });
 });

@@ -1,9 +1,12 @@
 /** Translated from `src-tauri/src/images.rs`. */
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { readImageAsDataUrl, scanWorkspaceFavicon } from "./images";
+import { pickImageAsDataUrl, readWorkspaceImageAsDataUrl, scanWorkspaceFavicon } from "./images";
+
+const mocks = vi.hoisted(() => ({ showOpenDialog: vi.fn() }));
+vi.mock("electron", () => ({ dialog: { showOpenDialog: mocks.showOpenDialog } }));
 
 const temps: string[] = [];
 function tempDir(): string {
@@ -18,54 +21,61 @@ afterEach(() => {
   }
 });
 
-describe("readImageAsDataUrl", () => {
-  it("encodes a png as a data URL", async () => {
-    const file = join(tempDir(), "logo.png");
+describe("readWorkspaceImageAsDataUrl", () => {
+  it("reads an image inside an authorized workspace", async () => {
+    const root = tempDir();
+    const file = join(root, "logo.png");
     writeFileSync(file, Buffer.from([0x89, 0x50, 0x4e, 0x47]));
 
-    expect(await readImageAsDataUrl(file)).toBe("data:image/png;base64,iVBORw==");
+    await expect(readWorkspaceImageAsDataUrl(file, [root])).resolves.toBe(
+      "data:image/png;base64,iVBORw==",
+    );
   });
 
-  it("is case-insensitive about the extension", async () => {
-    const file = join(tempDir(), "Logo.PNG");
-    writeFileSync(file, Buffer.from([0x89]));
+  it("rejects paths outside authorized roots and symlink escapes", async () => {
+    const root = tempDir();
+    const outside = tempDir();
+    const secret = join(outside, "secret.png");
+    writeFileSync(secret, "private");
+    symlinkSync(secret, join(root, "escape.png"));
 
-    await expect(readImageAsDataUrl(file)).resolves.toContain("data:image/png");
+    await expect(readWorkspaceImageAsDataUrl(secret, [root])).rejects.toThrow(
+      /outside an authorized workspace/,
+    );
+    await expect(readWorkspaceImageAsDataUrl(join(root, "escape.png"), [root])).rejects.toThrow(
+      /outside an authorized workspace/,
+    );
   });
 
-  it("maps each allowlisted extension to its mime type", async () => {
-    const dir = tempDir();
-    for (const [name, mime] of [
-      ["a.jpg", "image/jpeg"],
-      ["a.jpeg", "image/jpeg"],
-      ["a.svg", "image/svg+xml"],
-      ["a.webp", "image/webp"],
-      ["a.ico", "image/x-icon"],
-    ] as const) {
-      const file = join(dir, name);
-      writeFileSync(file, "x");
-      await expect(readImageAsDataUrl(file)).resolves.toContain(`data:${mime}`);
-    }
+  it("rejects oversized and non-regular image paths", async () => {
+    const root = tempDir();
+    const oversized = join(root, "large.png");
+    const directory = join(root, "folder.png");
+    writeFileSync(oversized, Buffer.alloc(1_048_577));
+    mkdirSync(directory);
+
+    await expect(readWorkspaceImageAsDataUrl(oversized, [root])).rejects.toThrow(
+      "Image is too large (max 1 MB)",
+    );
+    await expect(readWorkspaceImageAsDataUrl(directory, [root])).rejects.toThrow(
+      "Not a regular file",
+    );
+  });
+});
+
+describe("pickImageAsDataUrl", () => {
+  it("returns null when the native picker is cancelled", async () => {
+    mocks.showOpenDialog.mockResolvedValueOnce({ canceled: true, filePaths: [] });
+
+    await expect(pickImageAsDataUrl()).resolves.toBeNull();
   });
 
-  it("rejects an unsupported type with a user-facing message", async () => {
+  it("rejects a selected file with an unsupported image type", async () => {
     const file = join(tempDir(), "notes.txt");
-    writeFileSync(file, "x");
+    writeFileSync(file, "text");
+    mocks.showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: [file] });
 
-    await expect(readImageAsDataUrl(file)).rejects.toThrow(/Unsupported image type/);
-  });
-
-  it("rejects a file over the 1 MB cap", async () => {
-    // A data URL is stored and re-read in full, so the cap is what keeps the
-    // store small.
-    const file = join(tempDir(), "big.png");
-    writeFileSync(file, Buffer.alloc(1_048_577));
-
-    await expect(readImageAsDataUrl(file)).rejects.toThrow(/too large/);
-  });
-
-  it("rejects a missing file", async () => {
-    await expect(readImageAsDataUrl(join(tempDir(), "gone.png"))).rejects.toThrow(/Couldn't read/);
+    await expect(pickImageAsDataUrl()).rejects.toThrow(/Unsupported image type/);
   });
 });
 
@@ -93,6 +103,112 @@ describe("scanWorkspaceFavicon", () => {
     writeFileSync(join(dir, "src", "app", "favicon.ico"), "x");
 
     await expect(scanWorkspaceFavicon(dir)).resolves.toContain("data:image/x-icon");
+  });
+
+  it("falls back to a logo, and a favicon still wins over one", async () => {
+    const dir = tempDir();
+    mkdirSync(join(dir, "public"));
+    writeFileSync(join(dir, "public", "logo.svg"), "logo");
+    await expect(scanWorkspaceFavicon(dir, true)).resolves.toContain("image/svg+xml");
+
+    writeFileSync(join(dir, "favicon.ico"), "x");
+    await expect(scanWorkspaceFavicon(dir, true)).resolves.toContain("data:image/x-icon");
+  });
+
+  it("answers the old rail with the favicon alone", async () => {
+    const logoOnly = tempDir();
+    writeFileSync(join(logoOnly, "logo.svg"), "logo");
+    await expect(scanWorkspaceFavicon(logoOnly)).resolves.toBe(null);
+
+    const { dir } = appIconProject("Package.swift");
+    await expect(scanWorkspaceFavicon(dir)).resolves.toBe(null);
+  });
+
+  it("reads an Xcode 14 single-size icon, whose entry has no scale", async () => {
+    const dir = tempDir();
+    writeFileSync(join(dir, "Package.swift"), "");
+    const iconSet = join(dir, "App", "Assets.xcassets", "AppIcon.appiconset");
+    mkdirSync(iconSet, { recursive: true });
+    writeFileSync(
+      join(iconSet, "Contents.json"),
+      JSON.stringify({
+        images: [{ filename: "icon.png", idiom: "universal", platform: "ios", size: "1024x1024" }],
+      }),
+    );
+    writeFileSync(join(iconSet, "icon.png"), "single");
+
+    await expect(scanWorkspaceFavicon(dir, true)).resolves.toBe(
+      `data:image/png;base64,${Buffer.from("single").toString("base64")}`,
+    );
+  });
+
+  it("keeps looking past a set with no usable file, and skips a sample app's", async () => {
+    const dir = tempDir();
+    writeFileSync(join(dir, "Package.swift"), "");
+    const emptySet = join(dir, "AWidget", "Assets.xcassets", "AppIcon.appiconset");
+    mkdirSync(emptySet, { recursive: true });
+    writeFileSync(join(emptySet, "Contents.json"), JSON.stringify({ images: [{ size: "64x64" }] }));
+    for (const [folder, bytes] of [
+      ["Examples", "sample"],
+      ["Sources", "real"],
+    ] as const) {
+      const iconSet = join(dir, folder, "Assets.xcassets", "AppIcon.appiconset");
+      mkdirSync(iconSet, { recursive: true });
+      writeFileSync(
+        join(iconSet, "Contents.json"),
+        JSON.stringify({ images: [{ filename: "icon.png", size: "64x64", scale: "1x" }] }),
+      );
+      writeFileSync(join(iconSet, "icon.png"), bytes);
+    }
+
+    await expect(scanWorkspaceFavicon(dir, true)).resolves.toBe(
+      `data:image/png;base64,${Buffer.from("real").toString("base64")}`,
+    );
+  });
+
+  function appIconProject(marker: string | null): { dir: string; iconSet: string } {
+    const dir = tempDir();
+    const iconSet = join(dir, "App", "Assets.xcassets", "AppIcon.appiconset");
+    mkdirSync(iconSet, { recursive: true });
+    writeFileSync(
+      join(iconSet, "Contents.json"),
+      JSON.stringify({
+        images: [
+          { filename: "16.png", size: "16x16", scale: "1x" },
+          { filename: "64.png", size: "32x32", scale: "2x" },
+          { filename: "1024.png", size: "512x512", scale: "2x" },
+        ],
+      }),
+    );
+    for (const [file, bytes] of [
+      ["16.png", "small"],
+      ["64.png", "target"],
+      ["1024.png", "large"],
+    ]) {
+      writeFileSync(join(iconSet, file as string), bytes as string);
+    }
+    if (marker !== null) writeFileSync(join(dir, marker), "");
+    return { dir, iconSet };
+  }
+
+  it("reads a macOS app icon at the smallest size that stays sharp", async () => {
+    const { dir } = appIconProject("Package.swift");
+    const image = await scanWorkspaceFavicon(dir, true);
+    expect(image).toBe(`data:image/png;base64,${Buffer.from("target").toString("base64")}`);
+  });
+
+  it("does not walk a folder that is not an Apple project", async () => {
+    const { dir } = appIconProject(null);
+    await expect(scanWorkspaceFavicon(dir, true)).resolves.toBe(null);
+  });
+
+  it("does not read an app icon linked out of the project", async () => {
+    const { dir, iconSet } = appIconProject("Package.swift");
+    const outside = join(tempDir(), "secret.png");
+    writeFileSync(outside, "secret");
+    for (const file of ["16.png", "64.png", "1024.png"]) rmSync(join(iconSet, file));
+    symlinkSync(outside, join(iconSet, "64.png"));
+    await expect(scanWorkspaceFavicon(dir, true)).resolves.toBe(null);
   });
 
   it("returns null for a folder with no favicon", async () => {

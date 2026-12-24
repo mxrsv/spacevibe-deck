@@ -4,8 +4,10 @@ import { SearchAddon } from "@xterm/addon-search";
 import { SerializeAddon } from "@xterm/addon-serialize";
 import { UnicodeGraphemesAddon } from "@xterm/addon-unicode-graphemes";
 import { WebglAddon } from "@xterm/addon-webgl";
+import { disposeWebglAddon } from "./webgl-addon-dispose";
 import type { Settings } from "../settings/settings-schema";
 import { monoFontFallback } from "../settings/mono-font-fallback";
+import { effectiveGuiZoom, textFontSize } from "../settings/gui-zoom";
 import { applyHiddenPaneRenderFix } from "./hidden-pane-render-fix";
 import { applyWebkitImeFix, isWebKitWebView } from "./webkit-ime-fix";
 import { installShiftEnterNewline } from "./shift-enter";
@@ -17,6 +19,7 @@ import { paneCwd } from "./pane-cwd";
 import { classifyOscNotification } from "../lib/osc-notification";
 import { copyTerminalSelection, pasteIntoTerminal } from "./terminal-clipboard";
 import { getDesktopEnvironment } from "../lib/platform";
+import { sanitizeTerminalPaste } from "../lib/terminal-paste";
 import { createCodexWheelHandler } from "./codex-wheel";
 import { mountPaneAgentHeader } from "./pane-agent-header";
 
@@ -32,6 +35,25 @@ export interface PaneEvents {
   onResize(id: number, cols: number, rows: number): void;
   onFocus(id: number): void;
   onAttentionSignal?(id: number, signal: PaneAttentionSignal): void;
+  /**
+   * Escape or Ctrl+C reached the terminal (INT1). Reported, never consumed: what the key
+   * writes to the PTY is unchanged.
+   */
+  onInterruptKey?(id: number): void;
+}
+
+/**
+ * Escape or Ctrl+C, the keys that interrupt an agent (Cmd+C and Ctrl+Shift+C are copies). Caps
+ * Lock makes Ctrl+C report `C`, which xterm still sends as \x03, so the letter is compared
+ * without case and Shift is what rules the copy chord out.
+ */
+export function isInterruptKey(
+  event: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "shiftKey">,
+): boolean {
+  return (
+    event.key === "Escape" ||
+    (event.ctrlKey && !event.metaKey && !event.shiftKey && event.key.toLowerCase() === "c")
+  );
 }
 
 /** Single-line selection snapshot for search probes across NFC/NFD forms. */
@@ -204,7 +226,7 @@ export function createPane(
     // below 1 throws. On a Retina panel 1 CSS px still paints as 2 device
     // pixels, so this is the hairline floor without patching the renderer.
     cursorWidth: 1,
-    fontSize: initial.fontSize,
+    fontSize: textFontSize(initial),
     fontFamily: toFontStack(initial.fontFamily),
     // Stays 1.25 on purpose. Flush rows are NOT what joins OpenCode's block
     // and box-drawing glyphs — the WebGL renderer draws those to the full cell
@@ -239,8 +261,9 @@ export function createPane(
     // No minimumContrastRatio on purpose: it rewrites *every* color, so an
     // agent TUI's deliberately dim grays get pulled up to near-white and the
     // information hierarchy flattens (SGR 2 `dim` stops reading as dim), on
-    // top of a per-cell contrast computation in the render path. A theme
-    // whose ANSI colors are too dark is fixed in `resolveTheme`, not here.
+    // top of a per-cell contrast computation in the render path. A theme's
+    // ANSI colours meet their floors in the theme itself
+    // (`built-in-themes.test.ts`), not here.
     //
     // A pane built for an adoption starts at the source's capture geometry, so
     // nothing has to resize while the route is still `Transferring`.
@@ -317,8 +340,9 @@ export function createPane(
 
   // onData also carries terminal capability replies. Only actual browser
   // input or our explicit paste path can enable Codex's output heuristic.
-  term.onKey(({ key }) => {
+  term.onKey(({ key, domEvent }) => {
     keyInput = key;
+    if (isInterruptKey(domEvent)) events.onInterruptKey?.(id);
   });
   const markBrowserInput = (event: Event) => {
     // IME finalization may send onData in a later task, after this DOM event.
@@ -337,7 +361,7 @@ export function createPane(
   function pasteUserText(text: string): void {
     userInput = true;
     try {
-      term.paste(text);
+      term.paste(sanitizeTerminalPaste(text));
     } finally {
       userInput = false;
     }
@@ -376,7 +400,7 @@ export function createPane(
   // settles. Direct fit() calls (mount, show, applySettings) stay immediate.
   const RESIZE_DEBOUNCE_MS = 90;
   let resizeTimer: ReturnType<typeof setTimeout> | null = null;
-  const observer = new ResizeObserver(() => {
+  function fitSoon(): void {
     if (resizeTimer !== null) {
       clearTimeout(resizeTimer);
     }
@@ -384,7 +408,8 @@ export function createPane(
       resizeTimer = null;
       fit();
     }, RESIZE_DEBOUNCE_MS);
-  });
+  }
+  const observer = new ResizeObserver(fitSoon);
   let opened = false;
   let webglAddon: WebglAddon | undefined;
   // Authoritative over `webglAddon`, and settable before `mount()` — that is
@@ -396,7 +421,7 @@ export function createPane(
       return false;
     }
     webglAddon = undefined;
-    addon.dispose();
+    disposeWebglAddon(addon);
     return true;
   }
 
@@ -512,11 +537,24 @@ export function createPane(
     }
   }
 
+  let appliedZoom = effectiveGuiZoom(initial);
+
   function applySettings(next: Settings): void {
     term.options.fontFamily = toFontStack(next.fontFamily);
-    term.options.fontSize = next.fontSize;
+    term.options.fontSize = textFontSize(next);
     term.options.theme = resolveTheme(next);
     term.options.scrollback = next.scrollback;
+    // A zoom change moves three things on different channels: the page's zoom,
+    // devicePixelRatio (xterm re-derives its cell size from it on its own
+    // event) and this font. A fit between them measures a mix and resizes the
+    // PTY to a size that is wrong a frame later. The debounce lets all three
+    // land, and a burst of steps still costs one fit.
+    const zoom = effectiveGuiZoom(next);
+    if (zoom !== appliedZoom) {
+      appliedZoom = zoom;
+      fitSoon();
+      return;
+    }
     fit();
   }
 
@@ -575,7 +613,9 @@ export function createPane(
     // Explicit like `serializeAddon` above, though `term.dispose()` would also
     // reach it: this one holds a GPU context, so it is released on the line
     // that decides to, not as a side effect further down.
-    webglAddon?.dispose();
+    if (webglAddon !== undefined) {
+      disposeWebglAddon(webglAddon);
+    }
     webglAddon = undefined;
     term.dispose();
     element.remove();

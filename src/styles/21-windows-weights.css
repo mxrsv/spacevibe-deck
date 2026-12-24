@@ -39,7 +39,7 @@
    600 or 700 title, or beside nothing heavier, so the title stays distinct
    (DL-13.8's title over detail, DL-27.23's branch under the project). */
 .window--windows .nt-workspace-picker__menu button,
-.window--windows .nt-board__more,
+.window--windows .nt-agent-launcher__action,
 .window--windows .asr-wt__name,
 .window--windows .asr-row__name strong,
 .window--windows .asr-row__age,
@@ -55,7 +55,6 @@
 .window--windows .nt-composer__textarea,
 .window--windows .nt-composer__prompt-collapsed,
 .window--windows .nt-board__shortcuts button,
-.window--windows .nt-quick-launch__retarget p,
 .window--windows .nt-quick-launch__foot,
 .window--windows .nt-create-workspace__folder,
 .window--windows .nt-create-workspace__body input,
@@ -76,6 +75,8 @@
 .window--windows .asr-checkout__name,
 .window--windows .asr-checkout__tag,
 .window--windows .asr-card__row .asr-card__name,
+.window--windows .asr-cluster__count,
+.window--windows .agent-usage-summary__limit,
 .window--windows .asr-needs__chip,
 .window--windows .update-action,
 .window--windows .gsep button,
@@ -85,7 +86,6 @@
 .window--windows .pane-agent-header__message,
 .window--windows .nt-composer__notice,
 .window--windows .nt-composer__recovery button,
-.window--windows .nt-quick-launch__retarget button,
 .window--windows .nt-quick-launch__head span {
   font-weight: 400;
 }
@@ -110,20 +110,15 @@
 /* ── 600: names, labels and emphasis (authored 540-590) ─────────────────
    Group labels, cluster and section heads, count numerals, button labels
    that state an action, the eyebrows above a heading. Each is one rung
-   above the 400 text it heads. The needs-you count on a project header
-   (`.asr-cluster__count`) takes its label's rung: macOS authors both at 560,
-   so there is no weight step between them to keep, and 10.5px coloured text
-   at 400 would read thinner than every other count here. */
+   above the 400 text it heads. */
 .window--windows .sidebar-new,
 .window--windows .nt-composer__prompt-head label,
-.window--windows .agent-launch-page h1,
 .window--windows .agent-launch-page__main strong,
-.window--windows .agent-launch-page__editor strong,
 .window--windows .nt-workspace-picker__trigger,
+.window--windows .agent-launch-page__context .nt-workspace-picker__trigger,
 .window--windows .nt-context-control__copy strong,
 .window--windows .asr-cluster__toggle,
 .window--windows .asr-cluster__still,
-.window--windows .asr-cluster__count,
 .window--windows .cfg-group,
 .window--windows .recent-session-activity__heading,
 .window--windows .lp-head__title,
@@ -131,7 +126,9 @@
 .window--windows .nt-board__head > span,
 .window--windows .home-action,
 .window--windows .board-home__star,
-.window--windows .btn--primary {
+.window--windows .btn--primary,
+.window--windows .stage--flush .pane-agent-header__name,
+.window--windows .stage--flush .space-bar__space {
   font-weight: 600;
 }
 
@@ -154,7 +151,6 @@
    gallery-only, like its chip above.) */
 .window--windows .asr-needs__count,
 .window--windows .nt-quick-launch__head strong,
-.window--windows .nt-quick-launch__retarget strong,
 .window--windows .board-home__title,
 .window--windows .board-sessions__head h1,
 .window--windows .settings-screen__title,
@@ -174,11 +170,4 @@
    button (`.nt-board--agents .board-home__star`). */
 .window--windows .nt-board--agents .board-home__star {
   font-weight: 400;
-}
-
-/* The current checkout's label is DL-27.28's current mark: full ink at 600
-   over its 400 siblings (`.asr-checkout__name` above). Without its own line
-   here the base override would tie it and the mark would lose its weight. */
-.window--windows .asr-checkout[data-current="true"] .asr-checkout__name {
-  font-weight: 600;
 }

@@ -16,7 +16,9 @@
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { CHANNELS, INVOKABLE_CHANNELS } from "./ipc/channels";
+import { CHANNELS, EVENTS, INVOKABLE_CHANNELS } from "./ipc/channels";
+import { commandFields } from "./control/control-forward";
+import { CONTROL_COMMAND_NAMES, parseControlCommand } from "../src/lib/control-command";
 import { WindowRegistry } from "./window-lifecycle";
 import { bootModeOrNormal, moveToWindowTarget } from "../src/terminal/transfer-client";
 import { isUpdateMenuAction } from "../src/updater/update-menu-actions";
@@ -25,6 +27,7 @@ import { parseRegistrySnapshot } from "../src/lib/agent-registry";
 import { EMPTY_SNAPSHOT, parseClaudeAgents } from "./agent-registry/claude-registry";
 
 const MAIN = readFileSync("electron/main.ts", "utf8");
+const PRELOAD = readFileSync("electron/preload.ts", "utf8");
 const MENU = readFileSync("electron/menu.ts", "utf8");
 // The `desktop_environment`, `shell_open_url` and `store_*` handlers moved out
 // of `main.ts` into their own `electron/ipc/register-*.ts` modules — the
@@ -32,6 +35,35 @@ const MENU = readFileSync("electron/menu.ts", "utf8");
 const SERVICES = readFileSync("electron/ipc/register-services.ts", "utf8");
 const SHELL = readFileSync("electron/ipc/register-shell.ts", "utf8");
 const STORE = readFileSync("electron/ipc/register-store.ts", "utf8");
+
+describe("security lifecycle wiring", () => {
+  it("installs the app image boundary before boot can create a window", () => {
+    const boot = MAIN.slice(MAIN.indexOf("app.whenReady().then(async () =>"));
+    expect(boot).toContain("session.defaultSession.webRequest");
+    expect(boot).toContain("app.isPackaged ? undefined : DEV_SERVER_URL");
+    expect(boot.indexOf("installAppImagePolicy(")).toBeLessThan(boot.indexOf("createWindow("));
+  });
+  it("binds transfer reservations to the authenticated source before opening or offering", () => {
+    const open = MAIN.slice(
+      MAIN.indexOf("ipcMain.handle(CHANNELS.openPaneWindow"),
+      MAIN.indexOf("ipcMain.handle(CHANNELS.offerTransfer"),
+    );
+    expect(open).toContain("coordinator.reserveDestination(token, labelOf(event), label)");
+    expect(open.indexOf("coordinator.reserveDestination")).toBeLessThan(
+      open.indexOf("createWindow(label)"),
+    );
+    expect(MAIN).toContain("coordinator.reserveDestination(token, labelOf(event), targetLabel)");
+  });
+
+  it("builds update confirmation from all main-owned panes and dirty files", () => {
+    const updater = MAIN.slice(MAIN.indexOf("const updater = registerUpdater("));
+    expect(updater).toContain("censusOrDeny(coordinator.allPanes())");
+    expect(updater).toContain("infos === null ? null : censusFor(0, infos, dirtyFiles.all())");
+    const app = readFileSync("src/ui/app.tsx", "utf8");
+    expect(app).toContain("confirmInstall: confirmUpdateInstall");
+    expect(app).not.toContain("confirmClose(manager.allPaneIds(), defaultPtyClient, UPDATE_COPY");
+  });
+});
 
 describe("window_boot_mode", () => {
   const registry = new WindowRegistry();
@@ -73,6 +105,59 @@ describe("menu:action", () => {
   });
 });
 
+describe("control:command", () => {
+  const KEYS = [
+    "agent",
+    "command",
+    "cwd",
+    "deadline",
+    "expectedAgent",
+    "force",
+    "lines",
+    "name",
+    "paneId",
+    "requestId",
+    "submit",
+    "text",
+  ];
+
+  it("is pushed as the request id and every key of the command, on the event the renderer hears", () => {
+    // The renderer's listener reads this name and `parseControlCommand` is its whole guard: a
+    // command main builds with a key missing or renamed was silently ignored, and the
+    // `deck` call waited out its timeout.
+    expect(EVENTS.controlCommand).toBe("control:command");
+    expect(readFileSync("electron/control/control-forward.ts", "utf8")).toContain(
+      "EVENTS.controlCommand, { requestId, ...fields, deadline }",
+    );
+    expect(readFileSync("src/host/control-host.ts", "utf8")).toContain('"control:command"');
+  });
+
+  it.each(CONTROL_COMMAND_NAMES)(
+    "builds %s with all twelve keys, and the renderer accepts it",
+    (name) => {
+      // `forward` stamps the deadline when it pushes; the table that builds the fields leaves it null.
+      const pushed = { requestId: "r-1", ...commandFields(name, 7), deadline: 1_700_000_015_000 };
+      expect(Object.keys(pushed).sort()).toEqual(KEYS);
+      expect(parseControlCommand(pushed)).toEqual(pushed);
+    },
+  );
+
+  it("is refused by the renderer when a key is missing or has the wrong type", () => {
+    const whole = { requestId: "r-1", ...commandFields("send", 7, { text: "go", submit: true }) };
+    expect(parseControlCommand(whole)).not.toBeNull();
+    for (const key of KEYS) {
+      // A dropped key reads as undefined, which no sender produces.
+      const rest = Object.fromEntries(Object.entries(whole).filter(([name]) => name !== key));
+      expect(parseControlCommand(rest), `without ${key}`).toBeNull();
+    }
+    expect(parseControlCommand({ ...whole, command: "run" })).toBeNull();
+    expect(parseControlCommand({ ...whole, paneId: "7" })).toBeNull();
+    expect(parseControlCommand({ ...whole, submit: "yes" })).toBeNull();
+    expect(parseControlCommand({ ...whole, deadline: "soon" })).toBeNull();
+    expect(parseControlCommand("send")).toBeNull();
+  });
+});
+
 describe("desktop_environment", () => {
   it("returns a shape the renderer validator accepts", () => {
     // Getting this wrong disabled EVERY keyboard shortcut: the validator threw,
@@ -87,6 +172,24 @@ describe("desktop_environment", () => {
     expect(() => parseDesktopEnvironment({ platform: "macos", home: "/Users/dev" })).toThrow(
       "homeDir must be a string",
     );
+  });
+});
+
+describe("detect_agents", () => {
+  it("answers through the probe that refreshes the Windows PATH", () => {
+    // `discoverAgents` walks the PATH as it stands; only `detectAgents`
+    // re-reads the registry first, so an agent installed while Deck runs is found.
+    expect(SERVICES).toContain(
+      "ipcMain.handle(CHANNELS.detectAgents, (_event, { names }) => detectAgents(names ?? []))",
+    );
+  });
+
+  it("puts .local\\bin on PATH before the first window can spawn a pane", () => {
+    const boot = MAIN.slice(MAIN.indexOf("app.whenReady()"));
+    // A statement on its own line, so a commented-out call does not count.
+    const added = boot.search(/^\s*addLocalBinToPath\(\);/m);
+    expect(added).toBeGreaterThan(-1);
+    expect(added).toBeLessThan(boot.indexOf("createWindow("));
   });
 });
 
@@ -204,7 +307,10 @@ describe("the preload bridge's channel allowlist", () => {
     // A handler the bridge does not know about is a feature that silently
     // stops working the moment it is called — the allowlist is only safe if
     // this stays exhaustive.
-    const missing = [...registered].filter((channel) => !INVOKABLE_CHANNELS.has(channel));
+    const preloadOnly = new Set(["grant_dropped_workspace"]);
+    const missing = [...registered].filter(
+      (channel) => !INVOKABLE_CHANNELS.has(channel) && !preloadOnly.has(channel),
+    );
 
     expect(missing).toEqual([]);
   });
@@ -215,6 +321,13 @@ describe("the preload bridge's channel allowlist", () => {
     const orphans = [...INVOKABLE_CHANNELS].filter((channel) => !registered.has(channel));
 
     expect(orphans).toEqual([]);
+  });
+
+  it("keeps dropped workspace grants behind the preload File API", () => {
+    expect(MAIN).toContain('ipcMain.handle("grant_dropped_workspace"');
+    expect(PRELOAD).toContain("webUtils.getPathForFile(file)");
+    expect(PRELOAD).toContain('ipcRenderer.invoke("grant_dropped_workspace", path)');
+    expect(INVOKABLE_CHANNELS.has("grant_dropped_workspace")).toBe(false);
   });
 
   it("refuses an unknown channel instead of forwarding it", () => {

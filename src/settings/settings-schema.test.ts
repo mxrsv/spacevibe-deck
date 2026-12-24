@@ -72,22 +72,25 @@ describe("focusExpand", () => {
 });
 
 describe("agentNotifications", () => {
-  it("defaults to false", () => {
-    expect(DEFAULT_SETTINGS.agentNotifications).toBe(false);
-    expect(validateSettings({}).agentNotifications).toBe(false);
+  it("defaults on and migrates legacy off choices", () => {
+    expect(DEFAULT_SETTINGS.agentNotifications).toBe(true);
+    expect(validateSettings({}).agentNotifications).toBe(true);
+    expect(validateSettings({ agentNotifications: false }).agentNotifications).toBe(true);
   });
 
-  it("accepts true", () => {
-    expect(validateSettings({ agentNotifications: true }).agentNotifications).toBe(true);
+  it.each([true, false])("preserves a migrated choice of %s", (agentNotifications) => {
+    expect(
+      validateSettings({ agentNotifications, agentNotificationsDefaultOn: true })
+        .agentNotifications,
+    ).toBe(agentNotifications);
   });
 
-  it("accepts false", () => {
-    expect(validateSettings({ agentNotifications: false }).agentNotifications).toBe(false);
-  });
-
-  it("falls back to false on invalid types (string, number)", () => {
-    expect(validateSettings({ agentNotifications: "yes" }).agentNotifications).toBe(false);
-    expect(validateSettings({ agentNotifications: 1 }).agentNotifications).toBe(false);
+  it("defaults on for invalid values", () => {
+    expect(
+      validateSettings({ agentNotifications: "yes", agentNotificationsDefaultOn: true })
+        .agentNotifications,
+    ).toBe(true);
+    expect(validateSettings({ agentNotifications: 1 }).agentNotifications).toBe(true);
   });
 });
 
@@ -130,10 +133,10 @@ describe("themeId survives validation whatever it names", () => {
     expect(validateSettings({ themeId }).themeId).toBe(themeId);
   });
 
-  it("keeps colour overrides a legacy profile carries", () => {
-    expect(validateSettings({ colorOverrides: { background: "#101014" } }).colorOverrides).toEqual({
-      background: "#101014",
-    });
+  it("reads nothing from the retired colour overrides a legacy profile carries", () => {
+    const read = validateSettings({ colorOverrides: { background: "#101014" } });
+    expect(read).not.toHaveProperty("colorOverrides");
+    expect(read).toEqual(DEFAULT_SETTINGS);
   });
 
   it("falls back only for a value that is not a name at all", () => {
@@ -512,12 +515,10 @@ describe("agentRuntimeDefaults", () => {
 });
 
 describe("agentSignalAdapters (agent-signal contract layer, stage 2)", () => {
-  it("ships every adapter off, including for a file that predates the field", () => {
-    expect(validateSettings({}).agentSignalAdapters).toEqual({
-      claude: false,
-      codex: false,
-      opencode: false,
-    });
+  const DEFAULTS = { claude: true, codex: true, opencode: true };
+
+  it("ships all three on, including for a file that predates the field", () => {
+    expect(validateSettings({}).agentSignalAdapters).toEqual(DEFAULTS);
   });
 
   it("resets the unchosen trues a 1.1.x file carries, and marks the result current", () => {
@@ -525,31 +526,34 @@ describe("agentSignalAdapters (agent-signal contract layer, stage 2)", () => {
     const written11x = validateSettings({
       agentSignalAdapters: { claude: true, codex: true, opencode: true },
     });
-    expect(written11x.agentSignalAdapters).toEqual({
-      claude: false,
-      codex: false,
-      opencode: false,
-    });
+    expect(written11x.agentSignalAdapters).toEqual(DEFAULTS);
     expect(written11x.signalAdaptersRevision).toBe(SIGNAL_ADAPTERS_REVISION);
   });
 
-  it("keeps an explicit on per agent and ignores anything that is not a boolean", () => {
+  it("switches Codex and opencode on once for a revision-3 file and keeps Claude's choice", () => {
+    expect(
+      validateSettings({
+        signalAdaptersRevision: 3,
+        agentSignalAdapters: { claude: false, codex: false, opencode: false },
+      }).agentSignalAdapters,
+    ).toEqual({ claude: false, codex: true, opencode: true });
+  });
+
+  it("keeps an explicit choice per agent and ignores anything that is not a boolean", () => {
     const current = { signalAdaptersRevision: SIGNAL_ADAPTERS_REVISION };
     expect(
       validateSettings({
         ...current,
-        agentSignalAdapters: { claude: true, codex: "yes", gemini: true },
+        agentSignalAdapters: { claude: false, codex: "yes", gemini: true },
       }).agentSignalAdapters,
-    ).toEqual({ claude: true, codex: false, opencode: false });
-    expect(
-      validateSettings({ ...current, agentSignalAdapters: { codex: true, opencode: true } })
-        .agentSignalAdapters,
     ).toEqual({ claude: false, codex: true, opencode: true });
-    expect(validateSettings({ ...current, agentSignalAdapters: [] }).agentSignalAdapters).toEqual({
-      claude: false,
-      codex: false,
-      opencode: false,
-    });
+    expect(
+      validateSettings({ ...current, agentSignalAdapters: { codex: false, opencode: false } })
+        .agentSignalAdapters,
+    ).toEqual({ claude: true, codex: false, opencode: false });
+    expect(validateSettings({ ...current, agentSignalAdapters: [] }).agentSignalAdapters).toEqual(
+      DEFAULTS,
+    );
   });
 });
 
@@ -574,4 +578,22 @@ describe("FONT_FALLBACK", () => {
     // Mac renders characters Menlo and Monaco lack whenever that face is installed.
     expect(FONT_FALLBACK).toBe("Menlo, Monaco, monospace");
   });
+});
+
+describe("guiZoom", () => {
+  it("defaults to 1 for a file that predates it", () => {
+    expect(validateSettings({}).guiZoom).toBe(1);
+    expect(DEFAULT_SETTINGS.guiZoom).toBe(1);
+  });
+
+  it.each([0.85, 0.9, 1, 1.1, 1.25])("keeps the stored step %f", (guiZoom) => {
+    expect(validateSettings({ guiZoom }).guiZoom).toBe(guiZoom);
+  });
+
+  it.each([0, -1, 0.95, 3, Number.NaN, "1.25", null, [], {}])(
+    "reads a bad stored value (%s) as 1, never as a clamp",
+    (guiZoom) => {
+      expect(validateSettings({ guiZoom }).guiZoom).toBe(1);
+    },
+  );
 });

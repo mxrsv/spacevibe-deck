@@ -1,5 +1,12 @@
 import type { DesktopPlatform } from "../lib/platform";
 
+/**
+ * The launch page's `Terminal` card: a plain shell pane with no command armed.
+ * The `deck:` prefix cannot collide with a built-in (a bare binary name) or a
+ * declared agent (`custom:<slug>`).
+ */
+export const TERMINAL_LAUNCH_ID = "deck:terminal";
+
 export type AgentLaunchTarget =
   | {
       readonly kind: "split";
@@ -34,6 +41,25 @@ export type AgentLaunchResult =
   | { readonly kind: "spawned"; readonly receipt: AgentLaunchReceipt }
   | { readonly kind: "cancelled" }
   | { readonly kind: "failed"; readonly message: string };
+
+/**
+ * A command typed in place of the agent's own launch command. ONE parameter on
+ * `launchAgentAtTarget`; every variant rides it, never a second parameter.
+ */
+export type LaunchCommandOverride =
+  | {
+      /** An agent's vendor installer (agent install spec). Typed verbatim once the shell is
+       *  ready; never recorded in the journal, never counted; the agent need not be installed. */
+      readonly kind: "install";
+      readonly command: string;
+    }
+  | {
+      /** A launch command picked in the launch page's profile popover for this visit
+       *  (PAGE4). An agent launch like any other — recorded and counted — but only a command
+       *  `agentLaunchCommandChoices` lists for that agent is accepted. */
+      readonly kind: "profile";
+      readonly command: string;
+    };
 
 /** Comparison keys only: never pass these normalized strings to the host. */
 function comparisonKey(path: string, platform: DesktopPlatform): string {

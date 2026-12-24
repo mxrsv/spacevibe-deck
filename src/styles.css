@@ -11,6 +11,7 @@
 @import "./styles/02-shell.css";
 @import "./styles/03-repository-rail.css";
 @import "./styles/04a-agent-rail.css";
+@import "./styles/04-rail-frame.css";
 @import "./styles/04b-agent-rail-rows.css";
 @import "./styles/04c-rail-worktree-card.css";
 @import "./styles/04d-rail-card-menus.css";
@@ -23,9 +24,11 @@
 @import "./styles/10-modals.css";
 @import "./styles/11-settings-screen.css";
 @import "./styles/11-settings-studio.css";
+@import "./styles/11-settings-search.css";
 @import "./styles/12-usage.css";
 @import "./styles/13-sessions.css";
 @import "./styles/14-dock.css";
+@import "./styles/14b-dock-surfaces.css";
 @import "./styles/15-rail-footer.css";
 @import "./styles/16-launch-profiles.css";
 @import "./styles/17-markdown.css";
@@ -35,3 +38,15 @@
 @import "./styles/21-windows-weights.css";
 @import "./styles/22-caption-overlay.css";
 @import "./styles/23-attention-popover.css";
+@import "./styles/24-dev-servers.css";
+@import "./styles/25-diff-column.css";
+@import "./styles/26-clone-workspace.css";
+@import "./styles/27-dock-stacked.css";
+@import "./styles/27b-dock-tree.css";
+@import "./styles/28-hunk-queue.css";
+@import "./styles/29-browser-beside.css";
+@import "./styles/30-attention-switcher.css";
+@import "./styles/31-shell-stage.css";
+@import "./styles/32-state-mark.css";
+@import "./styles/33-rail-working.css";
+@import "./styles/33-stage-tab-bar.css";

@@ -1,13 +1,15 @@
-import { CaretLeft } from "@phosphor-icons/react";
 import { useEffect, useRef } from "preact/hooks";
-import { DeckIcon, ROW_ICON } from "../controls/deck-icon";
+import { DeckIcon, GLYPH_ROW } from "../controls/deck-icon";
 import { GithubStarButton } from "../controls/github-star-button";
 import { activeCategory } from "./active-category-store";
-import { categoryTabId, SECTION_PANEL_ID, SETTINGS_CATEGORIES } from "./settings-categories";
+import { categoryTabId, SECTION_PANEL_ID, visibleSettingsCategories } from "./settings-categories";
+import { SETTINGS_PAGES, type SettingsPage } from "../../settings/settings-registry";
+import { PageResetBar } from "./page-reset-bar";
 import { SettingsNav } from "./settings-nav";
 import { trapTab } from "../focus-trap";
 import { initSettings, settingsLoadState } from "../../settings/settings-store";
 import { LoadError } from "../controls/load-error";
+import { BACK_GLYPH } from "../blocks/back-glyph";
 
 interface SettingsScreenProps {
   open: boolean;
@@ -96,8 +98,8 @@ export function SettingsScreen({ open, onClose }: SettingsScreenProps) {
   // an unknown id can only come from a stale signal, and a blank screen is a
   // worse answer than the default one.
   const active =
-    SETTINGS_CATEGORIES.find((category) => category.id === activeCategory.value) ??
-    SETTINGS_CATEGORIES[0];
+    visibleSettingsCategories().find((category) => category.id === activeCategory.value) ??
+    visibleSettingsCategories()[0];
   const Section = active.Section;
   const studio = active.id === "appearance" || active.id === "agents";
   const loading = settingsLoadState.value.status === "loading";
@@ -125,7 +127,7 @@ export function SettingsScreen({ open, onClose }: SettingsScreenProps) {
           title="Back to Deck (Esc)"
           onClick={onClose}
         >
-          <DeckIcon icon={CaretLeft} size={ROW_ICON} />
+          <DeckIcon icon={BACK_GLYPH} size={GLYPH_ROW} />
           Back
         </button>
         {/* The decorative `~/deck/settings` path stood here until 2026-08-19
@@ -156,6 +158,9 @@ export function SettingsScreen({ open, onClose }: SettingsScreenProps) {
             <header class="settings-screen__intro">
               <h2 class="settings-screen__title">{active.label}</h2>
               <p class="settings-screen__lede">{active.description}</p>
+              {(SETTINGS_PAGES as readonly string[]).includes(active.id) ? (
+                <PageResetBar page={active.id as SettingsPage} label={active.label} />
+              ) : null}
             </header>
             {settingsLoadState.value.status === "error" ? (
               <LoadError

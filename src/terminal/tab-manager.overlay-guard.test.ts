@@ -11,8 +11,9 @@ import {
   saveDialogOpen,
   settingsOpen,
   shortcutCaptureActive,
+  usageOpen,
 } from "../chrome/events";
-import { quickLaunchOpen, resetLauncherStore } from "../launcher/launcher-store";
+import { resetLauncherStore } from "../launcher/launcher-store";
 import { activeTabIndex, tabViews, statusInfo } from "./tabs-store";
 import { settings } from "../settings/settings-store";
 import { DEFAULT_SETTINGS } from "../settings/settings-schema";
@@ -118,10 +119,46 @@ describe("overlay scope guard — blocks terminal/tab/pane actions while an over
   afterEach(() => {
     boardOpen.value = false;
     settingsOpen.value = false;
+    usageOpen.value = false;
     saveDialogOpen.value = false;
     editorRequest.value = null;
     shortcutCaptureActive.value = false;
     consentDialog.value = false;
+  });
+
+  it("the open usage details page blocks a pane action but not the dock's chrome actions", async () => {
+    // The page covers the stage's content area, so ⌘W behind it would close a
+    // pane nobody can see; the dock beside it stays live and must stay closable.
+    const { tm } = setup({});
+    await tm.materialize({ layout: null, cwds: ["/a"] });
+    await tm.splitActive("row");
+    await tm.init();
+    await flush();
+    usageOpen.value = true;
+
+    tm.runAction("close-pane");
+    await flush();
+    expect(statusInfo.value.paneCount).toBe(2);
+
+    const before = settings.value.dockOpen;
+    tm.runAction("toggle-dock");
+    expect(settings.value.dockOpen).toBe(!before);
+
+    tm.dispose();
+  });
+
+  it("open-usage reaches App's seam even while the page is open", async () => {
+    const onOpenUsage = vi.fn();
+    const { tm } = setup({ deps: { onOpenUsage } });
+    await tm.init();
+    await flush();
+    usageOpen.value = true;
+
+    tm.runAction("open-usage");
+
+    expect(onOpenUsage).toHaveBeenCalledTimes(1);
+
+    tm.dispose();
   });
 
   it("close-pane via runAction is blocked while the usage-consent dialog is up", async () => {
@@ -303,17 +340,17 @@ describe("overlay scope guard — blocks terminal/tab/pane actions while an over
     tm.dispose();
   });
 
-  it("new-tab still raises Quick Launch while Settings is open — App closes the unavailable tool", async () => {
-    const { tm } = setup({});
+  it("new-tab still reaches the launcher while Settings is open — App closes the unavailable tool", async () => {
+    const onOpenTaskLauncher = vi.fn();
+    const { tm } = setup({ deps: { onOpenTaskLauncher } });
     await tm.init();
     await flush();
-    quickLaunchOpen.value = false;
     settingsOpen.value = true;
 
     tm.runAction("new-tab");
     await flush();
 
-    expect(quickLaunchOpen.value).toBe(true);
+    expect(onOpenTaskLauncher).toHaveBeenCalledTimes(1);
 
     tm.dispose();
   });
@@ -323,35 +360,35 @@ describe("overlay scope guard — blocks terminal/tab/pane actions while an over
   // SavePresetDialog draft was up. That let Cmd+T (or the menu's "New Tab")
   // mount an overlay underneath the modal scrim (z-40 > board's z-30): its
   // own mount-focus effect then stole DOM focus away from the live draft, so
-  // a later Enter could silently act on something behind it. Quick Launch is
+  // a later Enter could silently act on something behind it. The launcher is
   // non-modal, but the "board" scope still blocks raising it under that draft.
   it("new-tab is now blocked while a PresetEditor draft is open (F2 — 'always' used to bypass every overlay, not just the board)", async () => {
-    const { tm } = setup({});
+    const onOpenTaskLauncher = vi.fn();
+    const { tm } = setup({ deps: { onOpenTaskLauncher } });
     await tm.init();
     await flush();
-    quickLaunchOpen.value = false;
 
     editorRequest.value = { source: "live" };
     tm.runAction("new-tab");
     await flush();
 
-    expect(quickLaunchOpen.value).toBe(false);
+    expect(onOpenTaskLauncher).not.toHaveBeenCalled();
 
     editorRequest.value = null;
     tm.dispose();
   });
 
   it("new-tab is blocked while the SavePresetDialog is open too (F2)", async () => {
-    const { tm } = setup({});
+    const onOpenTaskLauncher = vi.fn();
+    const { tm } = setup({ deps: { onOpenTaskLauncher } });
     await tm.init();
     await flush();
-    quickLaunchOpen.value = false;
 
     saveDialogOpen.value = true;
     tm.runAction("new-tab");
     await flush();
 
-    expect(quickLaunchOpen.value).toBe(false);
+    expect(onOpenTaskLauncher).not.toHaveBeenCalled();
 
     saveDialogOpen.value = false;
     tm.dispose();
@@ -536,6 +573,7 @@ describe("overlay scope guard — blocks terminal/tab/pane actions while an over
         "check-for-updates",
         "focus-next-attention",
         "open-release-notes",
+        "send-feedback",
         // The Edit menu's three (2026-08-19). "always" for a third reason
         // beyond this list's other two: they act on whatever holds the caret
         // and never on the pane, so the "pane" tier — which blocks the moment
@@ -545,6 +583,13 @@ describe("overlay scope guard — blocks terminal/tab/pane actions while an over
         "undo",
         "redo",
         "toggle-settings",
+        // GUI zoom acts on the window, so it works under Settings too (CMP-16).
+        "gui-zoom-in",
+        "gui-zoom-out",
+        "gui-zoom-reset",
+        // The usage details page (2026-10-15): it ranks as an overlay while open,
+        // so a tier would let the open page block its own chord (spec R3).
+        "open-usage",
         // Joined 2026-09-28 for `toggle-settings`'s reason: Mission Control
         // ranks as an overlay while open, so a tier would strand it (DL-35.1).
         "toggle-mission-control",

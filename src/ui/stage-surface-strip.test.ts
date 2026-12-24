@@ -1,10 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// The strip asks the DOM whether focus is in the diff column; this file runs
+// without one, so the answer is a stub the cases below set.
+vi.mock("../files/changes/diff-column-focus", () => ({
+  focusInDiffColumn: vi.fn(() => false),
+  closeDiffColumn: vi.fn(),
+}));
+
+import { closeDiffColumn, focusInDiffColumn } from "../files/changes/diff-column-focus";
 import type { SurfaceStrip } from "../terminal/tab-manager";
 import type { BrowserClient, BrowserState } from "../browser/browser-client";
 import {
   browserOpen,
   browserSurfaceActive,
   EMPTY_STATE,
+  openBrowserAt,
   resetBrowserStore,
 } from "../browser/browser-store";
 import {
@@ -18,8 +28,10 @@ import {
 import {
   composeSurfaceStrip,
   stageSurfaceDescriptors,
+  takeStageForOpenedPage,
   takeStageForSurface,
 } from "./stage-surface-strip";
+import { missionControlOpen } from "./mission-control/mission-control-store";
 import { DEFAULT_SETTINGS } from "../settings/settings-schema";
 
 function state(overrides: Partial<BrowserState> = {}): BrowserState {
@@ -60,7 +72,10 @@ function fakeFiles(overrides: Partial<SurfaceStrip> = {}): SurfaceStrip {
 }
 
 beforeEach(() => {
+  vi.mocked(focusInDiffColumn).mockReturnValue(false);
+  vi.mocked(closeDiffColumn).mockClear();
   resetBrowserStore();
+  missionControlOpen.value = false;
   // Both surface stores are window-scoped singletons, so a board left open by
   // one case would change every count in the next one.
   resetAgentBoardStore();
@@ -70,7 +85,7 @@ describe("composeSurfaceStrip with the browser tab closed", () => {
   // The invariant protecting every existing TabManager behavior: while no
   // browser tab exists, the composed strip must be indistinguishable from
   // the file controller it wraps.
-  it("delegates every method bit-identically to the file strip", async () => {
+  it("keeps documents out of the strip while preserving focused commands and last-surface protection", async () => {
     const files = fakeFiles({ activeIndex: vi.fn(() => 1) });
     const onChanged = vi.fn();
     const strip = composeSurfaceStrip({
@@ -79,9 +94,10 @@ describe("composeSurfaceStrip with the browser tab closed", () => {
       onChanged,
     });
 
-    expect(strip.count()).toBe(2);
+    expect(strip.count()).toBe(0);
     expect(strip.total()).toBe(3);
-    expect(strip.activeIndex()).toBe(1);
+    expect(strip.activeIndex()).toBe(-1);
+    expect(strip.hasFocus?.()).toBe(true);
     strip.activate(1);
     expect(files.activate).toHaveBeenCalledWith(1);
     strip.deactivate();
@@ -99,6 +115,43 @@ describe("composeSurfaceStrip with the browser tab closed", () => {
   });
 });
 
+describe("composeSurfaceStrip with focus in the diff column (D13)", () => {
+  it("claims focus, so ⌘W never reaches closePane() and offers to close the agent", () => {
+    vi.mocked(focusInDiffColumn).mockReturnValue(true);
+    const strip = composeSurfaceStrip({
+      files: fakeFiles({ activeIndex: vi.fn(() => -1) }),
+      client: fakeClient(),
+      onChanged: vi.fn(),
+    });
+    expect(strip.hasFocus?.()).toBe(true);
+  });
+
+  it("closes the column and nothing else, whatever else holds the stage", async () => {
+    vi.mocked(focusInDiffColumn).mockReturnValue(true);
+    browserOpen.value = true;
+    browserSurfaceActive.value = true;
+    const files = fakeFiles({ activeIndex: vi.fn(() => 1) });
+    const onChanged = vi.fn();
+    const strip = composeSurfaceStrip({ files, client: fakeClient(), onChanged });
+
+    await strip.close();
+    expect(closeDiffColumn).toHaveBeenCalledTimes(1);
+    expect(files.close).not.toHaveBeenCalled();
+    expect(browserOpen.value).toBe(true);
+    expect(browserSurfaceActive.value).toBe(true);
+    expect(onChanged).not.toHaveBeenCalled();
+  });
+
+  it("changes nothing for focus anywhere else", async () => {
+    const files = fakeFiles({ activeIndex: vi.fn(() => -1) });
+    const strip = composeSurfaceStrip({ files, client: fakeClient(), onChanged: vi.fn() });
+    expect(strip.hasFocus?.()).toBe(false);
+    await strip.close();
+    expect(closeDiffColumn).not.toHaveBeenCalled();
+    expect(files.close).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("composeSurfaceStrip with the browser tab open", () => {
   it("appends the browser as the segment's last surface", () => {
     browserOpen.value = true;
@@ -107,12 +160,12 @@ describe("composeSurfaceStrip with the browser tab open", () => {
       client: fakeClient(),
       onChanged: vi.fn(),
     });
-    expect(strip.count()).toBe(3);
+    expect(strip.count()).toBe(1);
     expect(strip.total()).toBe(4);
     expect(strip.activeIndex()).toBe(-1); // nothing active yet
 
     browserSurfaceActive.value = true;
-    expect(strip.activeIndex()).toBe(2); // files.count() — after the files
+    expect(strip.activeIndex()).toBe(0); // files.count() — after the files
   });
 
   it("activating the browser index steps the file surface back", () => {
@@ -125,31 +178,40 @@ describe("composeSurfaceStrip with the browser tab open", () => {
       onChanged,
     });
 
-    strip.activate(2);
+    strip.activate(0);
     expect(browserSurfaceActive.value).toBe(true);
     expect(files.deactivate).toHaveBeenCalledTimes(1);
     expect(files.activate).not.toHaveBeenCalled();
     expect(onChanged).toHaveBeenCalledTimes(1);
 
     // Re-activating the already-active browser is a no-op, not a re-notify.
-    strip.activate(2);
+    strip.activate(0);
     expect(onChanged).toHaveBeenCalledTimes(1);
   });
 
-  it("activating a file index steps the browser back and hides its view", () => {
+  it("routes focused document commands without taking the browser off the stage", async () => {
     browserOpen.value = true;
     browserSurfaceActive.value = true;
-    const files = fakeFiles();
+    const files = fakeFiles({
+      activeIndex: () => 0,
+      canToggleView: () => true,
+      toggleView: vi.fn(),
+    });
     const client = fakeClient();
-    const onChanged = vi.fn();
-    const strip = composeSurfaceStrip({ files, client, onChanged });
-
-    strip.activate(0);
-    expect(browserSurfaceActive.value).toBe(false);
-    expect(browserOpen.value).toBe(true); // the chip survives losing the stage
-    expect(client.setVisible).toHaveBeenCalledWith(false);
-    expect(files.activate).toHaveBeenCalledWith(0);
-    expect(onChanged).toHaveBeenCalledTimes(1);
+    const strip = composeSurfaceStrip({ files, client, onChanged: vi.fn() });
+    expect(strip.count()).toBe(1);
+    expect(strip.hasFocus?.()).toBe(true);
+    await strip.save();
+    await strip.close();
+    strip.focus();
+    strip.toggleView?.();
+    expect(files.save).toHaveBeenCalledOnce();
+    expect(files.close).toHaveBeenCalledOnce();
+    expect(files.focus).toHaveBeenCalledOnce();
+    expect(files.toggleView).toHaveBeenCalledOnce();
+    expect(strip.canToggleView?.()).toBe(true);
+    expect(browserSurfaceActive.value).toBe(true);
+    expect(client.setVisible).not.toHaveBeenCalled();
   });
 
   it("deactivate steps both surfaces back (a terminal took the stage)", () => {
@@ -248,14 +310,14 @@ describe("the agent board slot", () => {
       client: fakeClient(),
       onChanged: vi.fn(),
     });
-    expect(strip.count()).toBe(3); // two file tabs plus the browser
+    expect(strip.count()).toBe(1); // two file tabs plus the browser
 
     openAgentBoard();
-    expect(strip.count()).toBe(4);
+    expect(strip.count()).toBe(2);
     expect(strip.total()).toBe(5);
     // Files, then the browser, then the board — the index space is
     // bookkeeping, and the merged strip places the chip by this key instead.
-    expect(strip.orderKey?.(3)).toBe(agentBoardOpenedAt.value);
+    expect(strip.orderKey?.(1)).toBe(agentBoardOpenedAt.value);
   });
 
   it("activates the board, and a terminal tab steps it back", () => {
@@ -265,9 +327,9 @@ describe("the agent board slot", () => {
 
     openAgentBoard();
     stepAgentBoardBack(); // the chip exists, but a terminal holds the stage
-    strip.activate(1);
+    strip.activate(0);
     expect(agentBoardSurfaceActive.value).toBe(true);
-    expect(strip.activeIndex()).toBe(1);
+    expect(strip.activeIndex()).toBe(0);
     expect(files.deactivate).toHaveBeenCalledTimes(1);
     expect(files.activate).not.toHaveBeenCalled();
     expect(onChanged).toHaveBeenCalledTimes(1);
@@ -305,20 +367,14 @@ describe("the agent board slot", () => {
   it("describes every slot by kind, in SurfaceStrip index order", () => {
     browserOpen.value = true;
     openAgentBoard();
-    const descriptors = stageSurfaceDescriptors(
-      fakeFiles({ count: vi.fn(() => 1), orderKey: vi.fn(() => 7) }),
-    );
-
-    expect(descriptors.map((slot) => slot.kind)).toEqual(["file", "browser", "agent-board"]);
-    expect(descriptors.map((slot) => slot.index)).toEqual([0, 1, 2]);
-    expect(descriptors[0].openedAt).toBe(7);
-    expect(descriptors[2].openedAt).toBe(agentBoardOpenedAt.value);
+    const descriptors = stageSurfaceDescriptors();
+    expect(descriptors.map((slot) => slot.kind)).toEqual(["browser", "agent-board"]);
+    expect(descriptors.map((slot) => slot.index)).toEqual([0, 1]);
+    expect(descriptors[1].openedAt).toBe(agentBoardOpenedAt.value);
   });
 
-  it("describes only the files while neither the browser nor the board is open", () => {
-    expect(
-      stageSurfaceDescriptors(fakeFiles({ count: vi.fn(() => 2) })).map((s) => s.kind),
-    ).toEqual(["file", "file"]);
+  it("has no strip slots while neither browser nor board is open", () => {
+    expect(stageSurfaceDescriptors()).toEqual([]);
   });
 });
 
@@ -388,5 +444,67 @@ describe("a chip press keeps exactly one surface on the stage", () => {
     const files = fakeFiles();
     expect(takeStageForSurface("agent-board", { files, client: fakeClient() })).toBe(false);
     expect(files.deactivate).not.toHaveBeenCalled();
+  });
+});
+
+describe("openBrowserAt with the real stage rule", () => {
+  // The order the dev-servers popover relies on: competing surfaces step back
+  // through `takeStageForSurface` BEFORE the browser flags flip, so the file
+  // surface and the board never share the stage with the page.
+  const prepare = (files: SurfaceStrip, client: BrowserClient) => () => {
+    takeStageForOpenedPage({ files, client });
+  };
+
+  it("takes the stage from the board and the file surface for a closed browser", async () => {
+    openAgentBoard();
+    const files = fakeFiles();
+    const client = fakeClient();
+    const onChanged = vi.fn();
+
+    const result = await openBrowserAt("http://127.0.0.1:5173/", {
+      client,
+      prepareStage: prepare(files, client),
+      onChanged,
+    });
+
+    expect(result.ok).toBe(true);
+    expect(files.deactivate).toHaveBeenCalledTimes(1);
+    expect(agentBoardSurfaceActive.value).toBe(false);
+    expect(agentBoardOpen.value).toBe(true);
+    expect(browserOpen.value).toBe(true);
+    expect(browserSurfaceActive.value).toBe(true);
+    expect(onChanged).toHaveBeenCalled();
+  });
+
+  it("brings an open browser from behind the board and loads the address", async () => {
+    browserOpen.value = true;
+    openAgentBoard();
+    const files = fakeFiles();
+    const client = fakeClient();
+
+    await openBrowserAt("http://127.0.0.1:5174/", {
+      client,
+      prepareStage: prepare(files, client),
+      onChanged: vi.fn(),
+    });
+
+    expect(agentBoardSurfaceActive.value).toBe(false);
+    expect(browserSurfaceActive.value).toBe(true);
+    expect(client.navigate).toHaveBeenCalledWith("http://127.0.0.1:5174/");
+  });
+
+  it("dismisses Mission Control, which would otherwise cover the page it just showed", async () => {
+    browserOpen.value = true;
+    missionControlOpen.value = true;
+    const client = fakeClient();
+
+    await openBrowserAt("http://127.0.0.1:5173/", {
+      client,
+      prepareStage: prepare(fakeFiles(), client),
+      onChanged: vi.fn(),
+    });
+
+    expect(missionControlOpen.value).toBe(false);
+    expect(browserSurfaceActive.value).toBe(true);
   });
 });

@@ -6,9 +6,14 @@ import {
   Gear,
   GitFork,
   Info,
+  ArrowClockwise,
+  Plus,
+  SlidersHorizontal,
   SquareHalf,
   TerminalWindow,
 } from "@phosphor-icons/react";
+import { stageLauncherEnabled } from "../launcher/stage-launcher-enabled";
+import { setupMenuActions, type SetupMenuActions } from "../repo-config/setup-menu-actions";
 import { AgentGlyph } from "./controls/agent-glyph";
 import { CHROME_ICON, DeckIcon } from "./controls/deck-icon";
 import { subjectWhere, type MenuSubject } from "./agent-rail-card-model";
@@ -304,7 +309,14 @@ export interface CardActions {
   /** `openQuickAgent(agentId, destination)` — the destination overrides both
    * cwd and workspace tag, which is what that argument was built for. */
   onRunAgent(agentId: string, workspacePath: string): void;
-  onOpenAgentLauncher?(workspacePath: string): void;
+  /** Raises the launcher aimed at a checkout; null aims it at the most recent project. */
+  onOpenAgentLauncher?(workspacePath: string | null): void;
+  /**
+   * A press on a project's rail header while the stage launcher is up: aim it at that project.
+   * Wired only with the `stageLauncher` switch on. True when a launcher took the press, so the
+   * caller leaves the project's panes alone; false when none is showing.
+   */
+  onRetargetLauncher?(workspacePath: string): boolean;
   /** Open a plain shell in a new Deck tab at this checkout. */
   onOpenShell?(workspacePath: string): void;
   /**
@@ -316,8 +328,6 @@ export interface CardActions {
   onManageAgents?(): void;
   /** `TabManager.splitInWorkspace` — materialize-then-split (spec §11.1). */
   onSplitHere(workspacePath: string): void;
-  /** Quick Launch's create-worktree subview, prefilled with this repository. */
-  onCreateBranch?(repoPath: string): void;
   /** `open_in_app` with the catalog's `finder` entry. */
   onOpenFolder?(path: string): void;
   /** The installed app each OS row will actually launch, for its detail line. */
@@ -391,6 +401,11 @@ const ACTION_GLYPHS = {
   // open folder two rows above it (the glyph-uniqueness rule the 2026-08-30
   // change recorded for this column).
   board: FolderPlus,
+  // The stage launcher's single `New agent…` row.
+  agent: Plus,
+  // Repo config (`repoConfig`): re-run a worktree's setup, open the repository's Projects page.
+  rerun: ArrowClockwise,
+  project: SlidersHorizontal,
 } as const;
 
 /**
@@ -404,6 +419,21 @@ const ACTION_GLYPHS = {
  * can only come from a settled probe.
  */
 function agentRows(actions: CardActions, subject: MenuSubject): readonly MenuRow[] {
+  // `stageLauncher` (LCH-4): one launcher, so one row opens it on this checkout, whatever
+  // discovery has answered; the launcher lists the agents.
+  const openLauncher = actions.onOpenAgentLauncher;
+  if (openLauncher !== undefined && stageLauncherEnabled()) {
+    return [
+      {
+        kind: "action",
+        id: "new-agent",
+        title: "New agent…",
+        detail: "Choose agents for this checkout",
+        glyph: "agent",
+        run: () => openLauncher(subject.path),
+      },
+    ];
+  }
   if (!actions.agentsResolved) {
     return [
       {
@@ -449,6 +479,7 @@ export function actionGroups(
   actions: CardActions,
   subject: MenuSubject,
   placement: MenuPlacement = "anchored",
+  repo: SetupMenuActions = setupMenuActions(subject),
 ): readonly (readonly MenuRow[])[] {
   const agents = agentRows(actions, subject);
   const openShell = actions.onOpenShell;
@@ -478,30 +509,27 @@ export function actionGroups(
       },
     },
   ];
-  const createBranch = actions.onCreateBranch;
-  // Dropped, not disabled, for a checkout git does not know (DL-19.7): a
-  // plain folder has no branch to fork from, and `subject.branch` is null
-  // there — the row would have promised `Branch off null`.
-  if (createBranch !== undefined && subject.labelled && subject.branch !== null) {
-    const branch = subject.branch;
+  const { rerun, settings: openSettings } = repo;
+  if (rerun !== undefined) {
     work.push({
       kind: "action",
-      id: "branch",
-      title: "Create branch from here",
-      detail: `Branch off ${branch}`,
-      glyph: "branch",
-      run: () => {
-        // The REPOSITORY, not this checkout (code review, 2026-08-31):
-        // `worktree_add` runs against a repository, and passing a linked
-        // worktree made `suggestWorktreeDest` propose a destination beside
-        // that worktree instead of beside the repository. `Branch off
-        // <branch>` above is still this checkout's branch — that half was
-        // always right, and it is what "from here" means.
-        createBranch(subject.repositoryPath);
-      },
+      id: "rerun-setup",
+      title: "Re-run setup",
+      detail: "Run this repo's setup again",
+      glyph: "rerun",
+      run: rerun,
     });
   }
-
+  if (openSettings !== undefined) {
+    work.push({
+      kind: "action",
+      id: "project-settings",
+      title: "Project settings…",
+      detail: "Setup, shared files, branch prefix",
+      glyph: "project",
+      run: openSettings,
+    });
+  }
   const os: ActionRow[] = [];
   const openFolder = actions.onOpenFolder;
   if (openFolder !== undefined) {
@@ -645,7 +673,7 @@ export function CardActionsMenu(props: CardActionsMenuProps) {
     }
     focusedFirstRow.current = true;
     rows()[0]?.focus();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only placement re-runs this; rows() reads the live DOM
   }, [placed]);
 
   useEffect(() => {
@@ -680,7 +708,7 @@ export function CardActionsMenu(props: CardActionsMenuProps) {
     return () => {
       document.removeEventListener("keydown", onKeyDown);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- registered once; rows() reads the live DOM on every key
   }, []);
 
   return (

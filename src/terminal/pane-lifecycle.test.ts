@@ -82,6 +82,23 @@ describe("createPaneLifecycle respawn", () => {
     expect(made[1].focusCalls).toBe(0);
   });
 
+  it("spends a setup token on the first spawn only; Enter-respawn is a plain shell", async () => {
+    const pty = createMemoryPtyClient({ nextId: 1 });
+    const life = createPaneLifecycle({
+      pty,
+      getSettings: () => DEFAULT_SETTINGS as Settings,
+      onWriteWhileExited() {},
+      onFocus() {},
+      createPane(id, _settings, events) {
+        return fakePane(id, events);
+      },
+    });
+    const setupPane = await life.spawnPane("/wt", "token-1");
+    expect(pty.sessions.get(setupPane.id)).toMatchObject({ setupRun: "token-1" });
+    const result = await life.respawn(setupPane.id, leaf(setupPane.id), setupPane.id);
+    expect(pty.sessions.get(result?.activeId ?? -1)).not.toHaveProperty("setupRun");
+  });
+
   it("replaces the leaf id and removes the old pane from the map", async () => {
     const pty = createMemoryPtyClient({ nextId: 10 });
     const life = createPaneLifecycle({

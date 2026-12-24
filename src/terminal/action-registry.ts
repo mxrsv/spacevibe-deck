@@ -5,6 +5,14 @@
  * reads `scope`. See docs/internals/terminal.md.
  */
 
+import {
+  isReleaseSwitchEnabled,
+  type ReleaseSwitchId,
+  type ReleaseSwitchSnapshot,
+} from "../lib/release-switches";
+
+export type ActionCapability = "electron";
+
 export type OverlayTier = "pane" | "settings" | "board" | "modal";
 
 /**
@@ -49,6 +57,8 @@ export type ActionScope = OverlayTier | "always";
 export type MenuSubmenu = "App" | "File" | "Edit" | "View" | "Window";
 
 export interface ActionDefinition {
+  readonly releaseSwitch?: ReleaseSwitchId;
+  readonly capability?: ActionCapability;
   /** Stable string — also the id sent over Tauri IPC (`menu:action` payload). */
   readonly id: string;
   /** Display name — today's macOS menu label; reserved for a future cheat sheet/command palette. */
@@ -76,12 +86,12 @@ export interface ActionDefinition {
    */
   readonly scope: ActionScope;
   /**
-   * Menu position. `group` only matters for a submenu generated entirely
-   * from the registry (File, View — see scripts/generate-menu.ts, a later
-   * task): items sharing a group render adjacent; a group change from the
-   * previous item in the same submenu inserts a separator. App/Edit/Window
-   * mix in native Cocoa builtins, so they stay hand-written in `menu.rs` —
-   * `group` is ignored there.
+   * Menu position. `group` only matters for a submenu built entirely from
+   * the registry (File, View — see `electron/menu.ts`): items sharing a group
+   * render adjacent; a group change from the previous item in the same
+   * submenu inserts a separator. App/Edit/Window mix in native Cocoa
+   * builtins, so they stay hand-written in the menu template — `group` is
+   * ignored there.
    */
   readonly menu?: {
     readonly submenu: MenuSubmenu;
@@ -148,6 +158,14 @@ export const ACTION_REGISTRY = [
     menu: { submenu: "App" },
   },
   {
+    // Opens the landing's feedback page; intercepted by App like the two
+    // updater rows above, so it never reaches TabManager.
+    id: "send-feedback",
+    label: "Send Feedback…",
+    scope: "always",
+    menu: { submenu: "App" },
+  },
+  {
     id: "toggle-settings",
     label: "Settings…",
     // Bypasses the overlay guard: gating it would strand Settings open with
@@ -181,6 +199,23 @@ export const ACTION_REGISTRY = [
     id: "reopen-tab",
     label: "Reopen Closed Tab",
     scope: "pane",
+    menu: { submenu: "File", group: "primary" },
+  },
+  {
+    // The stage launcher's Open folder (LCH-5): the rail's Folder verb, then the launcher aims at
+    // the new folder. Routed to App through the same seam as `clone-repository`.
+    id: "open-folder",
+    label: "Open Folder…",
+    scope: "board",
+    menu: { submenu: "File", group: "primary" },
+    releaseSwitch: "stageLauncher",
+  },
+  {
+    // Opens the Open Board on its Clone form; intercepted by App like
+    // `send-feedback`, so it never reaches TabManager and no chord exists.
+    id: "clone-repository",
+    label: "Clone Repository…",
+    scope: "board",
     menu: { submenu: "File", group: "primary" },
   },
   {
@@ -330,9 +365,7 @@ export const ACTION_REGISTRY = [
   // surface takes the stage) would block them exactly where they are needed.
   //
   // Deliberately NO `menu` field: the Electron template hand-writes these
-  // three so they can keep the Cocoa position and label users expect, and
-  // omitting the field keeps `scripts/generate-menu.ts` — and with it Tauri's
-  // hand-written `menu.rs`, which still carries the Cocoa builtins — untouched.
+  // three so they can keep the Cocoa position and label users expect.
   {
     id: "select-all",
     label: "Select All",
@@ -389,6 +422,26 @@ export const ACTION_REGISTRY = [
     label: "Actual Size",
     scope: "pane",
     menu: { submenu: "View", group: "font" },
+  },
+  // GUI zoom (CMP-16): the whole window, not the terminal font above. `always`
+  // because it acts on the window and must work under Settings or any overlay.
+  {
+    id: "gui-zoom-in",
+    label: "Zoom In",
+    scope: "always",
+    menu: { submenu: "View", group: "gui-zoom" },
+  },
+  {
+    id: "gui-zoom-out",
+    label: "Zoom Out",
+    scope: "always",
+    menu: { submenu: "View", group: "gui-zoom" },
+  },
+  {
+    id: "gui-zoom-reset",
+    label: "Reset Zoom",
+    scope: "always",
+    menu: { submenu: "View", group: "gui-zoom" },
   },
   {
     id: "focus-next-attention",
@@ -454,8 +507,8 @@ export const ACTION_REGISTRY = [
     // Tier "pane" and in `isChromeScopedAction` alongside `toggle-dock`, for the
     // same reasons: the sidebar stands BESIDE the stage, a document on the stage
     // must not strand it, and every overlay covers the column with the grid.
-    // On Electron the sidebar's collapse is DL-27.29's avatar column; Tauri
-    // hides it (DL-18.9). Performable only while a tab is open — with none the
+    // The sidebar's collapse is DL-27.29's avatar column. Performable only
+    // while a tab is open — with none the
     // rail does not exist, so the key reaches whatever holds focus.
     scope: "pane",
     menu: { submenu: "View", group: "explorer" },
@@ -482,6 +535,17 @@ export const ACTION_REGISTRY = [
     // dialog (menu grammar, DL-23.2's registry half). In
     // `isChromeScopedAction` alongside `toggle-dock`, for the same reason.
     scope: "pane",
+    menu: { submenu: "View", group: "explorer" },
+  },
+  {
+    id: "open-usage",
+    label: "Usage Details",
+    // `"always"`, `toggle-settings`'s reason: the page ranks as an overlay while
+    // open (`openOverlayRanks`), so any tier would let its own open page block
+    // the chord that re-opens or leaves it. The open half has its own preflight
+    // in `App` — it refuses over Settings, the board, a launch page and every
+    // modal. The dock's Details control and this item are one command (spec R4).
+    scope: "always",
     menu: { submenu: "View", group: "explorer" },
   },
   {
@@ -622,3 +686,16 @@ export function isActionId(
 // below so no consumer of this module had to change its import path.
 export type { KeyBinding, CharKeyBinding, PhysicalKeyBinding } from "./default-keymaps";
 export { MACOS_KEYMAP, WINDOWS_KEYMAP } from "./default-keymaps";
+
+/** Shared UI/chord/menu policy; preserve registry entries and stable IDs. */
+export function isActionAvailable(
+  action: ActionDefinition,
+  switches: ReleaseSwitchSnapshot,
+  capabilities: readonly ActionCapability[],
+): boolean {
+  return (
+    (action.releaseSwitch === undefined ||
+      isReleaseSwitchEnabled(action.releaseSwitch, switches)) &&
+    (action.capability === undefined || capabilities.includes(action.capability))
+  );
+}

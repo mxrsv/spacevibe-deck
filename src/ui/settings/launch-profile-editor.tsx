@@ -6,6 +6,7 @@ import { ConfigGroup, ConfigRow, NOT_AVAILABLE_ON_WINDOWS } from "../controls/co
 import { CommitInput } from "../controls/commit-input";
 import { AgentChoiceValue, CLI_DEFAULT_CHOICE } from "./agent-choice-value";
 import { settings, updateSettings } from "../../settings/settings-store";
+import { AGENT_ROW_KEYS, agentEntryChanged } from "../../settings/settings-rows";
 import { signalAdaptersPatch } from "../../settings/signal-adapter-choice";
 import {
   agentHooksSupported,
@@ -14,7 +15,9 @@ import {
 import { BUILTIN_AGENTS, type BuiltinAgent } from "../../lib/agent-catalog";
 import { AGENT_LOGOS } from "../../lib/agent-logos";
 import { letterAvatar } from "../../lib/letter-avatar";
-import { detectedAgents, ensureAgentsDetected } from "../../terminal/agent-detection-store";
+import { detectedAgents } from "../../terminal/agent-detection-store";
+import { AgentInstallControl } from "../../launcher/agent-install-control";
+import { installOfferFor, probeAgentsNow } from "../../launcher/agent-install-store";
 import {
   commandAgentId,
   commandFlags,
@@ -26,6 +29,8 @@ import {
 import { AgentLaunchFlags } from "./agent-launch-flags";
 import { agentLaunchCommand } from "../../lib/launch-command";
 import { modelsFor, runtimeFor, type AgentRuntimeDefault } from "../../launcher/runtime-catalog";
+import { Button } from "../controls/button";
+import { Switch } from "../controls/switch";
 
 /**
  * The agent catalog in Settings → Agents.
@@ -41,9 +46,10 @@ import { modelsFor, runtimeFor, type AgentRuntimeDefault } from "../../launcher/
  * The list splits on what is actually on `$PATH`. **Installed** is what the
  * discovery probe found; **Available to install** is everything else Deck
  * knows how to launch, kept visible so the answer to "can Deck run X" is on
- * screen rather than in a docs page. Refresh re-runs the probe, because a CLI
- * installed in another terminal will not otherwise appear until the cache
- * expires.
+ * screen rather than in a docs page. A missing agent carries `Install` on its
+ * row (or `Get`, when Deck has no verified command), and Refresh forces a
+ * fresh probe, because a CLI installed in another terminal will not otherwise
+ * appear until the cache expires.
  *
  * Enabled/Disabled is per agent and it is the ONLY thing that removes a row
  * from the pickers — a built-in cannot be deleted, because Deck would just
@@ -53,11 +59,13 @@ import { modelsFor, runtimeFor, type AgentRuntimeDefault } from "../../launcher/
  * an agent's website, and Set default. `BuiltinAgent.url` and
  * `Settings.defaultAgent` are both KEPT — the data is right either way, and
  * "Set default" was called a temporary removal — so restoring either is markup,
- * not a migration.
+ * not a migration. The website link has since returned in one place only
+ * (2026-10-10): `Get`, on a missing agent with no install command. An installed
+ * row shows no link.
  */
 
 /** The agent's brand mark, or the letter avatar every unmarked agent wears. */
-function AgentMark({ id, label }: { id: string; label: string }) {
+export function AgentMark({ id, label }: { id: string; label: string }) {
   const logo = AGENT_LOGOS[id];
   if (logo !== undefined) {
     return <img class="lp-mark" src={logo} alt="" />;
@@ -71,7 +79,7 @@ function AgentMark({ id, label }: { id: string; label: string }) {
 }
 
 /** A command, split so the binary reads louder than its flags. */
-function CommandLine({ command }: { command: string }) {
+export function CommandLine({ command }: { command: string }) {
   const flags = commandFlags(command);
   return (
     <span class="lp-command">
@@ -93,7 +101,7 @@ function CommandLine({ command }: { command: string }) {
  * typed `claude`. A display that derives the sentence independently is a
  * promise nothing keeps.
  */
-function effectiveCommand(
+export function effectiveCommand(
   agent: BuiltinAgent,
   profiles: readonly LaunchProfile[],
   defaults: Readonly<Record<string, string>>,
@@ -111,38 +119,33 @@ function EnabledToggle({
   onChange: (next: boolean) => void;
 }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={enabled}
+    <Switch
       aria-label={`${agent.label} availability`}
-      class={`cfg-btn lp-enabled ${enabled ? "cfg-btn--on" : "cfg-btn--off"}`}
+      checked={enabled}
       title={enabled ? "Enabled in agent pickers" : "Disabled in agent pickers"}
-      onClick={() => onChange(!enabled)}
-    >
-      {enabled ? "on" : "off"}
-    </button>
+      onCheckedChange={onChange}
+    />
   );
 }
 
 /** The agents a signal adapter exists for (spec §4 stage 2, v1). */
-const ADAPTER_AGENTS: ReadonlySet<string> = new Set(["claude", "codex", "opencode"]);
+export const ADAPTER_AGENTS: ReadonlySet<string> = new Set(["claude", "codex", "opencode"]);
 
 /**
- * The adapters that work ONLY through an installed hook script, so the host's
- * "no hooks here" answer speaks for them and for nothing else. Codex is
- * excluded although it also has a hook script: its always-ring launch flag
- * (`launch-augment.ts`) is applied on every Electron host, Windows included,
- * so its switch still does something there and must keep working. opencode's
- * adapter is a pinned server port, no hook script at all.
+ * The adapters that work ONLY through an installed hook script or plugin, so
+ * the host's "no hooks here" answer speaks for them and for nothing else.
+ * opencode's plugin is loaded through the POSIX shell wrappers, so Windows has
+ * none. Codex is excluded although it also has a hook script: its always-ring
+ * launch flag (`launch-augment.ts`) is applied on every Electron host, Windows
+ * included, so its switch still does something there and must keep working.
  */
-const HOOK_ONLY_ADAPTER_AGENTS: ReadonlySet<string> = new Set(["claude"]);
+export const HOOK_ONLY_ADAPTER_AGENTS: ReadonlySet<string> = new Set(["claude", "opencode"]);
 
 /**
  * The per-agent adapter switch (agent-signal contract layer, stage 2; spec
  * §10.4): whether a launch of this agent is augmented so the CLI reports to
  * Deck — Claude's guarded user-level hooks, Codex's always-ring
- * notification flag, opencode's pinned server port. Off, the agent is read
+ * notification flag, opencode's plugin. Off, the agent is read
  * off the process table and output timing, and its marks are drawn hollow.
  * This setting stays inside the agent details, separate from availability.
  *
@@ -166,24 +169,17 @@ function SignalsToggle({
 }) {
   const shown = available && on;
   return (
-    <button
-      type="button"
-      role="switch"
-      class={`cfg-btn lp-signals ${shown ? "cfg-btn--on" : "cfg-btn--off"}${
-        available ? "" : " cfg-btn--disabled"
-      }`}
+    <Switch
       aria-label={`${agent.label} signals`}
-      aria-checked={shown}
+      checked={shown}
       aria-disabled={available ? undefined : true}
       title={available ? undefined : NOT_AVAILABLE_ON_WINDOWS}
-      onClick={() => {
+      onCheckedChange={(next) => {
         if (available) {
-          onChange(!on);
+          onChange(next);
         }
       }}
-    >
-      {shown ? "on" : "off"}
-    </button>
+    />
   );
 }
 
@@ -196,9 +192,12 @@ function AgentRow({
   signalsAvailable,
   onSignals,
   installed,
+  changed,
 }: {
   agent: BuiltinAgent;
   command: string;
+  /** This agent's on/off, signals or default command differs from the defaults. */
+  changed: boolean;
   enabled: boolean;
   onToggle: (next: boolean) => void;
   /** Null for an agent no adapter exists for; the switch is then omitted. */
@@ -210,6 +209,7 @@ function AgentRow({
 }) {
   const expanded = useSignal(false);
   const configureLaunch = useSignal(false);
+  const offered = installOfferFor(agent.id).kind !== "none";
   const detailsRef = useRef<HTMLDivElement>(null);
   const detailsId = `agent-settings-${agent.id}`;
   useLayoutEffect(() => {
@@ -220,16 +220,22 @@ function AgentRow({
 
   return (
     <div class="lp-agent-item">
-      <div class={`lp-agent ${enabled ? "" : "is-off"}`}>
+      <div
+        class={`lp-agent ${enabled ? "" : "is-off"} ${changed ? "is-changed" : ""}`}
+        data-setting={AGENT_ROW_KEYS.join(" ")}
+      >
         <AgentMark id={agent.id} label={agent.label} />
         <div class="lp-agent__text">
           <span class="lp-agent__name">{agent.label}</span>
           <CommandLine command={command} />
         </div>
+        <AgentInstallControl agentId={agent.id} label={agent.label} />
         <EnabledToggle agent={agent} enabled={enabled} onChange={onToggle} />
-        <button
+        <Button
           type="button"
-          class="cfg-btn lp-agent__disclosure"
+          variant="outline"
+          size="icon-sm"
+          class="lp-agent__disclosure"
           aria-label={`Configure ${agent.label}`}
           aria-expanded={expanded.value}
           aria-controls={detailsId}
@@ -239,27 +245,28 @@ function AgentRow({
           }}
         >
           <DeckIcon icon={expanded.value ? CaretDown : CaretRight} size={ROW_ICON} />
-        </button>
+        </Button>
       </div>
       {/* Keep drafts mounted when collapsed; an invalid value must survive reopening. */}
       <div ref={detailsRef} id={detailsId} class="lp-agent-details" hidden={!expanded.value}>
         {!installed && (
           <>
             <p class="lp-install-help">
-              Install {agent.label}, then refresh detection. Launch settings can be prepared in
-              advance.
+              {!offered && `Install ${agent.label}, then refresh detection. `}Launch settings can be
+              prepared in advance.
             </p>
             {!configureLaunch.value && (
               <ConfigRow label="Launch settings" desc="Optional before installation.">
-                <button
+                <Button
                   type="button"
-                  class="cfg-btn"
+                  variant="outline"
+                  size="sm"
                   onClick={() => {
                     configureLaunch.value = true;
                   }}
                 >
                   Configure launch
-                </button>
+                </Button>
               </ConfigRow>
             )}
           </>
@@ -297,7 +304,7 @@ function withoutKey<T>(source: Readonly<Record<string, T>>, key: string): Record
   return Object.fromEntries(Object.entries(source).filter(([entry]) => entry !== key));
 }
 
-function RuntimeSettings({ agent }: { readonly agent: BuiltinAgent }) {
+export function RuntimeSettings({ agent }: { readonly agent: BuiltinAgent }) {
   const capability = runtimeFor(agent.id);
   const declared = settings.value.agentModels[agent.id] ?? [];
   const stored = settings.value.agentRuntimeDefaults[agent.id] ?? {
@@ -342,7 +349,11 @@ function RuntimeSettings({ agent }: { readonly agent: BuiltinAgent }) {
     <section class="lp-runtime lp-agent-group" data-runtime-agent={agent.id}>
       <ConfigGroup label="Model" />
       {capability.modelFlag !== null && (models.length > 0 || stored.model !== null) ? (
-        <ConfigRow label="Default model">
+        <ConfigRow
+          entryOf="agentRuntimeDefaults"
+          label="Default model"
+          changed={stored.model !== null}
+        >
           <AgentChoiceValue
             label={`Default model for ${agent.label}`}
             value={stored.model ?? ""}
@@ -352,7 +363,11 @@ function RuntimeSettings({ agent }: { readonly agent: BuiltinAgent }) {
         </ConfigRow>
       ) : null}
       {capability.effortFlag === null ? null : (
-        <ConfigRow label="Default effort">
+        <ConfigRow
+          entryOf="agentRuntimeDefaults"
+          label="Default effort"
+          changed={stored.effort !== null}
+        >
           <AgentChoiceValue
             label={`Default effort for ${agent.label}`}
             value={stored.effort ?? ""}
@@ -362,7 +377,12 @@ function RuntimeSettings({ agent }: { readonly agent: BuiltinAgent }) {
         </ConfigRow>
       )}
       {capability.modelFlag === null ? null : (
-        <ConfigRow label="Additional models" desc="Model IDs, separated by commas.">
+        <ConfigRow
+          entryOf="agentModels"
+          label="Additional models"
+          desc="Model IDs, separated by commas."
+          changed={declared.length > 0}
+        >
           <div class="lp-models">
             <CommitInput
               ariaLabel={`Additional models for ${agent.label}`}
@@ -396,8 +416,6 @@ export function LaunchProfileEditor() {
   const defaults = settings.value.defaultLaunchProfiles;
   const disabled = settings.value.disabledAgents;
 
-  const draft = useSignal("");
-  const draftError = useSignal<string | null>(null);
   const refreshing = useSignal(false);
 
   // Asked here, once for every row below, rather than per row: the answer is a
@@ -423,13 +441,86 @@ export function LaunchProfileEditor() {
       return;
     }
     refreshing.value = true;
-    // `ensureAgentsDetected` has no force flag: a warm cache answers instantly
-    // and revalidates behind. That is the right behaviour here too — the
-    // button's job is to start a scan, not to block on one.
-    void ensureAgentsDetected(BUILTIN_AGENTS.map((agent) => agent.id)).finally(() => {
+    // Forced, with the boot probe's full name list: a warm cache would answer
+    // within 30 s, and a built-ins-only list is a different cache key that
+    // would make every custom agent read as missing.
+    void probeAgentsNow().finally(() => {
       refreshing.value = false;
     });
   };
+
+  const adapters = settings.value.agentSignalAdapters;
+  const adapterOf = (agentId: string): boolean | null =>
+    ADAPTER_AGENTS.has(agentId) ? adapters[agentId as keyof typeof adapters] : null;
+  const setAdapter = (agentId: string, next: boolean): void => {
+    if (!ADAPTER_AGENTS.has(agentId)) {
+      return;
+    }
+    updateSettings(signalAdaptersPatch({ ...adapters, [agentId]: next }));
+  };
+
+  const renderRow = (agent: BuiltinAgent) => (
+    <AgentRow
+      key={agent.id}
+      agent={agent}
+      command={effectiveCommand(agent, profiles, defaults)}
+      enabled={!disabled.includes(agent.id)}
+      onToggle={(next) => setEnabled(agent.id, next)}
+      signals={adapterOf(agent.id)}
+      signalsAvailable={agentHooksSupported.value || !HOOK_ONLY_ADAPTER_AGENTS.has(agent.id)}
+      onSignals={(next) => setAdapter(agent.id, next)}
+      installed={installedIds.has(agent.id)}
+      changed={agentEntryChanged(agent.id, settings.value)}
+    />
+  );
+
+  return (
+    <>
+      <div class="lp-head">
+        <span class="lp-head__title">Installed</span>
+        <span class="lp-head__count">{installed.length} detected</span>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          class="lp-head__refresh"
+          aria-label="Refresh installed agents"
+          disabled={refreshing.value}
+          onClick={refresh}
+        >
+          <DeckIcon icon={ArrowClockwise} size={ROW_ICON} />
+          Refresh
+        </Button>
+      </div>
+      {installed.length === 0 ? (
+        <p class="lp-empty" role="status">
+          No agent CLI found on your PATH. Install one below, then Refresh.
+        </p>
+      ) : (
+        installed.map(renderRow)
+      )}
+
+      {available.length > 0 && (
+        <>
+          <div class="lp-head">
+            <span class="lp-head__title">Available to install</span>
+            <span class="lp-head__count">{available.length} agents</span>
+          </div>
+          {available.map((agent) => renderRow(agent))}
+        </>
+      )}
+
+      <AddCommandRow />
+    </>
+  );
+}
+
+/** The saved-commands form: another way to launch an existing agent identity. */
+export function AddCommandRow() {
+  const profiles = settings.value.launchProfiles;
+  const defaults = settings.value.defaultLaunchProfiles;
+  const draft = useSignal("");
+  const draftError = useSignal<string | null>(null);
 
   const add = (): void => {
     const command = draft.value.trim();
@@ -454,66 +545,14 @@ export function LaunchProfileEditor() {
     draftError.value = null;
   };
 
-  const adapters = settings.value.agentSignalAdapters;
-  const adapterOf = (agentId: string): boolean | null =>
-    ADAPTER_AGENTS.has(agentId) ? adapters[agentId as keyof typeof adapters] : null;
-  const setAdapter = (agentId: string, next: boolean): void => {
-    if (!ADAPTER_AGENTS.has(agentId)) {
-      return;
-    }
-    updateSettings(signalAdaptersPatch({ ...adapters, [agentId]: next }));
-  };
-
-  const renderRow = (agent: BuiltinAgent) => (
-    <AgentRow
-      key={agent.id}
-      agent={agent}
-      command={effectiveCommand(agent, profiles, defaults)}
-      enabled={!disabled.includes(agent.id)}
-      onToggle={(next) => setEnabled(agent.id, next)}
-      signals={adapterOf(agent.id)}
-      signalsAvailable={agentHooksSupported.value || !HOOK_ONLY_ADAPTER_AGENTS.has(agent.id)}
-      onSignals={(next) => setAdapter(agent.id, next)}
-      installed={installedIds.has(agent.id)}
-    />
-  );
-
   return (
     <>
-      <div class="lp-head">
-        <span class="lp-head__title">Installed</span>
-        <span class="lp-head__count">{installed.length} detected</span>
-        <button
-          type="button"
-          class="cfg-btn lp-head__refresh"
-          aria-label="Refresh installed agents"
-          disabled={refreshing.value}
-          onClick={refresh}
-        >
-          <DeckIcon icon={ArrowClockwise} size={ROW_ICON} />
-          Refresh
-        </button>
-      </div>
-      {installed.length === 0 ? (
-        <p class="lp-empty" role="status">
-          No agent CLI found on your PATH. Install one below, then Refresh.
-        </p>
-      ) : (
-        installed.map(renderRow)
-      )}
-
-      {available.length > 0 && (
-        <>
-          <div class="lp-head">
-            <span class="lp-head__title">Available to install</span>
-            <span class="lp-head__count">{available.length} agents</span>
-          </div>
-          {available.map((agent) => renderRow(agent))}
-        </>
-      )}
-
       <ConfigGroup label="Commands" />
-      <ConfigRow label="Add command" desc="Save another way to launch an existing agent identity">
+      <ConfigRow
+        entryOf="launchProfiles"
+        label="Add command"
+        desc="Save another way to launch an existing agent identity"
+      >
         <div class="lp-add__controls">
           <input
             type="text"
@@ -532,15 +571,16 @@ export function LaunchProfileEditor() {
               }
             }}
           />
-          <button
+          <Button
             type="button"
-            class="cfg-btn"
+            variant="outline"
+            size="sm"
             aria-label="Add"
             disabled={draft.value.trim() === ""}
             onClick={add}
           >
             Add
-          </button>
+          </Button>
         </div>
       </ConfigRow>
       {draftError.value !== null && (

@@ -11,7 +11,11 @@
     },
     {
       "source": "/privacy",
-      "destination": "/privacy/2026-09-18/index.html"
+      "destination": "/privacy/2026-10-08/index.html"
+    },
+    {
+      "source": "/privacy/2026-10-08",
+      "destination": "/privacy/2026-10-08/index.html"
     },
     {
       "source": "/privacy/2026-09-18",
@@ -32,6 +36,22 @@
     {
       "source": "/changelog/",
       "destination": "/landing-prototype/changelog/index.html"
+    },
+    {
+      "source": "/docs",
+      "destination": "/landing-prototype/docs/index.html"
+    },
+    {
+      "source": "/docs/",
+      "destination": "/landing-prototype/docs/index.html"
+    },
+    {
+      "source": "/vi/docs",
+      "destination": "/landing-prototype/vi/docs/index.html"
+    },
+    {
+      "source": "/vi/docs/",
+      "destination": "/landing-prototype/vi/docs/index.html"
     },
     {
       "source": "/feedback",
@@ -108,6 +128,26 @@
     {
       "source": "/landing-prototype/changelog/",
       "destination": "/changelog",
+      "permanent": true
+    },
+    {
+      "source": "/landing-prototype/docs",
+      "destination": "/docs",
+      "permanent": true
+    },
+    {
+      "source": "/landing-prototype/docs/",
+      "destination": "/docs",
+      "permanent": true
+    },
+    {
+      "source": "/landing-prototype/vi/docs",
+      "destination": "/vi/docs",
+      "permanent": true
+    },
+    {
+      "source": "/landing-prototype/vi/docs/",
+      "destination": "/vi/docs",
       "permanent": true
     },
     {

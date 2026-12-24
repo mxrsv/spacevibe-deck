@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { INVOKABLE_CHANNELS } from "../electron/ipc/channels";
 
 /**
- * The one gate that crosses the IPC boundary — the Electron counterpart of
- * `ipc-contract.test.ts`.
+ * The one gate that crosses the IPC boundary.
  *
  * Nothing else in this repo checks this: Vitest mocks the host, and `tsc`
  * type-checks the two sides SEPARATELY because an `ipcMain.handle` payload is
@@ -22,6 +22,7 @@ import { join } from "node:path";
 const HANDLER = /ipcMain\.handle\(\s*([^,]+),\s*(?:async\s*)?\(([^)]*)\)/g;
 const INVOKE = /invoke<[^>]*>\(\s*['"]([^'"]+)['"](?:\s*,\s*\{([^}]*)\})?/g;
 const INVOKE_UNTYPED = /(?<!\w)invoke\(\s*['"]([^'"]+)['"](?:\s*,\s*\{([^}]*)\})?/g;
+const TAURI_ONLY_CHANNELS = new Set(["read_image_as_data_url"]);
 
 function filesUnder(dir: string, extensions: readonly string[]): string[] {
   const found: string[] = [];
@@ -185,7 +186,42 @@ describe("Electron IPC contract", () => {
     expect(handlers.filter((handler) => handler.channel === "usage_snapshot")).toEqual([]);
   });
 
-  it("worktree_add carries the flat { repoPath, branch, destPath } payload on both sides", () => {
+  it("pins the notification and badge payloads on both sides", () => {
+    const expected = {
+      notification_send: ["title", "body", "paneId"],
+      attention_badge_set: ["count"],
+    };
+    for (const [channel, keys] of Object.entries(expected)) {
+      const sites = callSites.filter((site) => site.channel === channel);
+      const registered = handlers.filter((handler) => handler.channel === channel);
+      expect(sites.length, channel).toBeGreaterThan(0);
+      expect(registered.length, channel).toBeGreaterThan(0);
+      for (const site of sites) expect(site.keys, channel).toEqual(keys);
+      for (const handler of registered) expect(handler.required, channel).toEqual(keys);
+      expect(INVOKABLE_CHANNELS.has(channel)).toBe(true);
+    }
+  });
+
+  it("pins notification settings as zero-payload and activation as flat paneId", () => {
+    const sites = callSites.filter((site) => site.channel === "notification_open_settings");
+    expect(sites.length).toBeGreaterThan(0);
+    for (const site of sites) expect(site.keys).toEqual([]);
+    expect(handlers.filter((handler) => handler.channel === "notification_open_settings")).toEqual(
+      [],
+    );
+    expect(readFileSync("electron/ipc/register-shell.ts", "utf8")).toContain(
+      "ipcMain.handle(CHANNELS.notificationOpenSettings, async () =>",
+    );
+    expect(INVOKABLE_CHANNELS.has("notification_open_settings")).toBe(true);
+    expect(readFileSync("electron/ipc/channels.ts", "utf8")).toContain(
+      'notificationActivated: "notification:activated"',
+    );
+    expect(readFileSync("electron/ipc/register-shell.ts", "utf8")).toContain(
+      "sender.send(EVENTS.notificationActivated, { paneId })",
+    );
+  });
+
+  it("worktree_add carries the flat { repoPath, branch, destPath, base, checkoutExisting } payload on both sides", () => {
     // Task 16's explicit fixture, pinned the same way usage_snapshot pins its
     // zero-payload contract above: proof this generic scanner actually
     // reaches the new channel, not just an assertion that would pass
@@ -193,13 +229,71 @@ describe("Electron IPC contract", () => {
     const sites = callSites.filter((site) => site.channel === "worktree_add");
     expect(sites.length).toBeGreaterThan(0);
     for (const site of sites) {
-      expect(site.keys).toEqual(["repoPath", "branch", "destPath"]);
+      expect(site.keys).toEqual(["repoPath", "branch", "destPath", "base", "checkoutExisting"]);
     }
     const worktreeHandlers = handlers.filter((handler) => handler.channel === "worktree_add");
     expect(worktreeHandlers.length).toBeGreaterThan(0);
     for (const handler of worktreeHandlers) {
-      expect(handler.required).toEqual(["repoPath", "branch", "destPath"]);
+      expect(handler.required).toEqual([
+        "repoPath",
+        "branch",
+        "destPath",
+        "base",
+        "checkoutExisting",
+      ]);
     }
+  });
+
+  it("worktree_inspect, worktree_remove and worktree_branches carry flat payloads on both sides", () => {
+    const expected: Record<string, string[]> = {
+      worktree_inspect: ["repoPath"],
+      worktree_remove: ["repoPath", "path"],
+      worktree_branches: ["repoPath"],
+    };
+    for (const [channel, keys] of Object.entries(expected)) {
+      const sites = callSites.filter((site) => site.channel === channel);
+      expect(sites.length).toBeGreaterThan(0);
+      for (const site of sites) expect(site.keys).toEqual(keys);
+      const registered = handlers.filter((handler) => handler.channel === channel);
+      expect(registered.length).toBeGreaterThan(0);
+      for (const handler of registered) expect(handler.required).toEqual(keys);
+    }
+  });
+
+  it("pane_attention_report carries the flat phase-mirror payload on both sides", () => {
+    // The in-pane `deck` command's mirror (spec 2026-11-03-agent-orchestration, ORC17),
+    // pinned the way `worktree_add` is above. The sender is the window that owns the pane,
+    // resolved in main, so no key names one.
+    const keys = ["paneId", "phase", "attention", "source", "confidence", "agent", "pid"];
+    const sites = callSites.filter((site) => site.channel === "pane_attention_report");
+    expect(sites.length).toBeGreaterThan(0);
+    for (const site of sites) {
+      expect(site.keys).toEqual(keys);
+    }
+    const registered = handlers.filter((handler) => handler.channel === "pane_attention_report");
+    expect(registered.length).toBeGreaterThan(0);
+    for (const handler of registered) {
+      expect(handler.required).toEqual(keys);
+    }
+    expect(INVOKABLE_CHANNELS.has("pane_attention_report")).toBe(true);
+  });
+
+  it("control_reply carries the flat command-reply payload on both sides", () => {
+    // The renderer's answer to a pushed `control:command` (spec 2026-11-03-agent-orchestration,
+    // ORC11-13, ORC16). Every key is always sent, null where unused; the sender is the window
+    // that owns the pane, resolved in main, so no key names one.
+    const keys = ["requestId", "ok", "paneId", "text", "outcome", "error"];
+    const sites = callSites.filter((site) => site.channel === "control_reply");
+    expect(sites.length).toBeGreaterThan(0);
+    for (const site of sites) {
+      expect(site.keys).toEqual(keys);
+    }
+    const registered = handlers.filter((handler) => handler.channel === "control_reply");
+    expect(registered.length).toBeGreaterThan(0);
+    for (const handler of registered) {
+      expect(handler.required).toEqual(keys);
+    }
+    expect(INVOKABLE_CHANNELS.has("control_reply")).toBe(true);
   });
 
   it("create_directory carries the flat { parent, name } payload on both sides", () => {
@@ -228,6 +322,87 @@ describe("Electron IPC contract", () => {
     expect(entryHandlers.length).toBeGreaterThan(0);
     for (const handler of entryHandlers) {
       expect(handler.required).toEqual(["root", "parent", "name", "kind"]);
+    }
+  });
+
+  it("ignored_paths carries the flat { root, directory, names } payload on both sides", () => {
+    // The ignore-aware tree's verdict read, pinned like `create_entry` above so
+    // the generic scanner provably reaches it.
+    const sites = callSites.filter((site) => site.channel === "ignored_paths");
+    expect(sites.length).toBeGreaterThan(0);
+    for (const site of sites) {
+      expect(site.keys).toEqual(["root", "directory", "names"]);
+    }
+    const ignoredHandlers = handlers.filter((handler) => handler.channel === "ignored_paths");
+    expect(ignoredHandlers.length).toBeGreaterThan(0);
+    for (const handler of ignoredHandlers) {
+      expect(handler.required).toEqual(["root", "directory", "names"]);
+    }
+  });
+
+  it("carries the three clone channels flat on both sides, with no owner key", () => {
+    // The owner is the sending window, resolved in main; a payload key naming
+    // one would let a renderer claim another window's job.
+    const expected: Record<string, string[]> = {
+      clone_start: ["requestId", "repository", "parent", "name"],
+      clone_status: [],
+      clone_cancel: ["jobId"],
+    };
+    for (const [channel, keys] of Object.entries(expected)) {
+      const sites = callSites.filter((site) => site.channel === channel);
+      expect(sites.length).toBeGreaterThan(0);
+      for (const site of sites) {
+        expect(site.keys).toEqual(keys);
+      }
+      const registered = handlers.filter((handler) => handler.channel === channel);
+      for (const handler of registered) {
+        expect(handler.required).toEqual(keys);
+      }
+    }
+    expect(handlers.some((handler) => handler.channel === "clone_start")).toBe(true);
+    expect(handlers.some((handler) => handler.channel === "clone_cancel")).toBe(true);
+  });
+
+  it("git_changes carries the flat { root } payload on both sides", () => {
+    // The Changes list's snapshot read, pinned like `create_entry` above so the
+    // generic scanner provably reaches it.
+    const sites = callSites.filter((site) => site.channel === "git_changes");
+    expect(sites.length).toBeGreaterThan(0);
+    for (const site of sites) {
+      expect(site.keys).toEqual(["root"]);
+    }
+    const changesHandlers = handlers.filter((handler) => handler.channel === "git_changes");
+    expect(changesHandlers.length).toBeGreaterThan(0);
+    for (const handler of changesHandlers) {
+      expect(handler.required).toEqual(["root"]);
+    }
+  });
+
+  it("git_changes_watch carries the flat { root } payload on both sides", () => {
+    const sites = callSites.filter((site) => site.channel === "git_changes_watch");
+    expect(sites.length).toBeGreaterThan(0);
+    for (const site of sites) {
+      expect(site.keys).toEqual(["root"]);
+    }
+    const watchHandlers = handlers.filter((handler) => handler.channel === "git_changes_watch");
+    expect(watchHandlers.length).toBeGreaterThan(0);
+    for (const handler of watchHandlers) {
+      expect(handler.required).toEqual(["root"]);
+    }
+  });
+
+  it("git_head_file carries the flat { root, path } payload on both sides", () => {
+    // The diff column's HEAD-side read; `path` is root-relative, so the root
+    // travels with it like every Explorer call.
+    const sites = callSites.filter((site) => site.channel === "git_head_file");
+    expect(sites.length).toBeGreaterThan(0);
+    for (const site of sites) {
+      expect(site.keys).toEqual(["root", "path"]);
+    }
+    const headHandlers = handlers.filter((handler) => handler.channel === "git_head_file");
+    expect(headHandlers.length).toBeGreaterThan(0);
+    for (const handler of headHandlers) {
+      expect(handler.required).toEqual(["root", "path"]);
     }
   });
 
@@ -324,9 +499,8 @@ describe("Electron IPC contract", () => {
     );
   });
 
-  it("leaves resolve_paths and open_editor untouched, so the Tauri twin stays valid", () => {
-    // Design §6: the two channels ⌘+click already used are unchanged, which is
-    // what lets `src-tauri/src/links.rs` keep answering them.
+  it("keeps the resolve_paths and open_editor payload shapes", () => {
+    // Design §6: the two channels ⌘+click already used are unchanged.
     for (const site of callSites.filter((candidate) => candidate.channel === "resolve_paths")) {
       expect(site.keys).toEqual(["cwd", "paths"]);
     }
@@ -352,8 +526,39 @@ describe("Electron IPC contract", () => {
       }
     }
     const unhandled = [
-      ...new Set(callSites.map((site) => site.channel).filter((channel) => !handled.has(channel))),
+      ...new Set(
+        callSites
+          .map((site) => site.channel)
+          .filter((channel) => !TAURI_ONLY_CHANNELS.has(channel) && !handled.has(channel)),
+      ),
     ];
     expect(unhandled).toEqual([]);
+  });
+
+  it("keeps the legacy image read Tauri-only", () => {
+    const channel = "read_image_as_data_url";
+    const sites = callSites.filter((site) => site.channel === channel);
+    expect(sites.map((site) => site.file).sort()).toEqual([
+      "src/files/markdown-image-source.ts",
+      "src/ui/controls/logo-row.tsx",
+    ]);
+    expect(INVOKABLE_CHANNELS.has(channel)).toBe(false);
+    const registered = filesUnder("electron", [".ts"]).some((file) => {
+      if (file.endsWith(".test.ts")) return false;
+      const source = readFileSync(file, "utf8");
+      return [...source.matchAll(/ipcMain\.handle\(\s*([^,]+),/g)].some(
+        (match) => resolveChannelName(match[1], channels) === channel,
+      );
+    });
+    expect(registered).toBe(false);
+    for (const site of sites) {
+      const source = readFileSync(site.file, "utf8");
+      expect(
+        source.includes("if (!electronAvailable)") ||
+          /electronAvailable\s*\?[\s\S]*?:[\s\S]*?invoke<string>\("read_image_as_data_url"/.test(
+            source,
+          ),
+      ).toBe(true);
+    }
   });
 });

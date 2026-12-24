@@ -6,16 +6,19 @@ and apply to every Deck window.
 
 ## Appearance
 
-[Appearance](../../src/ui/settings/sections/appearance-section.tsx) groups color mode,
-terminal text, workspace chrome and identity. Its read-only preview updates as you
-choose settings; it does not launch a terminal session.
+[Appearance](../../src/ui/settings/sections/appearance-section.tsx) groups the theme,
+terminal text, workspace chrome and identity.
 
-- **Theme** — Light or Dark. Dark is the default. On Dark, the terminal is the deepest surface
-  in the window and the chrome stands above it.
-- **Font and size** — shared by terminals and the built-in editor (default size 13).
+- **Theme** — pick a card under Light or Dark: Deck Light, Paper and Mist, or Deck Dark, Graphite,
+  Midnight, Forest and Dusk. It applies at once. Deck Dark is the default.
+- **Import theme** — add an iTerm2, Windows Terminal, Ghostty or Alacritty file; it appears under
+  Custom and changes the terminal colors only. Delete its file from **Themes folder** to remove it.
+- **Font and size** — shared by terminals and the built-in editor (default size 13). Zooming the
+  window scales the app around them and leaves this text size alone.
 - **Tab bar position** — the chips live in the sidebar layout (default) or along the top.
 - **Show pane bar** — a name bar inside each split (off by default).
 - **Show status bar** — branch, path and window readout along the bottom (off by default).
+- **App logo** — under Identity, choose an image to show on the Open board, or remove it.
 
 ## Browser
 
@@ -46,13 +49,27 @@ a chord temporarily suspends the menu accelerators so the key reaches the record
 
 ## Notifications
 
-- **Agent notifications** — a native alert when a background agent finishes or needs you
-  (off by default).
+- **Agent notifications** — on by default. A window in the background alerts when an agent
+  finishes, asks for input or approval, or fails. Click the alert to return to that pane.
+  If the pane has closed or moved to another window, the alert opens its original window.
+  An older off setting is enabled once by this update; turning it off afterward is remembered.
+  See [agent alerts](../../src/terminal/agent-notifier.ts).
+- **Open System Settings** opens the notifications settings on macOS or Windows, where the OS
+  controls delivery. On macOS, allow notifications when the first alert prompts, and use the
+  system's **Badges** switch to control the Dock count.
+  See [notification settings](../../src/ui/settings/sections/notifications-section.tsx).
+- **Dock badge (macOS)** — a number on the Dock icon: the panes that need you across open
+  windows, including finished panes you have not looked at yet. It clears at zero and stays independent of Deck's alert
+  toggle. Windows has alerts but no Dock badge.
+  See [attention count](../../src/ui/attention/attention-badge-sync.ts).
 
 ## About
 
-Deck's version, **Check for updates**, and **Release notes**. An update is never downloaded or
+Deck's version, **Check for updates**, **Release notes** and **Feedback**, which opens the
+feedback page in your browser for reporting a bug or suggesting an idea. An update is never downloaded or
 installed without your choice; Deck asks before closing panes to install.
+That confirmation includes busy work and unsaved files in every open window, as checked by
+the [update census](../../electron/ipc/register-updater.ts).
 
 ## Privacy
 
@@ -66,11 +83,31 @@ separate from `settings.json`. A stored off choice from a development build beco
 on launch. If `telemetry.json` cannot be read, Deck counts for that run in memory and leaves
 the file untouched; the day's counts are lost when you quit.
 
+The page also states that packaged builds send crash and error reports to Sentry
+automatically, with no opt-out: error messages, stack traces, Deck source lines and app and
+runtime details, with the home-directory part of paths replaced by `~`. Breadcrumbs, local
+variables, native crash dumps, console and request events are never included. See the
+[Privacy page copy](../../src/ui/settings/sections/privacy-section.tsx).
+
+## Search and changed marks
+
+The field at the top of the Settings list finds a setting by the name printed on its row. Each
+page shows how many matches it holds, and matching rows are highlighted. **Esc** clears the
+search before it closes Settings.
+
+A dot after a setting's name means it differs from its default. The dot marks exactly what a
+page's **reset page** action would restore: preferences. Declared agents, launch configurations
+and layout have their own rows under [Reset](#reset), so they carry no dot.
+
 ## Reset
 
-[**Restore defaults**](../../src/ui/settings/sections/reset-section.tsx) resets app
-settings, custom agents, launch configurations and prompt templates after a confirmation.
-Your custom logo, workspaces and agents’ own session logs stay.
+The [Reset page](../../src/ui/settings/sections/reset-section.tsx) has three rows: preferences,
+layout, and custom agents with launch configurations and prompt templates. Each asks first and
+lists the settings it will change and what it keeps. A row is disabled while nothing in its
+group differs from the defaults. Pages that hold preferences also show how many differ and a
+**reset page** action that touches only that page. Resetting agents and templates also
+unpins the deleted agents from quick launch. Your custom logo, workspaces and agents’ own
+session logs stay.
 
 ## Where Deck keeps its data
 
@@ -83,8 +120,8 @@ Your custom logo, workspaces and agents’ own session logs stay.
 | `session.json`        | The live tab journal used by session restore                         |
 | `update-attempt.json` | The last update install attempt, so a failed relaunch is reported    |
 | `telemetry.json`      | Analytics state and pending daily counters                           |
-| `usage-cache.json`    | Parsed token-usage results, keyed by log file                        |
-| `themes/`             | Imported theme files                                                 |
+| `usage-cache.json`    | Parsed token-usage results and the project folders they ran in       |
+| `themes/`             | Imported theme files, listed under Custom in Appearance              |
 
 On macOS the folder is `~/Library/Application Support/SpaceVibe Deck`; on Windows it is
 `%APPDATA%\SpaceVibe Deck`.

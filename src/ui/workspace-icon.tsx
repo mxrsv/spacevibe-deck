@@ -4,7 +4,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect } from "preact/hooks";
 import { invoke } from "../host/bridge";
 import { validateLogoDataUrl } from "../settings/logo-store";
-import { DeckIcon, FEATURE_ICON } from "./controls/deck-icon";
+import { DeckIcon, FEATURE_ICON, type DeckIconSize } from "./controls/deck-icon";
 
 /**
  * The project identity in the existing DL-27.17 icon slot: the folder's own
@@ -16,9 +16,20 @@ import { DeckIcon, FEATURE_ICON } from "./controls/deck-icon";
 export function WorkspaceIcon({
   path,
   fallback,
+  className = "asr-cluster__folder",
+  size = FEATURE_ICON,
+  marks = false,
+  fallbackSize = FEATURE_ICON,
 }: {
   readonly path: string | null;
   readonly fallback?: ComponentChildren;
+  /** The slot's box; the project rail draws its own instead of the old rail's. */
+  readonly className?: string;
+  readonly size?: number;
+  /** Also accept a logo or an app icon: the project rail, which is behind its release switch. */
+  readonly marks?: boolean;
+  /** The size of the default folder glyph; ignored when the caller passes its own `fallback`. */
+  readonly fallbackSize?: DeckIconSize;
 }) {
   const favicon = useSignal("");
   useEffect(() => {
@@ -26,7 +37,16 @@ export function WorkspaceIcon({
     let cancelled = false;
     void (async () => {
       try {
-        const result = await invoke<unknown>("scan_workspace_favicon", { dir: path });
+        const electron =
+          (globalThis as { __deckHost?: unknown }).__deckHost !== undefined &&
+          (globalThis as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__ === undefined;
+        if (electron) {
+          const authorized = await invoke<boolean>("activate_image_workspace_root", {
+            root: path,
+          });
+          if (!authorized) return;
+        }
+        const result = await invoke<unknown>("scan_workspace_favicon", { dir: path, marks });
         if (!cancelled) favicon.value = validateLogoDataUrl(result);
       } catch (error) {
         console.warn("Failed to load workspace favicon:", path, error);
@@ -41,13 +61,13 @@ export function WorkspaceIcon({
   }, [path]);
 
   return (
-    <span class="asr-cluster__folder" aria-hidden="true">
+    <span class={className} aria-hidden="true">
       {favicon.value ? (
         <img
           src={favicon.value}
           alt=""
-          width={FEATURE_ICON}
-          height={FEATURE_ICON}
+          width={size}
+          height={size}
           draggable={false}
           style={{ objectFit: "contain" }}
           onError={() => {
@@ -55,7 +75,7 @@ export function WorkspaceIcon({
           }}
         />
       ) : (
-        (fallback ?? <DeckIcon icon={Folder} size={FEATURE_ICON} filled />)
+        (fallback ?? <DeckIcon icon={Folder} size={fallbackSize} filled />)
       )}
     </span>
   );

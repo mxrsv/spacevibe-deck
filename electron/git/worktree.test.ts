@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import { lstat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -43,7 +44,7 @@ describe("addWorktree", () => {
     expect(result).toEqual({ ok: true, path: "/repo-worktrees/feature-x" });
   });
 
-  it("runs `git -C <repoPath> worktree add <destPath> -b <branch>`", async () => {
+  it("runs `git -C <repoPath> worktree add -b <branch> -- <destPath>`", async () => {
     mockNextRun(null);
     await addWorktree({
       repoPath: "/repo",
@@ -52,10 +53,32 @@ describe("addWorktree", () => {
     });
     expect(execFileMock).toHaveBeenCalledWith(
       "git",
-      ["-C", "/repo", "worktree", "add", "/repo-worktrees/feature-x", "-b", "feature/x"],
+      ["-C", "/repo", "worktree", "add", "-b", "feature/x", "--", "/repo-worktrees/feature-x"],
       expect.any(Object),
       expect.any(Function),
     );
+  });
+
+  it("ends options with `--` right before the destination in every shape", async () => {
+    const addArgs = (): string[] => {
+      const call = execFileMock.mock.calls.find(([, args]) => (args as string[]).includes("add"));
+      return ((call?.[1] ?? []) as string[]).slice(2);
+    };
+    const succeedAll = () =>
+      execFileMock.mockImplementation(((...args: unknown[]) => {
+        (args[args.length - 1] as (e: null, o: string, s: string) => void)(null, "", "");
+        return {} as ReturnType<typeof execFile>;
+      }) as typeof execFile);
+    const dest = "/repo-worktrees/-odd";
+    succeedAll();
+    await addWorktree({ repoPath: "/repo", branch: "b", destPath: dest });
+    expect(addArgs()).toEqual(["worktree", "add", "-b", "b", "--", dest]);
+    execFileMock.mockClear();
+    await addWorktree({ repoPath: "/repo", branch: "b", destPath: dest, base: "main" });
+    expect(addArgs().slice(0, 6)).toEqual(["worktree", "add", "-b", "b", "--", dest]);
+    execFileMock.mockClear();
+    await addWorktree({ repoPath: "/repo", branch: "b", destPath: dest, checkoutExisting: true });
+    expect(addArgs()).toEqual(["worktree", "add", "--", dest, "b"]);
   });
 
   it("classifies 'not a git repository' as not-a-repository", async () => {
@@ -295,6 +318,169 @@ describe("addWorktree with real Git", () => {
     expect(
       await addWorktree({ repoPath, branch: "bad name", destPath: path.join(scratch, "invalid") }),
     ).toEqual({ ok: false, error: "invalid-branch" });
+  });
+
+  describe("base and checkoutExisting", () => {
+    const commit = async (message: string) =>
+      git(
+        "-c",
+        "user.name=Deck test",
+        "-c",
+        "user.email=deck@example.invalid",
+        "-c",
+        "commit.gpgsign=false",
+        "commit",
+        "--allow-empty",
+        "-qm",
+        message,
+      );
+    const head = async (cwd: string) =>
+      (await child()).execFileSync("git", ["-C", cwd, "rev-parse", "HEAD"], { encoding: "utf8" });
+
+    it("starts the new branch at base, not at the checked-out HEAD", async () => {
+      await git("branch", "-M", "main");
+      const baseCommit = (await git("rev-parse", "main")).trim();
+      await git("checkout", "-q", "-b", "other");
+      await commit("Second");
+      const destPath = path.join(scratch, "from-base");
+      expect(await addWorktree({ repoPath, branch: "feat", destPath, base: "main" })).toEqual({
+        ok: true,
+        path: destPath,
+      });
+      expect((await head(destPath)).trim()).toBe(baseCommit);
+      expect((await git("rev-parse", "other")).trim()).not.toBe(baseCommit);
+    });
+
+    it("starts at the branch, not at a tag with the same name", async () => {
+      await git("branch", "-M", "main");
+      await git("tag", "main");
+      await commit("Second");
+      const branchCommit = (await git("rev-parse", "refs/heads/main")).trim();
+      await git("checkout", "-q", "-b", "other");
+      const destPath = path.join(scratch, "tag-clash");
+      expect(await addWorktree({ repoPath, branch: "feat", destPath, base: "main" })).toEqual({
+        ok: true,
+        path: destPath,
+      });
+      expect((await head(destPath)).trim()).toBe(branchCommit);
+    });
+
+    it("falls back to origin/<base> when no local branch has that name", async () => {
+      const originCommit = (await git("rev-parse", "HEAD")).trim();
+      await git("update-ref", "refs/remotes/origin/trunk", "HEAD");
+      await commit("Local only");
+      const destPath = path.join(scratch, "from-origin");
+      expect(await addWorktree({ repoPath, branch: "feat", destPath, base: "trunk" })).toEqual({
+        ok: true,
+        path: destPath,
+      });
+      expect((await head(destPath)).trim()).toBe(originCommit);
+    });
+
+    it("rejects a base that exists nowhere or looks like an option", async () => {
+      for (const base of ["nope", "-x", "a\0b", " "]) {
+        expect(
+          await addWorktree({ repoPath, branch: "feat", destPath: path.join(scratch, "b"), base }),
+        ).toEqual({ ok: false, error: "invalid-branch" });
+      }
+      expect(await git("branch", "--list", "feat")).toBe("");
+    });
+
+    it("attaches to an existing branch without creating or forcing it", async () => {
+      await git("branch", "old-idea");
+      const before = (await git("rev-parse", "old-idea")).trim();
+      const destPath = path.join(scratch, "attached");
+      expect(
+        await addWorktree({ repoPath, branch: "old-idea", destPath, checkoutExisting: true }),
+      ).toEqual({ ok: true, path: destPath });
+      expect((await git("rev-parse", "old-idea")).trim()).toBe(before);
+      expect(
+        (await git("worktree", "list", "--porcelain")).includes("branch refs/heads/old-idea"),
+      ).toBe(true);
+    });
+
+    it("reports branch-in-use when the branch is checked out in another worktree", async () => {
+      await git("branch", "busy");
+      const first = path.join(scratch, "busy-1");
+      await addWorktree({ repoPath, branch: "busy", destPath: first, checkoutExisting: true });
+      expect(
+        await addWorktree({
+          repoPath,
+          branch: "busy",
+          destPath: path.join(scratch, "busy-2"),
+          checkoutExisting: true,
+        }),
+      ).toEqual({ ok: false, error: "branch-in-use" });
+    });
+
+    it("reports branch-missing for a branch that does not exist, and creates nothing", async () => {
+      expect(
+        await addWorktree({
+          repoPath,
+          branch: "ghost",
+          destPath: path.join(scratch, "ghost"),
+          checkoutExisting: true,
+        }),
+      ).toEqual({ ok: false, error: "branch-missing" });
+      expect(await git("branch", "--list", "ghost")).toBe("");
+    });
+
+    it("rejects a base with revision syntax, globs or whitespace", async () => {
+      for (const base of [
+        "main~1",
+        "main^",
+        "HEAD@{1}",
+        "a:b",
+        "a\\b",
+        "a?",
+        "a*",
+        "a[0]",
+        "a b",
+        "a..b",
+      ]) {
+        expect(
+          await addWorktree({ repoPath, branch: "feat", destPath: path.join(scratch, "rb"), base }),
+        ).toEqual({ ok: false, error: "invalid-branch" });
+      }
+      expect(await git("branch", "--list", "feat")).toBe("");
+    });
+
+    it("never takes a SHA, tag or revision as the existing branch", async () => {
+      const sha = (await git("rev-parse", "HEAD")).trim();
+      await git("tag", "v1");
+      for (const branch of [sha, "v1", "HEAD", "HEAD~0"]) {
+        const destPath = path.join(scratch, `rev-${branch.slice(0, 4)}`);
+        expect(await addWorktree({ repoPath, branch, destPath, checkoutExisting: true })).toEqual({
+          ok: false,
+          error: "branch-missing",
+        });
+        expect(existsSync(destPath)).toBe(false);
+      }
+      expect((await git("worktree", "list", "--porcelain")).match(/^worktree /gm)).toHaveLength(1);
+    });
+
+    it('treats the string "false" as not attaching: it creates a new branch', async () => {
+      const destPath = path.join(scratch, "stringly");
+      expect(
+        await addWorktree({
+          repoPath,
+          branch: "fresh",
+          destPath,
+          checkoutExisting: "false" as unknown as boolean,
+        }),
+      ).toEqual({ ok: true, path: destPath });
+      expect(await git("branch", "--list", "fresh")).toContain("fresh");
+    });
+
+    it("keeps the default path: a new branch from HEAD", async () => {
+      const destPath = path.join(scratch, "plain");
+      const headCommit = (await git("rev-parse", "HEAD")).trim();
+      expect(await addWorktree({ repoPath, branch: "plain", destPath, base: null })).toEqual({
+        ok: true,
+        path: destPath,
+      });
+      expect((await head(destPath)).trim()).toBe(headCommit);
+    });
   });
 
   it("reports an unborn current branch when Git cannot use HEAD", async () => {

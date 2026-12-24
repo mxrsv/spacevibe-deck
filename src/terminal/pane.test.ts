@@ -1,12 +1,10 @@
 // @vitest-environment jsdom
-import { act } from "preact/test-utils";
-import { tabViews } from "./tabs-store";
 import { FitAddon } from "@xterm/addon-fit";
 import { Terminal } from "@xterm/xterm";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { initializeDesktopEnvironment, resetDesktopEnvironmentForTests } from "../lib/platform";
 import { DEFAULT_SETTINGS, type Settings } from "../settings/settings-schema";
-import { createPane, toFontStack, type PaneEvents } from "./pane";
+import { createPane, isInterruptKey, toFontStack, type PaneEvents } from "./pane";
 
 beforeAll(() => {
   // Never fires: nothing in this file resizes anything, and `fit()` is
@@ -26,6 +24,38 @@ const silentEvents: PaneEvents = {
 };
 
 describe("Pane transfer primitives", () => {
+  it("keeps control bytes inside programmatic text from ending bracketed paste", async () => {
+    const writes: string[] = [];
+    const originalPaste = Terminal.prototype.paste;
+    // Exercise xterm's real framing without mounting its canvas renderer.
+    const paste = vi.spyOn(Terminal.prototype, "paste").mockImplementation(function (
+      this: Terminal,
+      text,
+    ) {
+      const core = (this as unknown as { _core: { textarea?: HTMLTextAreaElement } })._core;
+      core.textarea ??= document.createElement("textarea");
+      originalPaste.call(this, text);
+    });
+    const pane = createPane(99, DEFAULT_SETTINGS as Settings, {
+      ...silentEvents,
+      onData: (_id, data) => {
+        writes.push(data);
+        return Promise.resolve(true);
+      },
+    });
+    try {
+      pane.write("\u001b[?2004h");
+      await pane.flush();
+      await pane.pasteText("first\n\u001b[201~\rmarker\u009b201~\tlast\n\n");
+      expect(writes).toHaveLength(1);
+      expect(writes[0].split("\u001b[201~")).toHaveLength(2);
+      expect(writes[0]).not.toContain("\u009b");
+      expect(writes[0]).toBe("\u001b[200~first\r[201~\rmarker201~\tlast\r\r\u001b[201~");
+    } finally {
+      paste.mockRestore();
+      pane.dispose();
+    }
+  });
   it("flush() resolves after xterm has parsed everything already written", async () => {
     const pane = createPane(1, DEFAULT_SETTINGS as Settings, silentEvents);
     pane.write("hello");
@@ -93,54 +123,6 @@ describe("Pane input provenance", () => {
   });
 });
 
-describe("Claude header input routing", () => {
-  it("sends the native picker shortcut to its own pane through the existing input handler", async () => {
-    vi.stubGlobal("__deckHost", {});
-    const onData = vi.fn(async () => true);
-    const focus = vi.spyOn(Terminal.prototype, "focus").mockImplementation(() => {});
-    let pane: ReturnType<typeof createPane> | undefined;
-    try {
-      tabViews.value = [
-        {
-          key: 1,
-          process: "claude",
-          name: null,
-          dotColor: null,
-          workspacePath: "/repo",
-          agents: ["claude"],
-          agentBusy: false,
-          unread: false,
-          panes: [
-            {
-              paneId: 17,
-              agent: "claude",
-              attention: "none",
-              phase: "idle",
-              hasRun: false,
-              changedAt: 0,
-            },
-          ],
-        },
-      ];
-      act(() => {
-        pane = createPane(17, DEFAULT_SETTINGS as Settings, { ...silentEvents, onData });
-      });
-      await act(async () =>
-        pane!.element
-          .querySelector<HTMLButtonElement>('[aria-label="Change Claude Code effort"]')!
-          .click(),
-      );
-      expect(onData).toHaveBeenCalledExactlyOnceWith(17, "\x1bp", true);
-      expect(focus).toHaveBeenCalledOnce();
-    } finally {
-      act(() => pane?.dispose());
-      tabViews.value = [];
-      focus.mockRestore();
-      vi.unstubAllGlobals();
-    }
-  });
-});
-
 describe("Pane column floor", () => {
   it("never resizes the terminal below 24 columns, however narrow the box measures", () => {
     const propose = vi
@@ -193,5 +175,145 @@ describe("toFontStack", () => {
 
   it("uses a user-entered fallback list verbatim", () => {
     expect(toFontStack('"Iosevka", monospace')).toBe('"Iosevka", monospace');
+  });
+});
+
+describe("Pane interrupt keys (INT1)", () => {
+  const key = (init: KeyboardEventInit) => new KeyboardEvent("keydown", init);
+
+  it("reports Escape and Ctrl+C, and not the copy chords", () => {
+    expect(isInterruptKey(key({ key: "Escape" }))).toBe(true);
+    expect(isInterruptKey(key({ key: "c", ctrlKey: true }))).toBe(true);
+    expect(isInterruptKey(key({ key: "c", metaKey: true }))).toBe(false);
+    expect(isInterruptKey(key({ key: "C", ctrlKey: true }))).toBe(true); // Caps Lock
+    expect(isInterruptKey(key({ key: "C", ctrlKey: true, shiftKey: true }))).toBe(false);
+    expect(isInterruptKey(key({ key: "c", ctrlKey: true, shiftKey: true }))).toBe(false);
+    expect(isInterruptKey(key({ key: "c" }))).toBe(false);
+    expect(isInterruptKey(key({ key: "a", ctrlKey: true }))).toBe(false);
+  });
+
+  it("reports a key from xterm's onKey to the owner and nothing else", () => {
+    type KeyListener = (event: { key: string; domEvent: KeyboardEvent }) => void;
+    let listener: KeyListener | null = null;
+    const onKey = vi
+      .spyOn(Terminal.prototype as unknown as { onKey: unknown }, "onKey", "get")
+      .mockReturnValue(((fn: KeyListener) => {
+        listener = fn;
+        return { dispose() {} };
+      }) as never);
+    const interrupts: number[] = [];
+    const pane = createPane(7, DEFAULT_SETTINGS as Settings, {
+      ...silentEvents,
+      onInterruptKey: (id) => interrupts.push(id),
+    });
+    const press = (key: string, init: KeyboardEventInit = {}) =>
+      listener!({ key, domEvent: new KeyboardEvent("keydown", { key, ...init }) });
+    press("\x1b", { key: "Escape" });
+    press("\x03", { key: "c", ctrlKey: true });
+    press("c", { key: "c", metaKey: true });
+    press("a", { key: "a" });
+    expect(interrupts).toEqual([7, 7]);
+    pane.dispose();
+    onKey.mockRestore();
+  });
+});
+
+describe("Pane under GUI zoom", () => {
+  const BOX = { cols: 90, rows: 30 };
+  const FIT_DEBOUNCE_MS = 90;
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  function hostedPane() {
+    vi.useFakeTimers();
+    vi.stubGlobal("__deckHost", {});
+    const propose = vi.spyOn(FitAddon.prototype, "proposeDimensions").mockReturnValue(BOX);
+    // The pane keeps its xterm private; the fit addon is handed the terminal.
+    let term: Terminal | undefined;
+    const activate = FitAddon.prototype.activate;
+    vi.spyOn(FitAddon.prototype, "activate").mockImplementation(function (this: FitAddon, t) {
+      term = t;
+      return activate.call(this, t);
+    });
+    const resizes: Array<[number, number]> = [];
+    const pane = createPane(
+      40,
+      { ...DEFAULT_SETTINGS, fontSize: 13 } as Settings,
+      { ...silentEvents, onResize: (_id, cols, rows) => resizes.push([cols, rows]) },
+      BOX,
+    );
+    const at = (guiZoom: number, fontSize = 13) =>
+      pane.applySettings({ ...DEFAULT_SETTINGS, fontSize, guiZoom } as Settings);
+    return { pane, propose, resizes, at, fontSize: () => term!.options.fontSize };
+  }
+
+  it.each([
+    [0.85, 15.294],
+    [0.9, 14.444],
+    [1, 13],
+    [1.1, 11.818],
+    [1.25, 10.4],
+  ])("draws the terminal at the setting divided by the zoom (%f -> %f)", (zoom, expected) => {
+    const { pane, at, fontSize } = hostedPane();
+    at(zoom);
+    expect(fontSize()).toBe(expected);
+    pane.dispose();
+  });
+
+  it("starts a new pane at the compensated size", () => {
+    vi.stubGlobal("__deckHost", {});
+    let term: Terminal | undefined;
+    const activate = FitAddon.prototype.activate;
+    vi.spyOn(FitAddon.prototype, "activate").mockImplementation(function (this: FitAddon, t) {
+      term = t;
+      return activate.call(this, t);
+    });
+    const pane = createPane(
+      41,
+      { ...DEFAULT_SETTINGS, fontSize: 13, guiZoom: 1.25 } as Settings,
+      silentEvents,
+    );
+    expect(term!.options.fontSize).toBe(10.4);
+    pane.dispose();
+  });
+
+  it("does not measure or resize the PTY while a zoom change is still landing", () => {
+    const { pane, propose, resizes, at } = hostedPane();
+    at(1.25);
+    expect(propose).not.toHaveBeenCalled();
+    expect(resizes).toEqual([]);
+    pane.dispose();
+  });
+
+  it("fits once for a burst of zoom steps", () => {
+    const { pane, propose, resizes, at } = hostedPane();
+    for (const zoom of [1.1, 1.25, 1.1, 1]) {
+      at(zoom);
+      vi.advanceTimersByTime(FIT_DEBOUNCE_MS / 3);
+    }
+    vi.advanceTimersByTime(FIT_DEBOUNCE_MS);
+    expect(propose).toHaveBeenCalledTimes(1);
+    expect(resizes).toEqual([]);
+    pane.dispose();
+  });
+
+  it("sends the PTY one resize when the box really changed with the zoom", () => {
+    const { pane, propose, resizes, at } = hostedPane();
+    at(1.25);
+    propose.mockReturnValue({ cols: 70, rows: 30 });
+    vi.advanceTimersByTime(FIT_DEBOUNCE_MS);
+    expect(resizes).toEqual([[70, 30]]);
+    pane.dispose();
+  });
+
+  it("still fits at once for a change that is not a zoom", () => {
+    const { pane, propose, at } = hostedPane();
+    at(1, 15);
+    expect(propose).toHaveBeenCalledTimes(1);
+    pane.dispose();
   });
 });

@@ -9,13 +9,23 @@ import fs from "node:fs";
 import path from "node:path";
 import * as pty from "node-pty";
 import { app } from "electron";
+import type { AgentShellPaths } from "../agent-shell/shell-bootstrap";
 import * as macos from "../platform/macos";
 import * as windows from "../platform/windows";
+import type { SetupLaunch } from "../repo-setup/setup-pane";
+
+type ShellLaunchLike = {
+  readonly executable: string;
+  readonly args: readonly string[];
+  readonly env?: Readonly<Record<string, string>>;
+};
 
 export interface SpawnOptions {
   readonly cols: number;
   readonly rows: number;
   readonly cwd: string | null;
+  /** A repo-setup run token main issued; main chooses the argv, never the renderer. */
+  readonly setupRun?: string;
 }
 
 export interface ResizeOptions {
@@ -44,13 +54,19 @@ export function validateSpawnOptions(payload: unknown): SpawnOptions {
   if (typeof payload !== "object" || payload === null) {
     throw new TypeError("Invalid spawn_shell payload.");
   }
-  const { cols, rows, cwd } = payload as Record<string, unknown>;
+  const { cols, rows, cwd, setupRun } = payload as Record<string, unknown>;
   const validCols = validateDimension(cols, "cols", "spawn_shell");
   const validRows = validateDimension(rows, "rows", "spawn_shell");
   if (typeof cwd !== "string" && cwd !== null) {
     throw new TypeError("Invalid spawn_shell cwd.");
   }
-  return { cols: validCols, rows: validRows, cwd };
+  if (
+    setupRun !== undefined &&
+    (typeof setupRun !== "string" || setupRun.length === 0 || setupRun.length > 128)
+  ) {
+    throw new TypeError("Invalid spawn_shell setupRun.");
+  }
+  return { cols: validCols, rows: validRows, cwd, ...(setupRun === undefined ? {} : { setupRun }) };
 }
 
 /** Validate resize IPC before native geometry conversion. */
@@ -129,6 +145,8 @@ export interface PaneEnv {
   /** Identifies this installation's guarded global hook, including for manual launches. */
   readonly hookScript?: string | null;
   readonly codexHookScript?: string | null;
+  /** The provisioned wrappers and shell bootstrap, or null when provisioning failed. */
+  readonly agentShell?: AgentShellPaths | null;
 }
 
 export function buildEnv(
@@ -143,6 +161,14 @@ export function buildEnv(
     TERM_PROGRAM: "SpaceVibeDeck",
     TERM_PROGRAM_VERSION: version,
   };
+  // The agent wrapper names its agent for the hooks. A Deck started from an
+  // agent's tool call would otherwise hand that identity to every pane, and
+  // Claude Code's own marks would make every pane's agent read as nested.
+  delete env.DECK_AGENT_ID;
+  delete env.DECK_AGENT_NESTED;
+  delete env.DECK_AGENT_PID;
+  delete env.CLAUDECODE;
+  delete env.CLAUDE_PID;
   if (process.platform === "darwin") {
     env.ConEmuANSI = "ON";
   }
@@ -184,19 +210,30 @@ export interface SpawnedShell {
  * sequence that straddles a read boundary intact rather than turning both
  * halves into U+FFFD.
  */
-export function spawnShell(options: SpawnOptions, pane?: PaneEnv): SpawnedShell {
+export function spawnShell(
+  options: SpawnOptions,
+  pane?: PaneEnv,
+  setup?: SetupLaunch,
+): SpawnedShell {
   const startedAt = performance.now();
-  const launch = platform().shellLaunch();
+  const launch: ShellLaunchLike =
+    setup ??
+    (process.platform === "win32"
+      ? windows.shellLaunch()
+      : macos.shellLaunch(pane?.agentShell ?? null));
   const shellResolvedAt = performance.now();
   const home = platform().userHome();
-  const cwd = resolveSpawnCwd(options.cwd, home);
+  const cwd = resolveSpawnCwd(setup?.cwd ?? options.cwd, home);
   const cwdResolvedAt = performance.now();
   const session = pty.spawn(launch.executable, [...launch.args], {
     name: "xterm-256color",
     cols: options.cols,
     rows: options.rows,
     cwd,
-    env: buildEnv(process.env, app.getVersion(), pane) as Record<string, string>,
+    env: { ...buildEnv(process.env, app.getVersion(), pane), ...launch.env } as Record<
+      string,
+      string
+    >,
     encoding: null,
   });
   return {

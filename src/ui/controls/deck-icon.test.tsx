@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { Gear, SidebarSimple, Trash } from "@phosphor-icons/react";
+import { Cancel01Icon, Delete02Icon } from "@hugeicons/core-free-icons";
+import { Folder, Gear, Plus, SidebarSimple, Trash } from "@phosphor-icons/react";
 import { render } from "preact";
 import { act } from "preact/test-utils";
 import { beforeEach, describe, expect, it } from "vitest";
-import { DeckIcon } from "./deck-icon";
+import { DeckIcon, GLYPH_FEATURE, GLYPH_INLINE, GLYPH_ROW } from "./deck-icon";
 
 describe("DeckIcon", () => {
   let host: HTMLDivElement;
@@ -32,26 +33,32 @@ describe("DeckIcon", () => {
   // Phosphor expresses weight in the path data, so there is no attribute to
   // read: the only way to pin the choice is to compare what was drawn against
   // the library's own output at each weight. Without these checks, DL-14.1's
-  // 2026-08-19 split between the outline default and the solid exceptions
-  // default, global exception and scoped exception would be unguarded.
+  // 2026-10-09 split between the bold default, the solid bodies and the
+  // scoped exception would be unguarded.
   const pathData = (node: ParentNode): string =>
     Array.from(node.querySelectorAll("path"))
       .map((path) => path.getAttribute("d"))
       .join("|");
 
-  const reference = (Icon: typeof Gear, weight: "regular" | "fill"): string => {
+  const reference = (Icon: typeof Gear, weight: "regular" | "bold" | "fill"): string => {
     const node = document.createElement("div");
     document.body.appendChild(node);
     act(() => render(<Icon size={16} weight={weight} />, node));
     return pathData(node);
   };
 
-  it("draws the outline weight by default", () => {
-    act(() => render(<DeckIcon icon={Gear} />, host));
+  it("draws the bold outline by default", () => {
+    act(() => render(<DeckIcon icon={Plus} />, host));
     const drawn = pathData(host);
 
-    expect(drawn).toBe(reference(Gear, "regular"));
-    expect(drawn).not.toBe(reference(Gear, "fill"));
+    expect(drawn).toBe(reference(Plus, "bold"));
+    expect(drawn).not.toBe(reference(Plus, "regular"));
+    expect(drawn).not.toBe(reference(Plus, "fill"));
+  });
+
+  it("draws an icon with a body solid", () => {
+    act(() => render(<DeckIcon icon={Folder} />, host));
+    expect(pathData(host)).toBe(reference(Folder, "fill"));
   });
 
   it("draws the panel toggle solid — the one documented exception", () => {
@@ -66,11 +73,11 @@ describe("DeckIcon", () => {
   });
 
   it("allows a surface-scoped solid treatment without changing the default", () => {
-    act(() => render(<DeckIcon icon={Gear} filled />, host));
-    expect(pathData(host)).toBe(reference(Gear, "fill"));
+    act(() => render(<DeckIcon icon={Plus} filled />, host));
+    expect(pathData(host)).toBe(reference(Plus, "fill"));
 
-    act(() => render(<DeckIcon icon={Gear} />, host));
-    expect(pathData(host)).toBe(reference(Gear, "regular"));
+    act(() => render(<DeckIcon icon={Plus} />, host));
+    expect(pathData(host)).toBe(reference(Plus, "bold"));
   });
 
   it("carries the layout class the stylesheet targets", () => {
@@ -114,5 +121,41 @@ describe("DeckIcon", () => {
 
     act(() => render(<DeckIcon icon={SidebarSimple} mirrored />, host));
     expect(host.querySelector("svg")?.getAttribute("transform")).toBe("scale(-1, 1)");
+  });
+
+  describe("a Hugeicons glyph", () => {
+    // Hugeicons glyphs carry no name, so what was drawn is pinned by comparing path data.
+    const drawnPaths = (node: ParentNode): string[] =>
+      Array.from(node.querySelectorAll("path")).map((path) => path.getAttribute("d") ?? "");
+    const glyphPaths = (glyph: typeof Delete02Icon): string[] =>
+      glyph.flatMap(([, attributes]) => (typeof attributes.d === "string" ? [attributes.d] : []));
+
+    it("draws the glyph it was given, with the shared chrome contract", () => {
+      act(() => render(<DeckIcon icon={Delete02Icon} />, host));
+
+      const svg = host.querySelector("svg");
+      expect(drawnPaths(host)).toEqual(glyphPaths(Delete02Icon));
+      expect(drawnPaths(host)).not.toEqual(glyphPaths(Cancel01Icon));
+      expect(svg?.getAttribute("width")).toBe("16");
+      expect(svg?.getAttribute("height")).toBe("16");
+      expect(svg?.getAttribute("stroke-width")).toBe("2");
+      expect(svg?.getAttribute("stroke")).toBe("currentColor");
+      expect(svg?.getAttribute("aria-hidden")).toBe("true");
+      expect(svg?.getAttribute("focusable")).toBe("false");
+      expect(svg?.classList.contains("deck-icon")).toBe(true);
+    });
+
+    it("draws at the three standalone sizes and keeps the caller's class", () => {
+      for (const size of [GLYPH_INLINE, GLYPH_ROW, GLYPH_FEATURE]) {
+        act(() => render(<DeckIcon icon={Cancel01Icon} size={size} class="shrink-0" />, host));
+
+        const svg = host.querySelector("svg");
+        expect(svg?.getAttribute("width")).toBe(String(size));
+        expect(svg?.getAttribute("height")).toBe(String(size));
+        expect(svg?.classList.contains("shrink-0")).toBe(true);
+        expect(svg?.classList.contains("deck-icon")).toBe(true);
+      }
+      expect([GLYPH_INLINE, GLYPH_ROW, GLYPH_FEATURE]).toEqual([12, 14, 16]);
+    });
   });
 });

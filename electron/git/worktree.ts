@@ -22,11 +22,17 @@ export interface WorktreeAddParams {
   readonly repoPath: string;
   readonly branch: string;
   readonly destPath: string;
+  /** Start point for the new branch; the repository's HEAD when unset. */
+  readonly base?: string | null;
+  /** Attach to the already existing local `branch` instead of creating it. */
+  readonly checkoutExisting?: boolean;
 }
 
 export type WorktreeAddErrorCode =
   | "not-a-repository"
   | "branch-exists"
+  | "branch-in-use"
+  | "branch-missing"
   | "destination-exists"
   | "git-not-found"
   | "invalid-branch"
@@ -74,6 +80,12 @@ function classify(error: ExecException, stderr: string): WorktreeAddErrorCode {
   if (/invalid reference: HEAD|not a valid object name: ['"]?HEAD/i.test(stderr)) {
     return "no-commits";
   }
+  if (/is already (used by worktree|checked out) at/i.test(stderr)) {
+    return "branch-in-use";
+  }
+  if (/invalid reference: /i.test(stderr)) {
+    return "branch-missing";
+  }
   if (/branch named ['"][^'"]*['"] already exists/i.test(stderr)) {
     return "branch-exists";
   }
@@ -89,7 +101,12 @@ interface GitResult {
   readonly stderr: string;
 }
 
-function runGit(repoPath: string, args: readonly string[], timeout: number): Promise<GitResult> {
+function runGit(
+  repoPath: string,
+  args: readonly string[],
+  timeout: number,
+  quiet = false,
+): Promise<GitResult> {
   return new Promise((resolve) => {
     execFile(
       "git",
@@ -103,9 +120,11 @@ function runGit(repoPath: string, args: readonly string[], timeout: number): Pro
         env: { ...process.env, LC_ALL: "C", LANG: "C", GIT_TERMINAL_PROMPT: "0" },
       },
       (error, stdout, stderr) => {
-        if (error) {
+        if (error && !quiet) {
           console.error(
-            `worktree_add failed: git -C ${repoPath} ${args.join(" ")} →`,
+            "worktree_add failed: git -C %s %s ->",
+            repoPath,
+            args.join(" "),
             stderr || error.message,
             { code: error.code, killed: error.killed, signal: error.signal },
           );
@@ -134,6 +153,7 @@ async function inspectInterrupted({
   repoPath,
   branch,
   destPath,
+  checkoutExisting,
 }: WorktreeAddParams): Promise<WorktreeAddErrorCode> {
   const ref = `refs/heads/${branch}`;
   const [refs, worktrees, exists] = await Promise.all([
@@ -143,11 +163,13 @@ async function inspectInterrupted({
   ]);
   if (refs.error || worktrees.error || exists === null) return "recovery-check-failed";
   const hasBranch = refs.stdout.split("\n").includes(ref);
+  // An attach to an existing branch finds that branch (and maybe its other worktree) already
+  // there; only the destination says whether this run left something behind.
   const registered = worktrees.stdout
     .split("\0")
     .some(
       (field) =>
-        field === `branch ${ref}` ||
+        (!checkoutExisting && field === `branch ${ref}`) ||
         (field.startsWith("worktree ") &&
           path.resolve(field.slice("worktree ".length)) === destPath),
     );
@@ -159,11 +181,46 @@ async function inspectInterrupted({
     registered,
     exists,
   });
-  return hasBranch || registered || exists ? "incomplete-worktree" : "timed-out";
+  return (hasBranch && !checkoutExisting) || registered || exists
+    ? "incomplete-worktree"
+    : "timed-out";
+}
+
+/** A base is a branch name the caller picked: no revision syntax (`~ ^ @ :`), globs or `..`. */
+const BAD_BASE_CHARS = /[~^@:\\?*[\s]/;
+
+const validBaseName = (value: unknown): value is string =>
+  validRefName(value) && !BAD_BASE_CHARS.test(value) && !value.includes("..");
+
+const validRefName = (value: unknown): value is string =>
+  typeof value === "string" &&
+  value.trim() !== "" &&
+  !value.startsWith("-") &&
+  !value.includes("\0");
+
+async function refExists(repoPath: string, ref: string): Promise<boolean> {
+  const probe = await runGit(
+    repoPath,
+    ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`],
+    GIT_INSPECT_TIMEOUT_MS,
+    true,
+  );
+  return !probe.error;
+}
+
+/** The bar sends a branch name such as `main`: prefer the local branch, else `origin/<name>`. */
+async function resolveBase(repoPath: string, base: string): Promise<string | null> {
+  // Full ref names: a tag called like the branch would make the bare name ambiguous.
+  if (await refExists(repoPath, `refs/heads/${base}`)) return `refs/heads/${base}`;
+  if (await refExists(repoPath, `refs/remotes/origin/${base}`)) {
+    return `refs/remotes/origin/${base}`;
+  }
+  return null;
 }
 
 /** Closed error codes cross IPC; Git diagnostics stay in main's log.
- * `-b` (never `-B` or `--force`) also protects leftovers on a manual retry. */
+ * `-b` (never `-B` or `--force`) also protects leftovers on a manual retry; attaching to an
+ * existing branch uses neither. */
 export async function addWorktree(params: WorktreeAddParams): Promise<WorktreeAddResult> {
   const { repoPath, branch, destPath } = params;
   if (
@@ -173,25 +230,38 @@ export async function addWorktree(params: WorktreeAddParams): Promise<WorktreeAd
   ) {
     return { ok: false, error: "invalid-path" };
   }
-  if (
-    typeof branch !== "string" ||
-    branch.trim() === "" ||
-    branch.startsWith("-") ||
-    branch.includes("\0")
-  ) {
+  const { base } = params;
+  // Strictly `true`: IPC payloads are untyped, and the string "false" is truthy.
+  const checkoutExisting = params.checkoutExisting === true;
+  const hasBase = base !== undefined && base !== null;
+  if (!validRefName(branch) || (hasBase && !validBaseName(base))) {
     return { ok: false, error: "invalid-branch" };
   }
   try {
-    const result = await runGit(
-      repoPath,
-      ["worktree", "add", destPath, "-b", branch],
-      GIT_TIMEOUT_MS,
-    );
+    // `--` ends options before the path, so a destination can never read as a flag.
+    let args = ["worktree", "add", "-b", branch, "--", destPath];
+    if (checkoutExisting) {
+      // Only a real local branch: a SHA, tag, `HEAD~3` or `origin/x` would detach HEAD.
+      if (!(await refExists(repoPath, `refs/heads/${branch}`))) {
+        return { ok: false, error: "branch-missing" };
+      }
+      args = ["worktree", "add", "--", destPath, branch];
+    } else if (hasBase) {
+      const start = await resolveBase(repoPath, base);
+      if (start === null) return { ok: false, error: "invalid-branch" };
+      args = [...args, start];
+    }
+    const result = await runGit(repoPath, args, GIT_TIMEOUT_MS);
     if (!result.error) return { ok: true, path: destPath };
     if (result.error.killed && result.error.code !== "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") {
       return {
         ok: false,
-        error: await inspectInterrupted({ repoPath, branch, destPath: path.resolve(destPath) }),
+        error: await inspectInterrupted({
+          repoPath,
+          branch,
+          destPath: path.resolve(destPath),
+          checkoutExisting,
+        }),
       };
     }
     return { ok: false, error: classify(result.error, result.stderr) };

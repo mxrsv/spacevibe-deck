@@ -1,0 +1,90 @@
+/* LW-6: status marks, the inline remove confirm and the bulk clean-up list. Text sizes come from
+   the type scale; the buttons are the shared controls, which own hover, focus and disabled. */
+.command-bar__marks {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.command-bar__marks + .command-bar__hit-age,
+.command-bar__marks + .command-bar-menu__end {
+  margin-left: 8px;
+}
+/* LBX-20: a count lines up digit for digit (DL-4.2). */
+.command-bar__lines {
+  font-variant-numeric: tabular-nums;
+}
+.command-bar__mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--command-bar-ink-3);
+  cursor: default;
+}
+.command-bar__hit[data-removable="no"],
+.command-bar-menu__row[data-removable="no"] {
+  cursor: default;
+}
+
+.command-bar__confirm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 6px 4px 10px;
+  border-radius: var(--radius-control);
+  background: color-mix(in oklch, var(--foreground) 6%, transparent);
+}
+.command-bar__confirm-text {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+.command-bar__confirm-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--type-body);
+  color: var(--text-primary);
+}
+/* In the narrow checkout menu (LBX-16) the question takes its own line and the buttons sit under
+   it, so the worktree's name is not cut down to its first letters. */
+.command-bar-menu--checkout .command-bar__confirm {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.command-bar-menu--checkout .command-bar__confirm-text {
+  flex-basis: 100%;
+}
+.command-bar__confirm[data-severity="strong"] .command-bar__confirm-detail {
+  color: var(--ink-fail);
+}
+
+.command-bar__row-note,
+.command-bar__hits-note {
+  margin: 0;
+  padding: 2px 10px 6px 24px;
+  color: var(--command-bar-ink-3);
+}
+
+.command-bar__bulk {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 10px 8px 24px;
+}
+.command-bar__bulk-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--command-bar-ink-2);
+}
+.command-bar__bulk-actions {
+  display: flex;
+  gap: 8px;
+}

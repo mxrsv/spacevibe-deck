@@ -1,14 +1,17 @@
-import { agentLaunchPage } from "../launcher/agent-launch-page-store";
+import { agentLaunchPage, eventInOpenLaunchPopover } from "../launcher/agent-launch-page-store";
 import {
   resolveAgentLaunchTarget,
+  TERMINAL_LAUNCH_ID,
   type AgentLaunchTarget,
   type AgentLaunchResult,
   type AgentLaunchReceipt,
+  type LaunchCommandOverride,
 } from "./agent-launch-target";
-import { detectedAgents } from "./agent-detection-store";
+import { detectedAgents, ensureAgentsDetected } from "./agent-detection-store";
 import { getCurrentWindow } from "../host/window-host";
 import type { UnlistenFn } from "../host/bridge";
 import { clampFontSize, DEFAULT_SETTINGS } from "../settings/settings-schema";
+import { DEFAULT_GUI_ZOOM, stepGuiZoom } from "../lib/gui-zoom";
 import { settings, revealDockTab, toggleDock, updateSettings } from "../settings/settings-store";
 import { type Direction, type Edge, type SerializedNode } from "../lib/split-tree";
 import { chooseTilePlacement, type TilePlacement, type TileViewport } from "../lib/pane-tiling";
@@ -36,24 +39,36 @@ import {
   probeNames,
   resolveAgentCommand,
 } from "../lib/agent-catalog";
-import { agentLaunchCommand, resolveLaunchCommand } from "../lib/launch-command";
+import {
+  agentLaunchCommand,
+  agentLaunchCommandChoices,
+  resolveLaunchCommand,
+} from "../lib/launch-command";
 import { countAgentLaunch } from "../telemetry/usage-counters";
 import { createAgentRegistrySync } from "./agent-registry-sync";
 import { agentRegistry as fetchAgentRegistry } from "../host/agent-registry-host";
 import { UNAVAILABLE_REGISTRY } from "../lib/agent-registry";
-import { augmentLaunchCommand, needsOpencodePort } from "../lib/launch-augment";
+import { listenControlCommands, replyControl, reportPaneAttention } from "../host/control-host";
+import {
+  createControlCommandHandler,
+  type ControlTabs,
+  type OpenAgentTabResult,
+} from "./control-commands";
+import { createPaneAttentionReporter } from "./pane-attention-reporter";
+import { augmentLaunchCommand } from "../lib/launch-augment";
+import { commandAgentId } from "../lib/launch-profile";
 import {
   agentSignalConfig as fetchSignalConfig,
   available as signalsHostAvailable,
   listenHookEvents as listenHostHookEvents,
   NO_SIGNAL_CONFIG,
-  opencodeAttach as hostOpencodeAttach,
 } from "../host/agent-signals-host";
 import { contractSignalOf, type HookEvent } from "../lib/agent-signal-map";
 import { lastSessionIdFor, noteExplicitTail } from "./session-tail-store";
 import { usageConsentOpen } from "../telemetry/consent-store";
 import { activeKeymapPlatform } from "./active-keymap";
 import { matchBinding, selectTabIndex, type ShortcutAction } from "./keymap";
+import { isRegisteredActionAvailable } from "./action-availability";
 import { TIER_RANK } from "./action-registry";
 import {
   isActionPerformable,
@@ -64,11 +79,7 @@ import { installFileDrop } from "./file-drop";
 import { createTerminalManager, type TerminalManager } from "./terminal-manager";
 import { createPaneInfoPoller } from "./pane-info-poller";
 import { createAgentActivity } from "./agent-activity";
-import {
-  createAgentAttentionTracker,
-  type AttentionKind,
-  type PaneAttentionSnapshot,
-} from "./agent-attention";
+import { createAgentAttentionTracker, type PaneAttentionSnapshot } from "./agent-attention";
 import { createAgentNotifier, type AgentNotifier } from "./agent-notifier";
 import type { PaneAttentionSignal } from "./pane";
 import { popClosedTab, pushClosedTab, type ClosedTabSnapshot } from "./closed-tabs";
@@ -89,7 +100,7 @@ import {
   type LaunchTaskResult,
 } from "./task-prompt-send";
 import { defaultPtyClient, type PtyClient } from "./pty-client";
-import { submitAllowed, type InjectOutcome } from "../prompts/inject";
+import { submitAllowed, type InjectOptions, type InjectOutcome } from "../prompts/inject";
 import { defaultBrowserClient } from "../browser/browser-client";
 import { sessionsSupported } from "../sessions/sessions-store";
 import {
@@ -130,14 +141,16 @@ import {
   saveDialogOpen,
   settingsOpen,
   shortcutCaptureActive,
+  usageOpen,
 } from "../chrome/events";
-import { toggleQuickLaunch } from "../launcher/launcher-store";
 import { INERT_SURFACES, type SurfaceEditCommand } from "./surface-strip";
 import {
   type TabEntry,
   type OpenFromPresetOptions,
   type TabManagerDeps,
   type TabManager,
+  type AgentLaunchRequest,
+  type AgentsLaunchResult,
 } from "./tab-manager-types";
 import { ACTION_SCOPE, DESTRUCTIVE_ACTIONS, COMMAND_ACTIONS } from "./tab-action-scope";
 
@@ -176,12 +189,13 @@ class LaunchPageMessage extends Error {}
 export function createTabManager(
   host: HTMLElement,
   pty: PtyClient = defaultPtyClient,
-  deps: TabManagerDeps = {},
+  deps: TabManagerDeps,
 ): TabManager {
   const tabs: TabEntry[] = [];
   const unlisteners: UnlistenFn[] = [];
   const promptStaging = deps.promptStaging ?? TASK_PROMPT_STAGING_ENABLED;
   const surfaces = deps.surfaces ?? INERT_SURFACES;
+  const surfaceHasFocus = (): boolean => surfaces.hasFocus?.() ?? surfaces.activeIndex() >= 0;
   const transfer = deps.transfer ?? defaultTransferClient;
   const closeWindow = deps.closeWindow ?? (() => getCurrentWindow().close());
   // Per-tab user overrides (rename, dot color), keyed by tab key —
@@ -245,6 +259,21 @@ export function createTabManager(
   // every input passes a process gate: activity and signals only count once a
   // poll has recognised the pane's foreground process as an agent.
   const tracker = createAgentAttentionTracker({ now });
+  // Main's copy of each pane's tracker state, for the in-pane `deck` command (ORC17). `null`
+  // is a test seam that turns the reports off; absent = the host facade, which is inert
+  // wherever the Electron bridge is not (the browser preview).
+  const sendPaneReport =
+    deps.reportPaneAttention === undefined ? reportPaneAttention : deps.reportPaneAttention;
+  const paneReporter = createPaneAttentionReporter({
+    send: (report) => sendPaneReport?.(report),
+    now,
+  });
+  // The in-pane `deck` command's main → renderer channel (ORC11-13, ORC16): where commands are
+  // heard and where each is answered. Both default to the host facade, which is inert where the
+  // Electron bridge is not; `null` turns that half off.
+  const controlListen =
+    deps.controlCommands === undefined ? listenControlCommands : deps.controlCommands;
+  const controlReply = deps.controlReply === undefined ? replyControl : deps.controlReply;
   // Injected notifier wins (tests); production default reads the setting and
   // window focus LIVE (function seams, not captured values) and sends
   // through Task 20's permission-guarded Tauri adapter.
@@ -355,8 +384,6 @@ export function createTabManager(
   // cannot (Tauri, the browser preview), and `null` disables that half.
   let signalConfig = NO_SIGNAL_CONFIG;
   const signalConfigFetch = deps.signalConfig === undefined ? fetchSignalConfig : deps.signalConfig;
-  const opencodeAttach =
-    deps.opencodeAttach === undefined ? hostOpencodeAttach : deps.opencodeAttach;
   const hookEventsListen = deps.hookEvents === undefined ? listenHostHookEvents : deps.hookEvents;
   // Stages 1–3 are Electron-only (spec §8): a host with no `agent_signal_config`
   // — Tauri, the browser preview, the test harness — arms the user's command
@@ -369,7 +396,7 @@ export function createTabManager(
    * its CLI report to Deck (spec §4 stage 2; `launch-augment.ts`). The user's
    * own command is what `launchCommandByPane` and the journal hold — the
    * augmented string exists only here and in the shell it is typed into.
-   * An opencode pane asks main for a port first. Claude obtains its session
+   * Claude obtains its session
    * identity from SessionStart or the registry, including manual launches.
    */
   async function prepareLaunch({ id, command }: AgentLaunchEntry): Promise<AgentLaunchEntry> {
@@ -379,16 +406,21 @@ export function createTabManager(
     if (command === null) {
       return { id, command: null };
     }
-    let opencodePort: number | null = null;
-    if (opencodeAttach !== null && needsOpencodePort(command, adapters)) {
-      opencodePort = await opencodeAttach(id).catch(() => null);
+    // What the installed Codex accepts can change while Deck runs (an upgrade, or
+    // the switch flipping, which makes main re-probe), so a Codex launch asks again
+    // instead of trusting the answer fetched at start.
+    if (signalConfigFetch !== null && commandAgentId(command) === "codex" && adapters.codex) {
+      signalConfig = await signalConfigFetch().catch(() => signalConfig);
     }
     const augmented = augmentLaunchCommand(command, {
       adapters,
       platform,
       claudeSettingsPath: signalConfig.claudeSettingsPath,
       sessionId: null,
-      opencodePort,
+      hooksSupported: signalConfig.hooksSupported,
+      shellBootstrap: signalConfig.shellBootstrap,
+      codexBypassHookTrust: signalConfig.codexBypassHookTrust,
+      codexNoDaemon: signalConfig.codexNoDaemon,
     });
     return { id, command: augmented.command };
   }
@@ -411,7 +443,7 @@ export function createTabManager(
   }
 
   /**
-   * One accepted hook post or server event for a pane of this window. The
+   * One accepted hook post for a pane of this window. The
    * map decides what it means; the tracker decides whether it applies (gate
    * and generation); a `Stop`'s sentence goes straight to the tail store.
    */
@@ -439,6 +471,7 @@ export function createTabManager(
     if (ownerOf(event.paneId) === undefined) {
       return;
     }
+    if (event.agent === "opencode" && !settings.value.agentSignalAdapters.opencode) return;
     const signal = contractSignalOf(event);
     if (signal === null) {
       return;
@@ -469,7 +502,7 @@ export function createTabManager(
    * a shell, and the failure is silent (spec §7).
    */
   function focusStage(): void {
-    if (surfaces.activeIndex() >= 0) {
+    if (surfaceHasFocus()) {
       surfaces.focus();
       return;
     }
@@ -623,6 +656,21 @@ export function createTabManager(
       );
     });
     activeTabIndex.value = active;
+    // Every path that changes the tracker ends here, so this one call keeps main's mirror
+    // current; the reporter sends only what changed.
+    paneReporter.sync(
+      live.map((id) => {
+        const info = poller.infoFor(id);
+        const agent = explicitAgent(info);
+        const pid = info?.processId;
+        return {
+          paneId: id,
+          snapshot: tracker.snapshot(id),
+          agent,
+          pid: typeof pid === "number" && Number.isSafeInteger(pid) && pid > 0 ? pid : null,
+        };
+      }),
+    );
     const manager = activeManager();
     const paneId = manager?.activePaneId() ?? null;
     const info = paneId === null ? undefined : poller.infoFor(paneId);
@@ -632,7 +680,7 @@ export function createTabManager(
       agent: explicitAgent(info),
       // Null, not zero: a non-terminal surface owns no panes, and spec §7 asks
       // for the count to be ABSENT rather than reading "0 panes".
-      paneCount: surfaces.activeIndex() >= 0 ? null : (manager?.paneCount() ?? 0),
+      paneCount: surfaceHasFocus() ? null : (manager?.paneCount() ?? 0),
       home,
     };
     // One prune for every per-pane store. `syncViews` runs after every path
@@ -654,16 +702,6 @@ export function createTabManager(
     return tabs.flatMap((tab) => tab.manager.paneIds());
   }
 
-  // Per-pane identity of the last ATTENTION KIND actually forwarded to the
-  // notifier — the dedupe key `maybeNotify` uses below. The tracker bumps
-  // `revision` on ANY visible-signature change, including a PHASE-ONLY
-  // re-emit of an already-latched kind (e.g. the agent→shell poll's
-  // working→idle, or `pty:exit`'s idle→exited) — neither changes `attention`.
-  // Deduping on raw revision alone (the notifier's own layer) would still
-  // fire on those, so this map is the layer that actually prevents the
-  // duplicate: only a NEWLY raised or ESCALATED kind gets forwarded.
-  const lastNotifiedKind = new Map<number, AttentionKind>();
-
   /**
    * What each pane launched with. Process classification recovers the BINARY a
    * pane is running, never the flags it was given, so this map is the only
@@ -671,56 +709,19 @@ export function createTabManager(
    */
   const launchCommandByPane = new Map<number, string>();
 
-  /**
-   * ONE choke point for every tracker transition that might be worth a
-   * native notification — every call site below that gets a non-null
-   * snapshot back from a tracker mutation routes it here. Label derivation
-   * mirrors the sidebar's own `tab.name ?? workspaceLabel(tab.workspacePath)`
-   * (workspace-sidebar.tsx) — never raw terminal/OSC text.
-   *
-   * Dedupes on the ATTENTION LATCH IDENTITY, not the raw snapshot revision:
-   * `snap.attention === "none"` only resets `lastNotifiedKind` (so a future
-   * re-raise of any kind notifies again) and never itself notifies; a
-   * `snap.attention` equal to the last-forwarded kind is a phase-only
-   * re-emit of the same latched attention and is dropped. Only a kind that
-   * differs from the last one forwarded (a fresh latch, or an escalation)
-   * reaches `notifier.maybeNotify` — which still owns the actionable-kind +
-   * background + unsent-revision policy as a harmless second layer.
-   */
+  /** Label tracker transitions for the notifier; labels never include raw terminal/OSC text. */
   function maybeNotify(id: number, snap: PaneAttentionSnapshot): void {
-    const prevKind = lastNotifiedKind.get(id) ?? "none";
-    lastNotifiedKind.set(id, snap.attention);
-    if (snap.attention === "none") {
-      return; // reset only — a future re-raise of any kind will notify
-    }
-    if (snap.attention === prevKind) {
-      return; // same latched kind re-emitted (phase-only change) — no dup
-    }
     const owner = tabs.find((t) => t.manager.paneIds().includes(id));
     const label =
       (owner ? overrides.get(owner.key)?.name : undefined) ??
       (owner?.workspacePath == null ? "Unknown" : workspaceLabel(owner.workspacePath));
-    notifier.maybeNotify({
+    notifier.notifyLatchTransition({
       paneId: id,
       revision: snap.revision,
       kind: snap.attention,
       workspaceLabel: label,
       agentLabel: snap.agentLabel,
     });
-  }
-
-  /** Forget latch-identity dedupe state for panes outside `live`. */
-  function pruneNotifiedKinds(live: readonly number[]): void {
-    const keep = new Set(live);
-    const doomed: number[] = [];
-    for (const id of lastNotifiedKind.keys()) {
-      if (!keep.has(id)) {
-        doomed.push(id);
-      }
-    }
-    for (const id of doomed) {
-      lastNotifiedKind.delete(id);
-    }
   }
 
   /** Forget the launch command of panes outside `live`. */
@@ -755,7 +756,6 @@ export function createTabManager(
       activity.prune(live);
       tracker.prune(live);
       notifier.prune(live);
-      pruneNotifiedKinds(live);
       pruneLaunchCommands(live);
       pruneTaskPromptPanes(live);
       // Every pane of every tab is polled now, so a long session would
@@ -777,12 +777,21 @@ export function createTabManager(
         syncViews();
       }
     },
+    onPaneInterrupt(id: number): void {
+      // Escape / Ctrl+C: the key already went to the PTY. If the tracker was showing explicit
+      // work or a hook request, it now reads idle until the agent's next hook says otherwise.
+      const interruptSnap = tracker.noteInterrupt(id);
+      if (interruptSnap !== null) {
+        maybeNotify(id, interruptSnap);
+        syncViews();
+      }
+    },
     onPaneFocus(id: number): void {
       if (!windowFocused) return; // only ack when the window is foreground
       const ackSnap = tracker.acknowledge(id); // clears attention+unread, not phase
       if (ackSnap !== null) {
         // Routes through the same choke point so its "none" resets
-        // `lastNotifiedKind` — a genuinely NEW error/warning/etc. raised
+        // notifier latch identity — a genuinely NEW error/warning/etc. raised
         // after this ack must notify again. Acknowledge only happens while
         // the window is foreground, and the notifier is background-only, so
         // this call itself never sends; it only maintains the reset state.
@@ -804,7 +813,7 @@ export function createTabManager(
     layout: SerializedNode | null,
     cwds: readonly (string | null)[] = [],
     workspacePath: string | null = null,
-    options: Pick<MaterializeIntent, "canCommit" | "focusOnInit"> = {},
+    options: Pick<MaterializeIntent, "canCommit" | "focusOnInit" | "setupRun"> = {},
   ): Promise<TabEntry | null> {
     if (options.canCommit?.() === false) return null;
     const container = document.createElement("div");
@@ -817,11 +826,13 @@ export function createTabManager(
         await manager.initFresh(cwds[0] ?? null, {
           canCommit: options.canCommit,
           focus: options.focusOnInit,
+          setupRun: options.setupRun,
         });
       } else {
         await manager.initFromLayout(layout, cwds, {
           canCommit: options.canCommit,
           focus: options.focusOnInit,
+          setupRun: options.setupRun,
         });
       }
     } catch (err) {
@@ -850,6 +861,7 @@ export function createTabManager(
       // The only place a tab's workspace is ever set — normalize here so every
       // entry point (Open, reopen, live preset) agrees on one spelling.
       workspacePath: workspacePath === null ? null : normalizeWorkspacePath(workspacePath),
+      ...(options.setupRun === undefined ? {} : { setup: true as const }),
     };
     tabs.push(entry);
     nextKey += 1;
@@ -894,7 +906,7 @@ export function createTabManager(
     // `index === active` is no longer enough to skip: a non-terminal surface
     // may be on top of that same tab, and selecting the tab has to take the
     // stage back. Checked BEFORE the early return for exactly that reason.
-    const surfaceWasActive = surfaces.activeIndex() >= 0;
+    const surfaceWasActive = surfaceHasFocus();
     surfaces.deactivate();
     if (index === active) {
       if (surfaceWasActive) {
@@ -931,7 +943,7 @@ export function createTabManager(
    * panel (spec §5.5).
    *
    * Routes through `maybeNotify` for the reason `onPaneFocus` does: that
-   * function dedupes on the latch identity in `lastNotifiedKind`, and only a
+   * notifier dedupes on latch identity, and only a
    * `"none"` snapshot resets it. Acking without the call would leave the key
    * at the acked kind, and this pane's next request of that kind would be
    * dropped as a phase-only re-emit.
@@ -971,7 +983,7 @@ export function createTabManager(
     // cross-tab. Mirrors `selectTab`'s own `surfaces.deactivate()` (Task 7):
     // without it, focus/ack below lands on a pane the user cannot see while
     // an editor still holds the DOM's keyboard focus.
-    const surfaceWasActive = surfaces.activeIndex() >= 0;
+    const surfaceWasActive = surfaceHasFocus();
     surfaces.deactivate();
     if (index === active) {
       target.manager.focusPane(paneId); // same-tab: ack ONLY the candidate
@@ -1062,7 +1074,7 @@ export function createTabManager(
     // non-terminal surface has none. A no-op with a message, reusing the same
     // refusal shape as the one-pane-window fork rather than inventing a second
     // one (spec §7).
-    if (surfaces.activeIndex() >= 0) {
+    if (surfaceHasFocus()) {
       reportChromeMessage("Only a terminal pane can move to another window.");
       return;
     }
@@ -1104,7 +1116,6 @@ export function createTabManager(
     activity.prune(live);
     tracker.prune(live);
     notifier.prune(live);
-    pruneNotifiedKinds(live);
     pruneLaunchCommands(live);
     pruneTaskPromptPanes(live);
     poller.prune(live);
@@ -1200,8 +1211,8 @@ export function createTabManager(
     // ⌘T hands the app the active tab's workspace and materializes nothing:
     // since `rail-create-consolidation` (2026-09-02) the app answers with the
     // rail card's agent list, free-standing, and a row of THAT list is what
-    // starts a process. The Quick Launch fallback stays as the revert seam.
-    (deps.onOpenTaskLauncher ?? toggleQuickLaunch)(activeWorkspacePath());
+    // starts a process.
+    deps.onOpenTaskLauncher(activeWorkspacePath());
   }
 
   /**
@@ -1391,6 +1402,41 @@ export function createTabManager(
     });
   }
 
+  /**
+   * The in-pane `deck pane open` (ORC11): one new tab at `cwd` running `agentId`, built from the
+   * intent the Open board builds for a workspace and an agent, then selected like any other open.
+   *
+   * The agent is checked here, with the filter the pickers use, because `materialize` given an
+   * unknown or disabled agent resolves no command and quietly opens a bare shell, which a caller
+   * that asked for an agent must not be handed. The cache is awaited for the same reason
+   * `dropAgentPane` awaits it: right after boot it is empty, and empty is not "nothing installed".
+   */
+  async function openAgentTab(input: {
+    readonly cwd: string;
+    readonly agent: string;
+    readonly name: string | null;
+  }): Promise<OpenAgentTabResult> {
+    const customAgents = settings.value.customAgents;
+    const detected = await ensureAgentsDetected(probeNames(customAgents));
+    const usable = agentOptions(detected, customAgents, settings.value.disabledAgents).some(
+      (option) => option.id === input.agent && !option.missing,
+    );
+    if (!usable) {
+      return { ok: false, error: "unknown-agent" };
+    }
+    const name = normalizeTabName(input.name);
+    const receipt = await materializePane({
+      layout: BUILT_IN_PRESET.layout,
+      cwds: [input.cwd],
+      agent: input.agent,
+      workspacePath: input.cwd,
+      ...(name === null ? {} : { chrome: { name } }),
+    });
+    return receipt === null
+      ? { ok: false, error: "spawn-failed" }
+      : { ok: true, paneId: receipt.paneId };
+  }
+
   function captureAgentLaunchTarget(workspacePath: string, checkoutRoots: readonly string[] = []) {
     return resolveAgentLaunchTarget(
       workspacePath,
@@ -1510,20 +1556,61 @@ export function createTabManager(
     return id === null ? null : { owner, paneId: id };
   }
 
+  /**
+   * A launch-page pick (PAGE4) is typed into a live shell, so it is accepted only
+   * while the agent is launchable and still lists that exact command.
+   */
+  function pageProfileCommand(agentId: string, picked: string): string | null {
+    if (pageAgentCommand(agentId) === null) return null;
+    const current = settings.value;
+    const choices = agentLaunchCommandChoices(
+      agentId,
+      current.launchProfiles,
+      current.defaultLaunchProfiles,
+      current.customAgents,
+    );
+    return choices?.commands.includes(picked) === true ? picked : null;
+  }
+
   async function launchAgentAtTarget(
     target: AgentLaunchTarget,
     agentId: string,
     canCommit: () => boolean,
     checkoutRoots: () => readonly string[] = () => [],
+    override?: LaunchCommandOverride,
   ): Promise<AgentLaunchResult> {
     if (!canCommit() || disposed) return { kind: "cancelled" };
-    const command = pageAgentCommand(agentId);
-    if (command === null)
+    // An install press is not an agent launch: the agent is missing, the command is the
+    // vendor's, and neither the journal (it would replay an installer) nor telemetry
+    // (no install key in the contract) may see it. The shell would run a newline early.
+    const install = override?.kind === "install";
+    if (install && (override.command.trim() === "" || /[\r\n]/.test(override.command)))
+      return { kind: "failed", message: "This install command cannot be run." };
+    // The Terminal card runs no command: the pane stays a bare shell.
+    const shell = agentId === TERMINAL_LAUNCH_ID;
+    const profile = override?.kind === "profile" ? override.command : null;
+    const command = install
+      ? override.command
+      : shell
+        ? null
+        : profile !== null
+          ? pageProfileCommand(agentId, profile)
+          : pageAgentCommand(agentId);
+    if (!shell && command === null)
       return {
         kind: "failed",
-        message: "This agent is no longer available. Choose another agent.",
+        message:
+          profile !== null && pageAgentCommand(agentId) !== null
+            ? "That launch command is no longer available. Choose another."
+            : "This agent is no longer available. Choose another agent.",
       };
-    const valid = () => !disposed && canCommit() && pageAgentCommand(agentId) === command;
+    const valid = () =>
+      !disposed &&
+      canCommit() &&
+      (shell ||
+        install ||
+        (profile !== null ? pageProfileCommand(agentId, profile) : pageAgentCommand(agentId)) ===
+          command);
     const finishStartupSpawn = beginWindowsStartupSpawn();
     try {
       const created = await createPageLaunchPane(target, valid, checkoutRoots);
@@ -1538,25 +1625,38 @@ export function createTabManager(
       const { owner, paneId } = created;
       const owned = () =>
         !disposed && ownerOf(paneId) === owner && owner.manager.isPaneLaunchable(paneId);
-      launchCommandByPane.set(paneId, command);
-      pageLaunchOwners.set(paneId, owner);
       // Materializing a tab (first pane or new space) already registered
       // startup readiness; only a split into a live tab still has to.
       const pollDeferred = target.kind !== "split" || deferWindowsStartupPoll([paneId]);
-      void armLaunch([{ id: paneId, command }], owned)
-        .then((armed) => {
-          if (!armed && !disposed) {
+      if (command !== null) {
+        if (!install) launchCommandByPane.set(paneId, command);
+        pageLaunchOwners.set(paneId, owner);
+        // An install goes through the bare readiness gate: `armLaunch` would augment a
+        // codex/opencode command with signal flags, and the installer is typed verbatim.
+        const arming = install
+          ? (async () => {
+              if (!owned()) return false;
+              launcher.arm([{ id: paneId, command }]);
+              return true;
+            })()
+          : armLaunch([{ id: paneId, command }], owned);
+        void arming
+          .then((armed) => {
+            if (!armed && !disposed) {
+              pageLaunchOwners.delete(paneId);
+              reportChromeMessage(
+                `The ${install ? "install" : "agent"} did not start because its pane moved or closed.`,
+              );
+            }
+          })
+          .catch((error) => {
+            console.error("Agent page command preparation failed:", error);
             pageLaunchOwners.delete(paneId);
-            reportChromeMessage("The agent did not start because its pane moved or closed.");
-          }
-        })
-        .catch((error) => {
-          console.error("Agent page command preparation failed:", error);
-          pageLaunchOwners.delete(paneId);
-          if (!disposed)
-            reportChromeMessage("Could not start the agent. Its terminal pane is still open.");
-        });
-      countAgentLaunch(agentId);
+            if (!disposed)
+              reportChromeMessage("Could not start the agent. Its terminal pane is still open.");
+          });
+        if (!install) countAgentLaunch(agentId);
+      }
       if (!pollDeferred) void poller.poll();
       syncViews();
       return {
@@ -1579,6 +1679,35 @@ export function createTabManager(
     } finally {
       finishStartupSpawn?.();
     }
+  }
+
+  /**
+   * LCH-6: several agents in one space, by chaining the single-agent path. The first agent takes
+   * `target`; each next one splits beside the pane the previous step created. Chaining (not one
+   * N-leaf `materialize`) is what keeps a per-pane launch command in the journal and one analytics
+   * count per pane. Stops at the first step that does not spawn and reports the panes made so far.
+   */
+  async function launchAgentsAtTarget(
+    target: AgentLaunchTarget,
+    agents: readonly AgentLaunchRequest[],
+    canCommit: () => boolean,
+    checkoutRoots: () => readonly string[] = () => [],
+  ): Promise<AgentsLaunchResult> {
+    const receipts: AgentLaunchReceipt[] = [];
+    let next: AgentLaunchTarget = target;
+    for (const { agentId, override } of agents) {
+      const result = await launchAgentAtTarget(next, agentId, canCommit, checkoutRoots, override);
+      if (result.kind === "cancelled") return { kind: "cancelled", receipts };
+      if (result.kind === "failed") return { kind: "failed", message: result.message, receipts };
+      receipts.push(result.receipt);
+      next = {
+        kind: "split",
+        workspacePath: target.workspacePath,
+        tabKey: result.receipt.tabKey,
+        paneId: result.receipt.paneId,
+      };
+    }
+    return { kind: "spawned", receipts };
   }
 
   function focusAgentLaunch(receipt: AgentLaunchReceipt): void {
@@ -1847,11 +1976,13 @@ export function createTabManager(
    * (session restore arms many panes and must not be clobbered).
    *
    * Nobody picks an agent here: the drop IS the confirmation, so the choice
-   * comes from what this workspace was last opened with, resolved against a
-   * live probe. The probe is awaited for the same reason the Open board
-   * awaits it — resolving against a not-yet-answered list would silently
-   * spawn a Shell. A failed probe degrades to Shell rather than sinking the
-   * drop.
+   * comes from what this workspace was last opened with, resolved against the
+   * window's agent cache, as the Open board resolves it. A warm cache answers
+   * at once; a cold one is awaited, since resolving against a not-yet-answered
+   * list would silently spawn a Shell. A probe of its own would hold every
+   * drop on Windows, where each probe re-reads the registry through
+   * PowerShell. A failed probe leaves the last good list, so it degrades to
+   * Shell only when nothing was ever found.
    */
   async function dropAgentPane(targetPaneId: number, edge: Edge): Promise<boolean> {
     const manager = activeManager();
@@ -1859,10 +1990,7 @@ export function createTabManager(
       return false;
     }
     const customAgents = settings.value.customAgents;
-    const detected = await pty.detectAgents(probeNames(customAgents)).catch((err: unknown) => {
-      console.warn("detect_agents failed:", err);
-      return [];
-    });
+    const detected = await ensureAgentsDetected(probeNames(customAgents));
     const agentId = agentForWorkspace(
       workspacesData.value.recents,
       activeWorkspacePath(),
@@ -1926,7 +2054,8 @@ export function createTabManager(
   function captureSession(): readonly SessionTab[] {
     return tabs.flatMap((entry) => {
       const layout = entry.manager.serializeLayout();
-      if (layout === null) {
+      // A setup tab replays an installer, not work: it never reaches the journal.
+      if (layout === null || entry.setup === true) {
         return [];
       }
       const override = overrides.get(entry.key);
@@ -2001,6 +2130,65 @@ export function createTabManager(
    */
   function paneAlive(paneId: number): boolean {
     return ownerOf(paneId)?.manager.paneAlive(paneId) ?? false;
+  }
+
+  /**
+   * The agent process in a pane right now, read fresh (not from the 2 s poll): the in-pane `deck
+   * send` captures it before it types and Enter must still find the same one (ORC12, ORC23). Null
+   * for a pane this window does not hold; `agent` is null when the foreground process is not an
+   * agent, and `processId` when the host could not read it.
+   */
+  async function agentProcessOf(
+    paneId: number,
+  ): Promise<{ readonly agent: string | null; readonly processId: number | null } | null> {
+    if (ownerOf(paneId) === undefined) {
+      return null;
+    }
+    const [info] = await freshPaneInfo(
+      [paneId],
+      pty,
+      agentProcessMatchers(settings.value.customAgents),
+    );
+    if (info?.kind !== "agent") {
+      return { agent: null, processId: null };
+    }
+    const processId = info.processId;
+    return {
+      agent: info.agent,
+      processId:
+        Number.isSafeInteger(processId) && (processId ?? 0) > 0 ? (processId ?? null) : null,
+    };
+  }
+
+  /**
+   * Panes the in-pane `deck pane close --force` is closing right now: the busy confirmation is
+   * waived for these ids and no others. The census itself (`confirmClose`) is untouched, so a
+   * close that did not come from `--force` asks exactly as before.
+   */
+  const forcedClosePanes = new Set<number>();
+
+  /**
+   * Close one pane through the rail's per-agent close (ORC16): a tab's last pane closes the tab,
+   * and the closed tab is kept for reopening like any other. `declined` means the busy dialog was
+   * answered with Cancel, so the pane is still here.
+   */
+  async function closePaneById(
+    paneId: number,
+    opts: { readonly force: boolean },
+  ): Promise<"closed" | "declined" | "no-target"> {
+    const owner = ownerOf(paneId);
+    if (owner === undefined) {
+      return "no-target";
+    }
+    if (opts.force) {
+      forcedClosePanes.add(paneId);
+    }
+    try {
+      await close.closePaneAt(tabs.indexOf(owner), paneId);
+    } finally {
+      forcedClosePanes.delete(paneId);
+    }
+    return ownerOf(paneId) === undefined ? "closed" : "declined";
   }
 
   /**
@@ -2093,18 +2281,38 @@ export function createTabManager(
    * without executing); the `\r` is not. Ordering is guaranteed by the
    * per-pane write queue, not by waiting: the paste frame is already queued
    * before this function awaits anything, so a `\r` enqueued after the await
-   * can only ever land behind it.
+   * can only ever land behind it. (A caller that passes `expectedProcessId` gets one fresh read
+   * of the pane before the paste; that read precedes the paste frame, never the `\r`.)
    */
   async function injectIntoPane(
     paneId: number,
     text: string,
-    opts: { readonly autoSend: boolean; readonly expectedAgent: string | null },
+    opts: InjectOptions,
   ): Promise<InjectOutcome> {
     if (injectingPanes.has(paneId)) {
       return "busy";
     }
     injectingPanes.add(paneId);
     try {
+      // The process gate covers the paste, not only Enter: a send that waited in a queue while its
+      // agent exited would otherwise type into the shell that replaced it. Read before anything is
+      // written, so a mismatch leaves the pane untouched. A pane this window no longer holds falls
+      // through to the `no-target` below.
+      if (opts.expectedProcessId !== undefined && ownerOf(paneId) !== undefined) {
+        const [before] = await freshPaneInfo(
+          [paneId],
+          pty,
+          agentProcessMatchers(settings.value.customAgents),
+        );
+        if (before?.processId !== opts.expectedProcessId) {
+          return "stale";
+        }
+      }
+      // After the read above, with nothing awaited between here and the paste frame: a deadline
+      // that passed during the read must not let the text in for a call that has timed out.
+      if (opts.pasteDeadline !== undefined && Date.now() > opts.pasteDeadline) {
+        return "expired";
+      }
       const owner = ownerOf(paneId);
       const attentionBeforePaste = paneAttention(paneId);
       const paste = owner?.manager.pasteIntoPane(paneId, text) ?? null;
@@ -2116,6 +2324,12 @@ export function createTabManager(
       }
       if (!opts.autoSend) {
         return "pasted";
+      }
+      if (opts.submitDelayMs !== undefined && opts.submitDelayMs > 0) {
+        // The gate below must read the pane as it is just before Enter: attention raised or an
+        // agent that left during this wait both withhold the submit. `attentionBeforePaste` was
+        // taken before the paste, so any change in between fails the revision check.
+        await new Promise<void>((resolve) => setTimeout(resolve, opts.submitDelayMs));
       }
       const [info] = await freshPaneInfo(
         [paneId],
@@ -2140,7 +2354,20 @@ export function createTabManager(
           attention: attentionBeforeSubmit,
           alive: stillOwned !== undefined,
         });
-      if (!allowed || stillOwned === undefined) {
+      if (stillOwned === undefined) {
+        return "pasted";
+      }
+      // A process that is not the one the request was gated on, or one whose id the host could
+      // not read, is a different agent as far as Enter is concerned: fail closed.
+      if (opts.expectedProcessId !== undefined && info?.processId !== opts.expectedProcessId) {
+        return "stale";
+      }
+      if (!allowed) {
+        return "pasted";
+      }
+      // The call this injection answers gave up while it waited: the text stays as a draft and
+      // nothing is submitted for a caller that may already have retried.
+      if (opts.submitDeadline !== undefined && Date.now() > opts.submitDeadline) {
         return "pasted";
       }
       const submit = stillOwned.manager.submitPane(paneId);
@@ -2244,7 +2471,6 @@ export function createTabManager(
     activity.prune(live);
     tracker.prune(live);
     notifier.prune(live);
-    pruneNotifiedKinds(live);
     pruneLaunchCommands(live);
     poller.prune(live);
     registrySync.prune(live);
@@ -2287,7 +2513,10 @@ export function createTabManager(
   }
 
   const close = createCloseCoordinator({
-    confirmClose: (paneIds) => confirmClose(paneIds, pty),
+    confirmClose: (paneIds) =>
+      paneIds.length > 0 && paneIds.every((id) => forcedClosePanes.has(id))
+        ? Promise.resolve(true)
+        : confirmClose(paneIds, pty),
     activeManager,
     activeIndex: () => active,
     tabAt: (index) => tabs[index],
@@ -2583,8 +2812,7 @@ export function createTabManager(
     // one, and neither may fall through to the other — a file tab has no pane
     // to close, and closing the terminal tab behind it would be a silent
     // catastrophe.
-    "close-pane": () =>
-      surfaces.activeIndex() >= 0 ? void surfaces.close() : void close.closePane(),
+    "close-pane": () => (surfaceHasFocus() ? void surfaces.close() : void close.closePane()),
     "focus-next": () => activeManager()?.cycleFocus(1),
     "focus-prev": () => activeManager()?.cycleFocus(-1),
     "toggle-expand": () => updateSettings({ focusExpand: !settings.value.focusExpand }),
@@ -2595,6 +2823,9 @@ export function createTabManager(
     "zoom-in": () => updateSettings({ fontSize: clampFontSize(settings.value.fontSize + 1) }),
     "zoom-out": () => updateSettings({ fontSize: clampFontSize(settings.value.fontSize - 1) }),
     "zoom-reset": () => updateSettings({ fontSize: DEFAULT_SETTINGS.fontSize }),
+    "gui-zoom-in": () => updateSettings({ guiZoom: stepGuiZoom(settings.value.guiZoom, 1) }),
+    "gui-zoom-out": () => updateSettings({ guiZoom: stepGuiZoom(settings.value.guiZoom, -1) }),
+    "gui-zoom-reset": () => updateSettings({ guiZoom: DEFAULT_GUI_ZOOM }),
     "toggle-zoom-pane": () => activeManager()?.toggleZoom(),
     "clear-buffer": () => activeManager()?.clearActive(),
     "copy-selection": () => activeManager()?.copyActiveSelection(),
@@ -2639,12 +2870,17 @@ export function createTabManager(
     // the close+focus-return flow it already owns for every other overlay.
     // Missing `onToggleSettings` = safe no-op, never a direct write.
     "toggle-settings": () => deps.onToggleSettings?.(),
+    "clone-repository": () => deps.onCloneRepository?.(),
+    "open-folder": () => deps.onOpenFolder?.(),
     // Seam style, like `toggle-settings` above and unlike `toggle-prompts`
     // below: this one opens a full-window surface that must close Settings,
     // return focus on Escape, and refuse to open under a modal draft. All
     // three live in App; splitting them would put the mutual-exclusion rule
     // in two files. Missing `onToggleUsage` = safe no-op, never a direct write.
     "toggle-usage": () => deps.onToggleUsage?.(),
+    // Seam style, for `toggle-usage`'s reason: the preflight (refuse over
+    // Settings, the board and modals) and the focus return both live in App.
+    "open-usage": () => deps.onOpenUsage?.(),
     // Writes the signal directly rather than routing through an App seam
     // (unlike toggle-settings): the popover has no draft to protect and no
     // overlay stack to keep consistent.
@@ -2803,8 +3039,17 @@ export function createTabManager(
    * such rank is a documented deliberate gap; two is a pattern nobody can
    * explain.
    */
-  function openOverlayRanks(): readonly number[] {
+  function openOverlayRanks(
+    options: { readonly ignoreUsagePage?: boolean } = {},
+  ): readonly number[] {
     const ranks: number[] = [];
+    // The usage details page covers the stage's content area only (spec R2),
+    // so a pane chord behind it would act on a terminal nobody can see. It
+    // leaves the dock beside the stage live, so the chrome-scoped dock actions
+    // ask to ignore it (`overlayBlocksAction`).
+    if (usageOpen.value && options.ignoreUsagePage !== true) {
+      ranks.push(TIER_RANK.settings);
+    }
     // Settings alone since 2026-08-16: token usage and session history left
     // full-window for tabs of the dock, and a docked column displaces the
     // terminal grid instead of covering it (DL-19.1). A pane-scoped shortcut
@@ -2848,14 +3093,15 @@ export function createTabManager(
     if (openOverlayRanks().length > 0) {
       return "overlay";
     }
-    if (surfaces.activeIndex() >= 0 || browserSurfaceActive.value) {
+    if (surfaceHasFocus() || browserSurfaceActive.value) {
       return "surface";
     }
     return "terminal";
   }
 
-  function performableContext(): PerformableContext {
+  function performableContext(action: ShortcutAction): PerformableContext {
     return {
+      actionAvailable: isRegisteredActionAvailable(action),
       stageOwner: stageOwner(),
       // `?? false` is the fail-toward-the-PTY rule (spec D5): no manager means
       // no selection means the key is not consumed.
@@ -2909,14 +3155,16 @@ export function createTabManager(
     // here.
     if (
       scope === "pane" &&
-      surfaces.activeIndex() >= 0 &&
+      surfaceHasFocus() &&
       !isSurfaceRoutedAction(action) &&
       !isChromeScopedAction(action)
     ) {
       return true;
     }
     const targetRank = TIER_RANK[scope];
-    return openOverlayRanks().some((rank) => rank >= targetRank);
+    return openOverlayRanks({ ignoreUsagePage: isChromeScopedAction(action) }).some(
+      (rank) => rank >= targetRank,
+    );
   }
 
   /**
@@ -3023,6 +3271,7 @@ export function createTabManager(
 
   /** The dispatch half, shared by the keymap and the menu. */
   function dispatchAction(action: ShortcutAction): void {
+    if (!isRegisteredActionAvailable(action)) return;
     const pageIsTop = agentLaunchPageIsTop();
     if (pageIsTop && (action === "new-tab" || action === "close-pane")) {
       agentLaunchPage.close(true);
@@ -3132,7 +3381,12 @@ export function createTabManager(
     if (shortcutCaptureActive.value) {
       return;
     }
-    if (event.key === "Escape" && agentLaunchPageIsTop()) {
+    // An open popover on the launch page answers its own Escape first.
+    if (
+      event.key === "Escape" &&
+      agentLaunchPageIsTop() &&
+      !eventInOpenLaunchPopover(event.target)
+    ) {
       event.preventDefault();
       event.stopPropagation();
       agentLaunchPage.close(true);
@@ -3147,7 +3401,7 @@ export function createTabManager(
     // that ordering is what made a matched-but-blocked chord a dead key over an
     // open document. Returning here leaves the event alone so it reaches
     // whatever holds focus — Monaco, a modal, or the pane's own xterm.
-    if (!isActionPerformable(action, performableContext())) {
+    if (!isActionPerformable(action, performableContext(action))) {
       return;
     }
     event.preventDefault();
@@ -3296,10 +3550,14 @@ export function createTabManager(
         const before = activity.working(id);
         const transitions = activity.noteOutputEvents(id, data);
         const workingChanged = activity.working(id) !== before;
-        for (const tab of tabs) {
-          tab.manager.handleOutput(id, data);
-        }
-        const owner = tabs.find((t) => t.manager.paneIds().includes(id));
+        // A pane id lives in exactly one manager's live pane map, so the owner
+        // is the first tab that still holds it — an O(1) map lookup per tab
+        // instead of the old per-tab `paneIds()` scan, which rebuilt a fresh
+        // leaf array from each tab's split tree on every output chunk. Only
+        // the owner writes: `handleOutput` ignores unowned ids anyway, so the
+        // previous loop over every tab was O(tabs) no-ops plus one real write.
+        const owner = tabs.find((t) => t.manager.hasPane(id));
+        owner?.manager.handleOutput(id, data);
         // Feed every ordered transition into the tracker, in order — the
         // process gate drops them when the pane isn't a recognized agent, so
         // never pre-filter here (the tracker owns the gate). A non-null return
@@ -3399,7 +3657,7 @@ export function createTabManager(
         }
       }),
     );
-    // Stage 2: the launch config, then the hook/server events. The config is
+    // Stage 2: the launch config, then the hook events. The config is
     // awaited so the first launch after boot is augmented; the subscription
     // is registered like every other host listener.
     if (signalConfigFetch !== null) {
@@ -3411,6 +3669,18 @@ export function createTabManager(
     }
     if (hookEventsListen !== null) {
       await registerUnlisten(hookEventsListen(onHookEvent));
+    }
+    // `deck pane open | send | read | close`: this window answers for the panes it owns.
+    if (controlListen !== null && controlReply !== null) {
+      const controlTabs: ControlTabs = {
+        openAgentTab,
+        agentProcessOf,
+        injectIntoPane,
+        serializePane,
+        closePaneById,
+      };
+      const handler = createControlCommandHandler({ tabs: controlTabs, reply: controlReply });
+      await registerUnlisten(controlListen((payload) => void handler.handle(payload)));
     }
     await registerUnlisten(
       installFileDrop({
@@ -3451,6 +3721,7 @@ export function createTabManager(
     openQuickAgent,
     captureAgentLaunchTarget,
     launchAgentAtTarget,
+    launchAgentsAtTarget,
     focusAgentLaunch,
     launchTask,
     retryTaskPrompt,

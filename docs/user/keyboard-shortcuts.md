@@ -26,9 +26,8 @@ space and session. The strip shows the current project's spaces; reach another p
 the Agent Rail. The numbers count those spaces first, then open documents and the browser tab.
 A sideways two-finger swipe over the terminals also moves one space.
 
-The **Overview** button on the toolbar opens Mission Control, as ⌘⇧O does. Hover a space at
-the top to see its panes, click a pane to go straight to it, or press Esc to go back
-unchanged. Nothing stops or restarts while it is open.
+⌘⇧O opens Mission Control. Hover a space at the top to see its panes, click a pane to go
+straight to it, or press Esc to go back unchanged. Nothing stops or restarts while it is open.
 
 ## Panes
 
@@ -56,6 +55,7 @@ unchanged. Nothing stops or restarts while it is open.
 | Paste                      | ⌘V         | Ctrl+V, Ctrl+Shift+V, Shift+Insert |
 | Copy working directory     | ⌘⇧C        | Ctrl+Alt+Shift+C                 |
 | Zoom in / out / reset      | ⌘= / ⌘- / ⌘0 | Ctrl+= / Ctrl+- / Ctrl+0       |
+| Zoom the window in / out / reset (text size stays) | ⌘⌥= / ⌘⌥- / ⌘⌥0 | Ctrl+Alt+= / Ctrl+Alt+- / Ctrl+Alt+0 |
 | Scroll a page up / down    | ⇧PageUp / ⇧PageDown | Shift+PageUp / Shift+PageDown |
 | Scroll to top / bottom     | ⇧Home / ⇧End | Shift+Home / Shift+End         |
 
@@ -67,6 +67,7 @@ unchanged. Nothing stops or restarts while it is open.
 | Toggle the side panel      | ⌘⇧J   | Ctrl+Shift+J |
 | File explorer              | ⌘⇧B   | Ctrl+Shift+B |
 | Token usage                | ⌘⇧U   | Ctrl+Shift+U |
+| Usage details page         | ⌘⇧R   | Ctrl+Shift+R |
 | Session history            | ⌘⇧Y   | Ctrl+Shift+Y |
 | Browser tab                | ⌘⇧I   | Ctrl+Shift+I |
 | Prompt Board               | ⌘⇧P   | Ctrl+Shift+P |
@@ -91,7 +92,7 @@ and overwritten, but not renamed or deleted from inside the app.
 - On macOS, menu-bound chords such as Find and Clear Buffer are consumed by the menu bar
   before a document can see them.
 - Bracket and digit chords bind to the physical key position, so they work on non-US layouts.
-- On Windows, Ctrl+S saves the open document, but only while a document is on the stage. Over a
+- On Windows, Ctrl+S saves the open document, but only while its panel has keyboard focus ([routing](../../src/ui/stage-surface-strip.ts)). Over a
   terminal it still goes to the terminal, as it always has.
 - ⌘⇧V has no Windows binding because Ctrl+Shift+V is paste. Use the toggle on the document
   surface instead.

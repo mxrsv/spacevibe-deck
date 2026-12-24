@@ -14,24 +14,23 @@
   display: flex;
 }
 .pane--agent-header > .pane__bar {
-  padding: 0 10px;
-  height: 33px;
+  padding: 0 var(--space-4) 0 var(--space-pad-row);
+  height: var(--row-32);
   /* DL-3.3: distinguish the header through a neutral surface step. */
   background: var(--chrome-2);
-  border-bottom-color: var(--seam-divider);
+  /* CMP-14: the step above separates header from terminal. The transparent 1px
+     border `.pane__bar` declares (06-stage-panes.css) keeps the bar at 34px. */
   /* DL-21.5: joining and leaving the focused sheet below is a colour change, not a snap. */
-  transition:
-    background-color var(--duration) var(--ease),
-    border-bottom-color var(--duration) var(--ease);
+  transition: background-color var(--duration) var(--ease);
 }
 /* DL-32.7 (amended 2026-10-03, owner): the focused pane's header drops its lid. It takes the
-   pane's own `--bg` (xterm paints the same theme background) and loses its seam, so header and
+   pane's own `--bg` (xterm paints the same theme background), so header and
    terminal read as one sheet inside the focus edge `06-stage-panes.css` draws, while every
    other pane keeps its header on chrome. `is-active` is set only while the tab holds more than
-   one pane. The bar's height is unchanged: the seam turns transparent, it is not removed. */
+   one pane. */
 .pane-slot.is-active .pane--agent-header > .pane__bar {
+  /* ui-scale: DL-32.7, the legacy focused header takes the pane's own ground; the flush stage's header takes the selection wash (RCP-20) */
   background: var(--bg);
-  border-bottom-color: transparent;
 }
 .pane-bar-hidden .pane--agent-header > .pane__anchor {
   display: none;
@@ -39,7 +38,7 @@
 .pane-agent-header {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-icon-label);
   min-width: 0;
   color: var(--text-primary);
 }
@@ -48,8 +47,8 @@
   flex-shrink: 0;
 }
 .pane-agent-header__logo {
-  width: 16px;
-  height: 16px;
+  width: var(--icon-16);
+  height: var(--icon-16);
   display: block;
 }
 .pane-agent-header__message {
@@ -59,75 +58,65 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font: var(--type-meta) var(--ui-font);
-  font-weight: 500;
+  font-weight: 400;
 }
-.pane-agent-header__control {
-  position: relative;
-  flex-shrink: 0;
-}
-.pane-agent-header__control button {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 6px;
-  border: 1px solid var(--hair);
-  border-radius: var(--radius-control);
-  background: var(--chrome-1);
-  color: var(--text-muted);
-  font: var(--type-micro) var(--ui-font);
-  cursor: pointer;
-}
-.pane-agent-header__control button:hover:not(:disabled) {
-  background: var(--state-hover-bg);
-  color: var(--text-primary);
-}
-.pane-agent-header__control button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-.pane-agent-header__control button:disabled {
-  color: var(--text-faint);
-  cursor: default;
-}
-/* DL-32.8: the pane's own actions end the header. Hidden until the pane is hovered
-   or holds focus, so a resting window shows the logo and the message alone, but never
-   out of the tab order: `:focus-within` reveals them for the keyboard, and the focused
-   pane — whose terminal holds focus inside the pane — is always the one showing them.
-   The space is reserved at rest, so the message does not reflow when they appear. */
-.pane-agent-header__actions {
-  display: flex;
-  flex-shrink: 0;
-  gap: 1px;
-  opacity: 0;
-}
-.pane:hover .pane-agent-header__actions,
-.pane:focus-within .pane-agent-header__actions {
-  opacity: 1;
-}
-/* DL-21.2's wash on hover and DL-21.3's outline on keyboard focus; DL-21.8 means no
-   rule paints Focus expand's pressed state, which reaches ARIA alone. The wash is the
-   same neutral step on `--chrome-2` and on the focused pane's `--bg` sheet. */
+/* DL-21.2's wash on hover and on keyboard focus (CMP-11), the same neutral step
+   on `--chrome-2` and on the focused pane's `--bg` sheet. */
 .pane-agent-header__act {
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: 0;
   border-radius: var(--radius-control);
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
+  transition: background-color var(--duration) var(--ease);
 }
-.pane-agent-header__act:hover {
+.pane-agent-header__act:hover,
+.pane-agent-header__act:focus-visible {
   background: var(--state-hover-bg);
   color: var(--text-primary);
+  outline: none;
 }
-.pane-agent-header__act:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
+/* RCP-20: the status is the mark alone; its DL-27.2 word rides the mark's tooltip. */
+.pane-agent-header__status {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
 }
-/* DL-1.5: motion only where the user has not asked for less. Reduced, they just appear. */
+
+/* A shell pane's header in a split tab: the pinned agents' logos, always visible,
+   so a bare terminal is one press from an agent. */
+.pane-quick-agents {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+}
+.pane-quick-agents__logo {
+  width: var(--icon-14);
+  height: var(--icon-14);
+  display: block;
+}
+
+/* DL-32.9: the pane's own actions end the header, dimmed at rest and full strength on header
+   hover, on pane focus and on keyboard focus (PH-4). They are never hidden, so a resting window
+   still shows where they are. The flush header's message is visually hidden, so `margin-left`
+   pushes the group to the right edge. */
+.pane-agent-header__actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 1px;
+  margin-left: auto;
+  opacity: var(--state-disabled-opacity);
+}
+.pane-agent-header:hover .pane-agent-header__actions,
+.pane-slot.is-active .pane-agent-header__actions,
+.pane-agent-header__actions:focus-within {
+  opacity: 1;
+}
 @media (prefers-reduced-motion: no-preference) {
   .pane-agent-header__actions {
     transition: opacity var(--duration) var(--ease);

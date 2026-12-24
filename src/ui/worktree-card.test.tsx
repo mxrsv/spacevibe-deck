@@ -226,8 +226,8 @@ describe("WorktreeCard label line (DL-27.28)", () => {
     expect(host.querySelector(".asr-card__head")).toBeNull();
     expect(host.querySelector(".asr-card__strip")).toBeNull();
     expect(host.querySelector(".asr-card__new")).toBeNull();
-    // Only the `+`'s menu is a disclosure; the checkout itself has none.
-    expect([...host.querySelectorAll("[aria-expanded]")]).toEqual([add()]);
+    // The checkout has no disclosure; its menu is the right-click one.
+    expect(host.querySelectorAll("[aria-expanded]")).toHaveLength(0);
     expect(host.textContent).not.toContain("5m");
     // The rows are the checkout's own children, after its label line.
     const children = [...(host.querySelector(".asr-checkout")?.children ?? [])];
@@ -235,7 +235,7 @@ describe("WorktreeCard label line (DL-27.28)", () => {
     expect(children.filter((child) => child.classList.contains("asr-card__row"))).toHaveLength(2);
   });
 
-  it("does not redirect row, close or `+` presses to the first pane", () => {
+  it("does not redirect row or close presses to the first pane", () => {
     const onFocusPane = vi.fn();
     const onClosePane = vi.fn();
     mount({
@@ -247,75 +247,52 @@ describe("WorktreeCard label line (DL-27.28)", () => {
     click(host.querySelectorAll(".asr-card__hit")[1]);
     expect(onFocusPane).toHaveBeenCalledExactlyOnceWith(8, 22);
     click(host.querySelector(".asr-row__action--close"));
-    click(add());
     expect(onFocusPane).toHaveBeenCalledTimes(1);
     expect(onClosePane).toHaveBeenCalledTimes(1);
   });
 });
 
-describe("WorktreeCard `+` (DL-27.26, amended 2026-10-07)", () => {
-  it("is omitted when the host cannot open anything (DL-19.7)", () => {
-    mount({ group: group({ panes: [pane()] }) });
+describe("WorktreeCard create control (DL-27.26, amended 2026-10-08)", () => {
+  const label = (): HTMLElement | null => host.querySelector(".asr-checkout__focus");
+
+  it("draws no `+` on the line, with or without a launcher", () => {
+    mount({ actions: cardActions(), group: group({ panes: [pane()] }) });
+    expect(add()).toBeNull();
+    mount({
+      actions: { ...cardActions(), onOpenAgentLauncher: vi.fn() },
+      group: group({ panes: [] }),
+    });
     expect(add()).toBeNull();
   });
 
-  it("opens the checkout's agent list, starting nothing on the press", () => {
-    const actions = cardActions();
-    mount({ actions, group: group({ path: "/repo/ai-terminal", panes: [pane()] }) });
-
-    expect(add()?.getAttribute("aria-label")).toBe(`New agent in ${WHERE}`);
-    // No `title`: one never appears on focus (DL-23.10).
-    expect(add()?.hasAttribute("title")).toBe(false);
-    expect(add()?.getAttribute("aria-haspopup")).toBe("menu");
-    expect(add()?.getAttribute("aria-expanded")).toBe("false");
-    click(add());
-    expect(actions.onRunAgent).not.toHaveBeenCalled();
-    expect(actions.onSplitHere).not.toHaveBeenCalled();
-    expect(add()?.getAttribute("aria-expanded")).toBe("true");
-    const menu = host.querySelector<HTMLElement>(".asr-pop--actions");
-    expect(menu).not.toBeNull();
-    click(menu?.querySelector<HTMLElement>('[role="menuitem"]'));
-    expect(actions.onRunAgent).toHaveBeenCalledExactlyOnceWith("claude", "/repo/ai-terminal");
-    // A choice closes it.
-    expect(host.querySelector(".asr-pop--actions")).toBeNull();
-  });
-
-  it("closes the list on a second press of the `+` that opened it", () => {
-    mount({ actions: cardActions(), group: group({ panes: [pane()] }) });
-
-    click(add());
-    expect(host.querySelector(".asr-pop--actions")).not.toBeNull();
-    click(add());
-    expect(host.querySelector(".asr-pop--actions")).toBeNull();
-    expect(add()?.getAttribute("aria-expanded")).toBe("false");
-  });
-
-  it.each([true, false])(
-    "opens the launch page on the checkout (has rows=%s), right-click still raising the menu",
-    (rows) => {
-      const onOpenAgentLauncher = vi.fn();
-      const actions = { ...cardActions(), onOpenAgentLauncher };
-      mount({ group: group({ panes: rows ? [pane()] : [] }), actions });
-
-      expect(add()?.hasAttribute("aria-haspopup")).toBe(false);
-      click(add());
-      expect(onOpenAgentLauncher).toHaveBeenCalledExactlyOnceWith("/repo/ai-terminal");
-      expect(actions.onRunAgent).not.toHaveBeenCalled();
-      expect(host.querySelector('[role="menu"]')).toBeNull();
-      contextMenu(line());
-      expect(host.querySelector('[role="menu"]')).not.toBeNull();
-    },
-  );
-
-  it("keeps the actions menu reachable for a folder git does not know", () => {
+  it("opens the launch page when a bare checkout's label is pressed", () => {
     const onOpenAgentLauncher = vi.fn();
     const actions = { ...cardActions(), onOpenAgentLauncher };
-    mount({ group: group({ labelled: false, panes: [pane()] }), actions });
-    click(add());
-    expect(onOpenAgentLauncher).toHaveBeenCalledOnce();
-    contextMenu(host.querySelector(".asr-card__row"));
+    mount({ group: group({ panes: [] }), actions });
+
+    expect(label()?.tagName).toBe("BUTTON");
+    expect(label()?.getAttribute("aria-label")).toBe(`New agent in ${WHERE}`);
+    click(label());
+    expect(onOpenAgentLauncher).toHaveBeenCalledExactlyOnceWith("/repo/ai-terminal");
+    expect(actions.onRunAgent).not.toHaveBeenCalled();
+    expect(host.querySelector('[role="menu"]')).toBeNull();
+    contextMenu(line());
     expect(host.querySelector('[role="menu"]')).not.toBeNull();
-    expect(onOpenAgentLauncher).toHaveBeenCalledOnce();
+  });
+
+  it("keeps a bare checkout's label as text without a launcher", () => {
+    mount({ group: group({ panes: [] }), actions: cardActions() });
+    expect(label()?.tagName).toBe("SPAN");
+  });
+
+  it("focuses the checkout instead when it has rows", () => {
+    const onOpenAgentLauncher = vi.fn();
+    mount({
+      group: group({ panes: [pane()] }),
+      actions: { ...cardActions(), onOpenAgentLauncher },
+    });
+    click(label());
+    expect(onOpenAgentLauncher).not.toHaveBeenCalled();
   });
 });
 
@@ -337,7 +314,7 @@ describe("WorktreeCard actions menu", () => {
         ...actions,
       },
     });
-    click(add());
+    contextMenu(line());
     return host.querySelector<HTMLElement>(".asr-pop--actions");
   }
 
@@ -420,7 +397,7 @@ describe("WorktreeCard session rows", () => {
     expect(host.querySelector(".asr-leaf")).toBeNull();
   });
 
-  it("reserves the loading track on an idle row so every row keeps one trailing cell", () => {
+  it("reserves the trailing spacer on every row so each keeps one trailing cell", () => {
     mount({
       group: group({
         panes: [pane({ paneId: 1, state: "idle" }), pane({ paneId: 2, state: "working" })],
@@ -430,22 +407,20 @@ describe("WorktreeCard session rows", () => {
     const loads = host.querySelectorAll(".asr-card__load");
     expect(loads).toHaveLength(2);
     expect(loads[0].children).toHaveLength(0);
-    expect(loads[0].getAttribute("data-busy")).toBe("false");
-    expect(loads[1].children).toHaveLength(3);
-    expect(loads[1].getAttribute("data-busy")).toBe("true");
+    expect(loads[1].children).toHaveLength(0);
   });
 
-  it("stops all loading bars when work finishes", () => {
+  it("swaps the working spinner for the finished badge when work finishes", () => {
     mount({ group: group({ panes: [pane({ state: "working" })] }) });
-    expect(host.querySelectorAll(".asr-card__load > i")).toHaveLength(3);
+    expect(host.querySelectorAll(".asr-card__dot[data-state='working'] > i")).toHaveLength(10);
 
     mount({ group: group({ panes: [pane({ state: "done", confidence: "inferred" })] }) });
-    expect(host.querySelectorAll(".asr-card__load > i")).toHaveLength(0);
+    expect(host.querySelectorAll(".asr-card__dot > i")).toHaveLength(0);
     expect(host.querySelector(".asr-card__dot")?.getAttribute("data-state")).toBe("done");
     expect(host.querySelector('[aria-label*="done (inferred)"]')).not.toBeNull();
   });
 
-  it("puts busy state after the text in the trailing state/close slot, with no model pill", () => {
+  it("puts the busy spinner on the logo, not in the trailing cell, with no model pill", () => {
     mount({ group: group({ panes: [pane({ paneId: 1, state: "working", model: "GPT-5.1" })] }) });
 
     const row = host.querySelector(".asr-card__row");
@@ -454,8 +429,10 @@ describe("WorktreeCard session rows", () => {
     const textAt = children.findIndex((node) => node.classList.contains("asr-card__text"));
     expect(textAt).toBeGreaterThan(-1);
     expect(statusAt).toBeGreaterThan(textAt);
-    expect(children[statusAt].querySelectorAll(".asr-card__load > i").length).toBeGreaterThan(0);
-    expect(row?.querySelector(".asr-card__glyph .asr-card__dot")).toBeNull();
+    expect(children[statusAt].querySelectorAll("i")).toHaveLength(0);
+    expect(
+      row?.querySelector(".asr-card__glyph > .asr-card__dot")?.getAttribute("data-state"),
+    ).toBe("working");
     expect(row?.querySelector(".asr-card__pill")).toBeNull();
   });
 
@@ -617,11 +594,11 @@ describe("WorktreeCard checkout with nothing open", () => {
     expect(label?.querySelector(".asr-checkout__name")?.textContent).toBe("main");
   });
 
-  it("keeps the checkout reachable through its `+`", () => {
+  it("keeps the checkout reachable through its right-click menu", () => {
     const actions = cardActions();
     mount({ actions, group: group({ path: "/repo/docs", panes: [] }) });
 
-    click(add());
+    contextMenu(line());
     expect(actions.onRunAgent).not.toHaveBeenCalled();
     click(host.querySelector<HTMLElement>('.asr-pop--actions [role="menuitem"]'));
     expect(actions.onRunAgent).toHaveBeenCalledWith("claude", "/repo/docs");
@@ -698,9 +675,9 @@ describe("WorktreeCard folder git does not know (DL-27.23, amended 2026-09-23)",
   });
 });
 
-describe("WorktreeCard row badge (DL-27.21, amended 2026-10-06)", () => {
+describe("WorktreeCard row badge (DL-27.21, amended 2026-10-09)", () => {
   // The state sits on the logo's corner: the mark is beside the name the eye
-  // is reading, and the trailing cell keeps only the working bars and close.
+  // is reading, and the trailing cell keeps only close.
   it.each(["asked", "failed", "done", "ended"] as const)(
     "draws %s as the badge on the row's own logo and nothing in the trailing cell",
     (state) => {
@@ -716,14 +693,33 @@ describe("WorktreeCard row badge (DL-27.21, amended 2026-10-06)", () => {
     },
   );
 
-  it.each(["working", "idle"] as const)("carries no badge on a %s row", (state) => {
-    mount({ group: group({ panes: [pane({ state })] }) });
+  it("draws a working row as the braille spinner on the logo", () => {
+    mount({ group: group({ panes: [pane({ state: "working" })] }) });
 
     const row = host.querySelector(".asr-card__row")!;
-    expect(row.querySelector(".asr-card__dot")).toBeNull();
-    expect(row.querySelectorAll(".asr-card__status .asr-card__load > i")).toHaveLength(
-      state === "working" ? 3 : 0,
-    );
+    const frames = [
+      ...row.querySelectorAll(".asr-card__glyph > .asr-card__dot[data-state='working'] > i"),
+    ];
+    expect(frames.map((frame) => frame.textContent)).toEqual([
+      "⠋",
+      "⠙",
+      "⠹",
+      "⠸",
+      "⠼",
+      "⠴",
+      "⠦",
+      "⠧",
+      "⠇",
+      "⠏",
+    ]);
+    expect(row.querySelector(".asr-card__status .asr-card__dot")).toBeNull();
+    expect(row.querySelector(".asr-card__status i")).toBeNull();
+  });
+
+  it("carries no badge on an idle row", () => {
+    mount({ group: group({ panes: [pane({ state: "idle" })] }) });
+
+    expect(host.querySelector(".asr-card__row .asr-card__dot")).toBeNull();
   });
 
   it("keeps the agent label and the state word in the name and tooltip", () => {

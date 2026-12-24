@@ -100,21 +100,23 @@ afterEach(() => {
 // snapshot from a real transition routes through ONE choke point
 // (`maybeNotify`); the notifier itself owns the enabled/focus/dedupe policy.
 describe("createTabManager notifier deps (Task 23)", () => {
-  it("compiles and constructs with the 3rd arg omitted", () => {
+  it("compiles and constructs with only the required launcher seam", () => {
     const pty = createMemoryPtyClient({ nextId: 1 });
     const host = document.createElement("div");
     document.body.appendChild(host);
 
-    expect(() => createTabManager(host, pty)).not.toThrow();
+    expect(() => createTabManager(host, pty, { onOpenTaskLauncher: vi.fn() })).not.toThrow();
   });
 
-  it("compiles and constructs with only { createPane }", () => {
+  it("compiles and constructs with { createPane }", () => {
     const pty = createMemoryPtyClient({ nextId: 1 });
     const host = document.createElement("div");
     document.body.appendChild(host);
     const createPane: CreatePaneFn = (id, _settings, events) => fakePane(id, events);
 
-    expect(() => createTabManager(host, pty, { createPane })).not.toThrow();
+    expect(() =>
+      createTabManager(host, pty, { createPane, onOpenTaskLauncher: vi.fn() }),
+    ).not.toThrow();
   });
 
   it("compiles and constructs with { createPane, notifier }", () => {
@@ -124,12 +126,15 @@ describe("createTabManager notifier deps (Task 23)", () => {
     const createPane: CreatePaneFn = (id, _settings, events) => fakePane(id, events);
     const { notifier } = fakeNotifierSpy();
 
-    expect(() => createTabManager(host, pty, { createPane, notifier })).not.toThrow();
+    expect(() =>
+      createTabManager(host, pty, { createPane, notifier, onOpenTaskLauncher: vi.fn() }),
+    ).not.toThrow();
   });
 });
 
 describe("createTabManager notifier — production default reads the setting LIVE (Task 23)", () => {
   it("does not send while agentNotifications is off, then sends once flipped on — without reconstructing the manager", async () => {
+    settings.value = { ...DEFAULT_SETTINGS, agentNotifications: false };
     const infos = new Map<number, PaneProcessInfo>([
       [1, processInfo(1, "/repo", "claude", "agent", "claude")],
     ]);
@@ -143,7 +148,7 @@ describe("createTabManager notifier — production default reads the setting LIV
     await tm.init();
     await flush();
 
-    // `agentNotifications` defaults to false (beforeEach resets it) — a real
+    // This test explicitly opted out — a real
     // actionable, backgrounded transition must NOT send.
     emitSignal(1, { kind: "requested", source: "osc-notification" });
     expect(tabViews.value[0].attention?.kind).toBe("requested");

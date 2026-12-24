@@ -16,6 +16,8 @@ describe("worktreeErrorCopy", () => {
     const codes: WorktreeAddErrorCode[] = [
       "not-a-repository",
       "branch-exists",
+      "branch-in-use",
+      "branch-missing",
       "destination-exists",
       "git-not-found",
       "invalid-branch",

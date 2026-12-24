@@ -45,19 +45,19 @@ export interface AttentionNotification {
 export interface AgentNotifier {
   /** Evaluate one transition; fires at most one `send` per (paneId, revision). */
   maybeNotify(n: AttentionNotification): void;
+  /** Forward only a newly raised or escalated attention latch to maybeNotify. */
+  notifyLatchTransition(n: AttentionNotification): void;
   /** Forget dedupe state for panes outside `live` — call after a pane/tab closes. */
   prune(live: readonly number[]): void;
 }
 
 /**
  * Fixed, deterministic copy per actionable kind — the ONLY kind-derived text
- * that reaches a notification. `"none"` is intentionally absent: it is the
- * one `AttentionKind` value that never justifies a notification.
+ * that reaches a notification. "warning" is ongoing work, not an alert.
  */
-const KIND_PHRASE: Record<Exclude<AttentionKind, "none">, string> = {
+const KIND_PHRASE: Record<Exclude<AttentionKind, "none" | "warning">, string> = {
   completed: "finished",
   requested: "needs attention",
-  warning: "warning",
   error: "error",
 };
 
@@ -68,7 +68,7 @@ const KIND_PHRASE: Record<Exclude<AttentionKind, "none">, string> = {
  *
  * 1. `deps.isEnabled()` is true.
  * 2. `deps.isWindowFocused()` is false (background-only).
- * 3. `n.kind` is actionable (anything but `"none"`).
+ * 3. `n.kind` is completed, requested or error.
  * 4. `n.revision` is strictly greater than the last revision notified for
  *    that pane (monotonic guard — see below).
  *
@@ -86,36 +86,48 @@ const KIND_PHRASE: Record<Exclude<AttentionKind, "none">, string> = {
 export function createAgentNotifier(deps: AgentNotifierDeps): AgentNotifier {
   // paneId -> highest revision actually notified for that pane so far.
   const lastNotified = new Map<number, number>();
+  // paneId -> current latch identity, including transitions suppressed by
+  // focus/settings gates. Phase-only revisions must not become notifications.
+  const lastAttentionKind = new Map<number, AttentionKind>();
+
+  function maybeNotify(n: AttentionNotification): void {
+    if (!deps.isEnabled() || deps.isWindowFocused() || n.kind === "none" || n.kind === "warning") {
+      return;
+    }
+    const previous = lastNotified.get(n.paneId) ?? -Infinity;
+    if (n.revision <= previous) {
+      return; // same or older revision — already notified, or out of order
+    }
+    lastNotified.set(n.paneId, n.revision);
+
+    const phrase = KIND_PHRASE[n.kind];
+    const agent = n.agentLabel ?? "Agent";
+    deps.send({
+      title: n.workspaceLabel,
+      body: `${agent} ${phrase}`,
+      paneId: n.paneId,
+    });
+  }
 
   return {
-    maybeNotify(n) {
-      if (!deps.isEnabled() || deps.isWindowFocused() || n.kind === "none") {
+    maybeNotify,
+
+    notifyLatchTransition(n) {
+      const previous = lastAttentionKind.get(n.paneId) ?? "none";
+      lastAttentionKind.set(n.paneId, n.kind);
+      if (n.kind === "none" || n.kind === previous) {
         return;
       }
-      const previous = lastNotified.get(n.paneId) ?? -Infinity;
-      if (n.revision <= previous) {
-        return; // same or older revision — already notified, or out of order
-      }
-      lastNotified.set(n.paneId, n.revision);
-
-      const phrase = KIND_PHRASE[n.kind];
-      const agent = n.agentLabel ?? "Agent";
-      deps.send({
-        title: n.workspaceLabel,
-        body: `${agent} ${phrase}`,
-      });
+      maybeNotify(n);
     },
 
     prune(live) {
       const keep = new Set(live);
-      const doomed: number[] = [];
       for (const paneId of lastNotified.keys()) {
-        if (!keep.has(paneId)) {
-          doomed.push(paneId);
-        }
+        if (!keep.has(paneId)) lastNotified.delete(paneId);
       }
-      for (const paneId of doomed) {
-        lastNotified.delete(paneId);
+      for (const paneId of lastAttentionKind.keys()) {
+        if (!keep.has(paneId)) lastAttentionKind.delete(paneId);
       }
     },
   };

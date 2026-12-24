@@ -13,6 +13,7 @@
  */
 import {
   classifyProcess,
+  normalizedProcessName,
   type AgentProcessMatcher,
   type Classification,
 } from "../platform/classify";
@@ -23,16 +24,38 @@ import type { PtySessionSnapshot } from "./session-store";
 
 export interface PtyInfoPlatform {
   readProcessTable(): Promise<macos.PsRow[]>;
+  /** `prefer` matters only to the Windows tree walk; macOS asks the tty. */
   foregroundProcess(
     rows: readonly macos.PsRow[],
     ttyName: string,
     shellPid: number,
+    prefer?: (name: string | null, commandLine: string) => boolean,
   ): macos.ForegroundProcess | null;
   processCwds(pids: readonly number[]): Promise<Map<number, string>>;
 }
 
 function platform(): PtyInfoPlatform {
   return process.platform === "win32" ? windows : macos;
+}
+
+/**
+ * The pane's foreground process, preferring one that classifies as an agent.
+ *
+ * Both readings go through here: the reader keys its cwd cache on the pid it
+ * picks, so a second walk with another rule would never find the cwd.
+ */
+function foregroundOf(
+  processPlatform: PtyInfoPlatform,
+  rows: readonly macos.PsRow[],
+  snapshot: PtySessionSnapshot,
+  agentMatchers: readonly AgentProcessMatcher[],
+): macos.ForegroundProcess | null {
+  return processPlatform.foregroundProcess(
+    rows,
+    snapshot.ttyName,
+    snapshot.pid,
+    (name, commandLine) => classifyProcess(name, true, commandLine, agentMatchers).kind === "agent",
+  );
 }
 
 export interface PtyInfo {
@@ -71,13 +94,19 @@ export function buildPtyInfo(
   agentMatchers: readonly AgentProcessMatcher[] = [],
 ): PtyInfo[] {
   return snapshots.map((snapshot) => {
-    const foreground = processPlatform.foregroundProcess(rows, snapshot.ttyName, snapshot.pid);
+    const foreground = foregroundOf(processPlatform, rows, snapshot, agentMatchers);
     if (foreground === null) {
       return unknownInfo(snapshot);
     }
     const commandLine =
       rows.find((row) => row.pid === foreground.pid)?.args ?? foreground.name ?? "";
-    const { kind, agent } = classifyProcess(foreground.name, true, commandLine, agentMatchers);
+    const { kind, agent } = classifyProcess(
+      foreground.name,
+      true,
+      commandLine,
+      agentMatchers,
+      foreground.pid === snapshot.pid,
+    );
     return {
       id: snapshot.id,
       processId: foreground.pid,
@@ -110,7 +139,7 @@ export interface PtyInfoReader {
 export function createPtyInfoReader(
   getPlatform: () => PtyInfoPlatform = platform,
   readCodexSessions: (
-    pids: readonly number[],
+    lookups: ReadonlyMap<number, readonly number[]>,
   ) => Promise<Map<number, string>> = processCodexSessions,
 ): PtyInfoReader {
   type Identity = {
@@ -121,15 +150,24 @@ export function createPtyInfoReader(
   const identities = new Map<number, Identity>();
   let pendingIdentities = new Map<number, Identity>();
   let identityRefresh: Promise<void> | null = null;
+  /**
+   * Per pane, the other `codex` processes in its foreground group, refreshed
+   * every read. npm's `codex` is a `node` launcher whose native `codex` child
+   * holds the thread lock, so asking lsof about the leader alone finds none.
+   * Kept outside `Identity`: replacing that object every read would make the
+   * late-answer guard below drop every answer.
+   */
+  const codexMembers = new Map<number, readonly number[]>();
 
   function refreshIdentities(): void {
     if (identityRefresh !== null || pendingIdentities.size === 0) return;
     const targets = pendingIdentities;
     pendingIdentities = new Map();
+    const lookups = new Map(
+      [...targets].map(([paneId, target]) => [target.pid, codexMembers.get(paneId) ?? []]),
+    );
     const current = Promise.resolve()
-      .then(() =>
-        readCodexSessions([...new Set([...targets.values()].map((target) => target.pid))]),
-      )
+      .then(() => readCodexSessions(lookups))
       .catch((error) => {
         console.warn("Deck: Codex identity refresh failed", error);
         return new Map<number, string>();
@@ -159,6 +197,7 @@ export function createPtyInfoReader(
       if (info.agent !== "codex" || info.processId === null || shellPid === undefined) {
         identities.delete(info.id);
         pendingIdentities.delete(info.id);
+        codexMembers.delete(info.id);
         return info;
       }
       const old = identities.get(info.id);
@@ -239,11 +278,24 @@ export function createPtyInfoReader(
       const cachedCwds = new Map<number, string>();
       const foregroundTargets = new Map<number, number>();
       for (const snapshot of snapshots) {
-        const foreground = processPlatform.foregroundProcess(rows, snapshot.ttyName, snapshot.pid);
+        const foreground = foregroundOf(processPlatform, rows, snapshot, agentMatchers);
         if (foreground === null) {
           continue;
         }
         foregroundTargets.set(snapshot.id, foreground.pid);
+        codexMembers.set(
+          snapshot.id,
+          foreground.group === null
+            ? []
+            : rows
+                .filter(
+                  (row) =>
+                    row.pgid === foreground.group &&
+                    row.pid !== foreground.pid &&
+                    normalizedProcessName(macos.argv0Name(row.args) ?? "") === "codex",
+                )
+                .map((row) => row.pid),
+        );
         const cached = cwdByPane.get(snapshot.id);
         if (cached?.foregroundPid === foreground.pid) {
           cachedCwds.set(foreground.pid, cached.cwd);

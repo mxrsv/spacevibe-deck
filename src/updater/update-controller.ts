@@ -112,6 +112,34 @@ const HIDDEN_VIEW = Object.freeze<UpdateView>({
   notes: "",
 });
 
+/**
+ * Phases the timer may check from.
+ *
+ * The three it excludes are an update the user is acting on — downloading,
+ * downloaded, or installing — where a check could replace the very version
+ * being acted on, and discard a file already on disk. `available` is included:
+ * nothing has been fetched yet, and a banner found at 01:00 that still names
+ * that build at 09:00 makes the user install each release of the night one
+ * relaunch at a time. Failed phases are included on purpose: nothing in the UI
+ * returns the view to `hidden`, so treating them as "busy" would mean one
+ * dropped connection during a download silences the recheck for the rest of
+ * the session. A non-retryable install failure is separately excluded:
+ * handover stays locked until the next process, so a check must not replace
+ * its recovery guidance.
+ */
+const RECHECKABLE_PHASES: ReadonlySet<UpdatePhase> = new Set([
+  "hidden",
+  "check-failed",
+  "available",
+  "download-failed",
+  "install-failed",
+  "relaunch-failed",
+]);
+
+function checkResultOf(result: PendingUpdate | UpdateUnsupported | null): UpdateCheckResult {
+  return result === UPDATE_UNSUPPORTED ? "unsupported" : result === null ? "current" : "available";
+}
+
 function boundedNotes(notes: string | null): string {
   if (notes === null) {
     return "";
@@ -139,6 +167,13 @@ export function createUpdateController(deps: UpdateControllerDependencies): Upda
   let consecutiveCheckFailures = 0;
   let operation: Promise<void> | null = null;
   let checkOperation: Promise<UpdateCheckResult> | null = null;
+  /**
+   * Bumped whenever the user starts acting on an update. A check begun before
+   * the bump answers a question nobody is asking any more: applied late, it
+   * would pull a download back to `available`, or — landing after the download
+   * failed — take the banner and its retry away.
+   */
+  let checkEpoch = 0;
 
   const singleFlight = (work: () => Promise<void>): Promise<void> => {
     if (operation !== null) {
@@ -158,9 +193,13 @@ export function createUpdateController(deps: UpdateControllerDependencies): Upda
       return Promise.resolve("unsupported");
     }
 
+    const epoch = checkEpoch;
     checkOperation = (async () => {
       try {
         const result = await deps.check();
+        if (epoch !== checkEpoch) {
+          return checkResultOf(result);
+        }
         consecutiveCheckFailures = 0;
         if (result === UPDATE_UNSUPPORTED) {
           update = null;
@@ -172,7 +211,15 @@ export function createUpdateController(deps: UpdateControllerDependencies): Upda
         return update === null ? "current" : "available";
       } catch (error: unknown) {
         deps.report("Update check failed", error);
+        if (epoch !== checkEpoch) {
+          return "failed";
+        }
         consecutiveCheckFailures += 1;
+        if (update !== null) {
+          // A dropped connection says nothing about the update already found;
+          // keep it on screen rather than take it back.
+          return "failed";
+        }
         update = null;
         view.value =
           consecutiveCheckFailures >= CHECK_FAILURE_THRESHOLD
@@ -185,26 +232,6 @@ export function createUpdateController(deps: UpdateControllerDependencies): Upda
     });
     return checkOperation;
   };
-
-  /**
-   * Phases the timer may check from.
-   *
-   * The four it excludes are an update the user is mid-way through — on screen
-   * to install, downloading, or installing — where a check could replace the
-   * very version being acted on, and discard a file already on disk. Failed
-   * phases are included on purpose: nothing in the UI returns the view
-   * to `hidden`, so treating them as "busy" would mean one dropped connection
-   * during a download silences the recheck for the rest of the session. A
-   * non-retryable install failure is separately excluded: handover stays locked
-   * until the next process, so a check must not replace its recovery guidance.
-   */
-  const RECHECKABLE_PHASES: ReadonlySet<UpdatePhase> = new Set([
-    "hidden",
-    "check-failed",
-    "download-failed",
-    "install-failed",
-    "relaunch-failed",
-  ]);
 
   let recheckTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -291,9 +318,43 @@ export function createUpdateController(deps: UpdateControllerDependencies): Upda
   const checkNow = (): Promise<UpdateCheckResult> =>
     view.value.installRetryable === false
       ? Promise.resolve("failed")
-      : view.value.phase === "hidden" || view.value.phase === "check-failed"
+      : view.value.phase === "hidden" ||
+          view.value.phase === "check-failed" ||
+          view.value.phase === "available" ||
+          view.value.phase === "install-failed"
         ? checkForAvailableUpdate()
         : Promise.resolve("available");
+
+  /**
+   * The newest update right now. The check that surfaced the banner can be
+   * hours old; acting on its answer installs a release that is already
+   * superseded. Anything but a fresh find keeps the surfaced update: the
+   * download or install itself is the honest place for a broken feed to fail.
+   */
+  const latestUpdate = async (surfaced: PendingUpdate): Promise<PendingUpdate> => {
+    try {
+      const result = await deps.check();
+      return result === null || result === UPDATE_UNSUPPORTED ? surfaced : result;
+    } catch (error: unknown) {
+      deps.report("Update recheck failed", error);
+      return surfaced;
+    }
+  };
+
+  /**
+   * After a retryable install refusal, move the banner to a newer release if
+   * one exists. The Electron host refuses to install a file once any window's
+   * check has found something newer, so Retry Install would refuse forever;
+   * offering the newer build turns that dead end into one more download. With
+   * nothing newer, the failure and its Retry stay on screen.
+   */
+  const offerSupersedingUpdate = async (failed: PendingUpdate): Promise<void> => {
+    const newest = await latestUpdate(failed);
+    if (newest.version !== failed.version) {
+      update = newest;
+      view.value = updateView(newest, "available");
+    }
+  };
 
   const download = (): Promise<void> =>
     singleFlight(async () => {
@@ -303,13 +364,17 @@ export function createUpdateController(deps: UpdateControllerDependencies): Upda
       ) {
         return;
       }
+      checkEpoch += 1;
       view.value = updateView(update, "downloading");
+      const target = await latestUpdate(update);
+      update = target;
+      view.value = updateView(target, "downloading");
       try {
-        await update.download();
-        view.value = updateView(update, "downloaded");
+        await target.download();
+        view.value = updateView(target, "downloaded");
       } catch (error: unknown) {
         deps.report("Update download failed", error);
-        view.value = updateView(update, "download-failed");
+        view.value = updateView(target, "download-failed");
       }
     });
 
@@ -318,6 +383,7 @@ export function createUpdateController(deps: UpdateControllerDependencies): Upda
       if (update === null || view.value.phase !== "relaunch-failed") {
         return;
       }
+      checkEpoch += 1;
       view.value = updateView(update, "installing");
       try {
         await deps.relaunch();
@@ -340,6 +406,7 @@ export function createUpdateController(deps: UpdateControllerDependencies): Upda
         view.value = updateView(update, "downloaded");
         return;
       }
+      checkEpoch += 1;
       view.value = updateView(update, "installing");
       try {
         await deps.flush();
@@ -360,10 +427,11 @@ export function createUpdateController(deps: UpdateControllerDependencies): Upda
         await update.install();
       } catch (error: unknown) {
         deps.report("Update install failed", error);
-        view.value = {
-          ...updateView(update, "install-failed"),
-          installRetryable: !(error instanceof UpdateInstallError) || error.retryable,
-        };
+        const installRetryable = !(error instanceof UpdateInstallError) || error.retryable;
+        view.value = { ...updateView(update, "install-failed"), installRetryable };
+        if (installRetryable) {
+          await offerSupersedingUpdate(update);
+        }
         return;
       }
       try {

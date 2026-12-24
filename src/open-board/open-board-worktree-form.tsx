@@ -1,9 +1,10 @@
-import { ArrowLeft, FolderOpen } from "@phosphor-icons/react";
-import { DeckIcon, ROW_ICON } from "../ui/controls/deck-icon";
+import { FolderOpenIcon } from "@hugeicons/core-free-icons";
+import { DeckIcon, GLYPH_ROW } from "../ui/controls/deck-icon";
 import { type RecentWorkspace } from "../lib/workspace-recents";
 import { workspaceLabel } from "../lib/workspace-label";
 import { tildify } from "../lib/process-info";
 import type { WorktreeAddErrorCode } from "../host/worktree-host";
+import { BACK_GLYPH } from "../ui/blocks/back-glyph";
 
 /** C5/C6: friendly copy for the form; the git text that produced each code
  * is logged main-process side only (`electron/git/worktree.ts`), never sent
@@ -11,6 +12,8 @@ import type { WorktreeAddErrorCode } from "../host/worktree-host";
 const ERROR_COPY: Record<WorktreeAddErrorCode, string> = {
   "not-a-repository": "That folder isn't a git repository",
   "branch-exists": "A branch with that name already exists",
+  "branch-in-use": "That branch is already open in another worktree.",
+  "branch-missing": "That branch no longer exists.",
   "destination-exists": "That destination folder already exists",
   "git-not-found": "git isn't installed, or isn't on PATH",
   "invalid-branch":
@@ -93,7 +96,7 @@ export function OpenBoardWorktreeForm({
     <div class="board-worktree" onKeyDown={handleKeyDown}>
       <div class="board-worktree__scroll">
         <button class="board-back" onClick={onBack}>
-          <DeckIcon icon={ArrowLeft} size={ROW_ICON} />
+          <DeckIcon icon={BACK_GLYPH} size={GLYPH_ROW} />
           Back
         </button>
 
@@ -124,7 +127,7 @@ export function OpenBoardWorktreeForm({
               ))}
             </select>
             <button class="wtf__browse" onClick={onBrowseRepo}>
-              <DeckIcon icon={FolderOpen} size={ROW_ICON} />
+              <DeckIcon icon={FolderOpenIcon} size={GLYPH_ROW} />
               Browse…
             </button>
           </div>

@@ -1,131 +1,53 @@
 /**
- * Panel 4 — session restore.
+ * Session restore — the data the Keep chapter's restore widget reads.
  *
- * Three panes, each typing the resume command its own CLI takes. The commands
- * are the real ones — `src/lib/agent-resume.ts`'s COMMAND_TABLE — because a
- * made-up flag is the kind of detail the people this page is for will check.
+ * Two parts, both from the start screen's side of the feature
+ * (`docs/internals/session-restore.md`): launch reopens nothing on its own, so
+ * the board offers the previous session as one `Last session` line, and only
+ * its `Reopen` runs the restore. Nothing is claimed about what comes back
+ * beyond what the app does: each pane types its agent's own resume command;
+ * scrollback and unsaved edits never restore.
  *
- * All three are the table's ID forms, which is what a restore of a KNOWN
- * session types. Two of those are easy to get wrong in opposite directions:
- * claude's id form is `claude --resume <id>` and carries NO permission-skipping
- * flag — that one belongs to the agent catalog's *launch* command, never to
- * the resume table — and codex's is `codex resume <id>`, where `codex resume
- * --last` is the *latest* form, asking for whatever ran last rather than for
- * the session this panel is restoring.
+ * The line a restored pane gets is built by the app's own functions, not typed
+ * out: `buildResumeCommand` (`src/lib/agent-resume.ts:79`) picks the CLI's
+ * exact-resume form from the agent's file (`agents/claude.ts:31`,
+ * `agents/codex.ts:46`, `agents/opencode.ts:32`), then `applyResumeFlags`
+ * (`src/lib/launch-command.ts:100`) puts back the flags the pane was launched
+ * with — Claude's only (its flags are global options that sit beside
+ * `--resume`; the other two take theirs in positions it does not model) — and
+ * the launch command it reads is the catalog's own default, recorded on every
+ * pane that launched without a preset (`tab-manager.ts:1269-1285`). Codex's
+ * `-c tui.animations=false` rides every command Deck types, resume included
+ * (`agents/codex.ts:13-14`). So a restored Claude pane gets
+ * `claude --resume <id> --dangerously-skip-permissions`, and a restored Codex
+ * pane `codex resume <id> -c tui.animations=false` with no bypass flag.
+ * Signal adapters are off by default (`settings-schema.ts:269`), so nothing
+ * is appended at arm time.
+ *
+ * The session ids are shortened to fit a card; the command around them is not.
  */
 
-import { SCENE_RAIL, frame, sceneAgentMark } from "./chrome.js";
+import { agentLaunchCommand, applyResumeFlags } from "../../../../../src/lib/launch-command.ts";
+import { buildResumeCommand } from "../../../../../src/lib/agent-resume.ts";
 
-const RESTORE_PANES = [
-  {
-    agent: "claude",
-    cmd: "claude --resume 0f3a91c2",
-    lines: [
-      { text: "Restored — 41 messages of context.", cls: "t-dim" },
-      {
-        text: "Still open: the pane divider drifts on resize.",
-        cls: "t-agent",
-      },
-    ],
-    foot: "41 messages restored · claude-opus-5",
-  },
-  {
-    agent: "codex",
-    cmd: "codex resume 019a4f1c",
-    lines: [
-      { text: "Restored — session 019a4f1c.", cls: "t-dim" },
-      { text: "96 passed · 0 failed from the last run.", cls: "t-ok" },
-    ],
-    foot: "session 019a4f1c · gpt-5-codex",
-  },
-  {
-    agent: "opencode",
-    cmd: "opencode -s 3b77ae",
-    lines: [
-      { text: "Restored — 12.4k tokens of context.", cls: "t-dim" },
-      { text: "Waiting on your next instruction.", cls: "t-body" },
-    ],
-    foot: "12.4k tokens · claude-sonnet-5",
-  },
+/** The previous session: three tabs across two projects, one pane each. */
+const LAST_SESSION_TABS = 3;
+const LAST_SESSION_WORKSPACES = ["spacevibe-deck", "spacevibe-api"];
+
+/** `lastSessionMeta`, `src/open-board/board-composer.tsx:70-76`: `3 tabs · a, b`. */
+export const LAST_SESSION_META = `${LAST_SESSION_TABS} tabs · ${LAST_SESSION_WORKSPACES.join(", ")}`;
+
+const SESSIONS = [
+  { agent: "claude", id: "0f3a91c2" },
+  { agent: "codex", id: "019a4f1c" },
+  { agent: "opencode", id: "3b77ae" },
 ];
 
-/**
- * The tab strip: one chip per restored tab, in the order restore reopened
- * them.
- *
- * This is the half of the panel's own claim that the body cannot draw. The
- * copy says Deck brings back "every tab and pane"; the three columns below are
- * the panes, and the strip is where the tabs get said.
- *
- * A chip's label is its tab's newest turn rather than its agent's name, which
- * is `tabTail`'s precedence in the app (AGENTS.md, 2026-08-17). It is read off
- * `RESTORE_PANES`' last transcript line instead of written a second time, so a
- * chip cannot drift from the transcript standing under it.
- *
- * Every `paneId` is null. A panel scene mounts no stream, so a `data-tail`
- * hook here would be a hook that lies about being live — the same rule
- * `SCENE_RAIL` follows with its null pane ids.
- */
-export const RESTORE_STRIP = RESTORE_PANES.map((pane, index) => ({
-  kind: "terminal",
-  agent: pane.agent,
-  paneId: null,
-  label: pane.lines[pane.lines.length - 1].text,
-  active: index === 0,
+/** What `session-restore.ts:214-218` types into each surviving pane. */
+export const RESUME_LINES = SESSIONS.map(({ agent, id }) => ({
+  agent,
+  command: applyResumeFlags(
+    buildResumeCommand(agent, { kind: "id", id }, []),
+    agentLaunchCommand(agent, [], {}),
+  ),
 }));
-
-function renderRestorePane(pane, index) {
-  const lines = pane.lines
-    .map(
-      (line, lineIndex) => `
-        <span
-          class="scene-restore__line ${line.cls}"
-          data-restore-line
-          style="--scene-delay: ${520 + index * 260 + lineIndex * 220}ms"
-        >${line.text}</span>
-      `,
-    )
-    .join("");
-
-  return `
-    <div class="scene-restore__pane">
-      <div class="scene-restore__head">
-        ${sceneAgentMark(pane.agent, "scene-restore__mark")}
-        <span class="scene-restore__agent">${pane.agent}</span>
-        <span class="scene-restore__badge">restored</span>
-      </div>
-      <div class="scene-restore__cmd">
-        <span class="scene-restore__prompt">❯</span>
-        <span
-          class="scene-restore__typed"
-          data-restore-type
-          style="--scene-delay: ${index * 220}ms; --scene-steps: ${pane.cmd.length}"
-        >${pane.cmd}</span>
-      </div>
-      <div class="scene-restore__out">${lines}</div>
-      <div class="scene-restore__spacer"></div>
-      <div class="a-appwin__promptbox">
-        <span class="a-appwin__cursor"></span>
-      </div>
-      <span class="scene-restore__foot">${pane.foot}</span>
-    </div>
-  `;
-}
-
-/**
- * The scene's body alone — exported so the hero's scene switcher can stand it
- * behind its own live rail instead of the resting `SCENE_RAIL`.
- */
-export function restoreBody() {
-  return `
-    <div class="scene scene-restore">
-      <div class="scene-restore__panes">
-        ${RESTORE_PANES.map(renderRestorePane).join("")}
-      </div>
-    </div>
-  `;
-}
-
-export function restore() {
-  return frame(restoreBody(), { rail: SCENE_RAIL, strip: RESTORE_STRIP });
-}

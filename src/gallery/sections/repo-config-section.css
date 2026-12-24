@@ -1,0 +1,44 @@
+/* Gallery-only frames for the repo config section. The components' own look comes from their
+   shipping stylesheets; nothing here styles them. */
+.gx-rcfg-scope {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  margin-bottom: 40px;
+  padding: 16px;
+  background: var(--bg);
+  color: var(--text-primary);
+}
+.gx-rcfg-scope__name {
+  font: 600 12px/1 var(--font-mono, ui-monospace, monospace);
+  color: var(--text-faint);
+}
+.gx-rcfg-case {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.gx-rcfg-dialog {
+  display: grid;
+  gap: 12px;
+  width: 440px;
+  padding: 16px;
+  border: 1px solid var(--panel-frame);
+  border-radius: var(--radius-surface);
+  background: var(--popover-bg);
+  color: var(--text-primary);
+}
+.gx-rcfg-page {
+  width: 560px;
+  background: var(--bg);
+}
+.gx-rcfg-rail {
+  width: 264px;
+  padding: 8px;
+  background: var(--rail-bg, var(--bg));
+}
+.gx-rcfg-menu {
+  position: relative;
+  height: 220px;
+  width: 264px;
+}

@@ -101,7 +101,8 @@ describe("createUpdateController", () => {
       await expect(controller.checkNow()).resolves.toBe("failed");
       await vi.advanceTimersByTimeAsync(BACKGROUND_CHECK_INTERVAL_MS);
       expect(update.install).toHaveBeenCalledTimes(1);
-      expect(deps.check).toHaveBeenCalledTimes(1);
+      // The startup check and the one at the Update press; none after.
+      expect(deps.check).toHaveBeenCalledTimes(2);
       expect(deps.relaunch).not.toHaveBeenCalled();
     } finally {
       vi.useRealTimers();
@@ -269,9 +270,143 @@ describe("createUpdateController", () => {
 
     const first = controller.download();
     const second = controller.download();
-    expect(download).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(download).toHaveBeenCalledTimes(1));
     finish();
     await Promise.all([first, second]);
+    expect(download).toHaveBeenCalledTimes(1);
+  });
+
+  it("downloads the newest release at the press, not the one the banner found", async () => {
+    const found = pending({ version: "0.10.0" });
+    const newest = pending({ version: "0.11.0" });
+    const check = vi.fn().mockResolvedValueOnce(found).mockResolvedValueOnce(newest);
+    const { controller } = setup(null, { check });
+    await controller.start();
+    expect(controller.view.value.availableVersion).toBe("0.10.0");
+
+    // Releases shipped overnight: the banner from last night must not make the
+    // user install each of them one relaunch at a time.
+    await controller.download();
+
+    expect(found.download).not.toHaveBeenCalled();
+    expect(newest.download).toHaveBeenCalledOnce();
+    expect(controller.view.value).toMatchObject({
+      phase: "downloaded",
+      availableVersion: "0.11.0",
+    });
+    await controller.installAndRelaunch();
+    expect(newest.install).toHaveBeenCalledOnce();
+  });
+
+  it("downloads the surfaced update when the recheck at the press fails", async () => {
+    const found = pending();
+    const check = vi.fn().mockResolvedValueOnce(found).mockRejectedValueOnce(new Error("offline"));
+    const { controller, deps } = setup(null, { check });
+    await controller.start();
+
+    await controller.download();
+
+    expect(found.download).toHaveBeenCalledOnce();
+    expect(controller.view.value.phase).toBe("downloaded");
+    expect(deps.report).toHaveBeenCalledWith("Update recheck failed", expect.any(Error));
+  });
+
+  it("offers the newer release when a retryable install refusal would loop", async () => {
+    // Electron's main refuses this install once another window's check found
+    // something newer; Retry Install would refuse the same way forever.
+    const found = pending({
+      install: vi.fn().mockRejectedValue(new Error("The update has not finished downloading yet.")),
+    });
+    const newest = pending({ version: "0.11.0" });
+    const check = vi
+      .fn()
+      .mockResolvedValueOnce(found)
+      .mockResolvedValueOnce(found)
+      .mockResolvedValue(newest);
+    const { controller } = setup(null, { check });
+    await controller.start();
+    await controller.download();
+
+    await controller.installAndRelaunch();
+
+    expect(found.install).toHaveBeenCalledOnce();
+    expect(controller.view.value).toMatchObject({ phase: "available", availableVersion: "0.11.0" });
+    await controller.download();
+    expect(newest.download).toHaveBeenCalledOnce();
+  });
+
+  it("keeps a retryable install failure on screen until a check finds something newer", async () => {
+    const found = pending({ install: vi.fn().mockRejectedValue(new Error("disk full")) });
+    const check = vi.fn().mockResolvedValue(found);
+    const { controller } = setup(null, { check });
+    await controller.start();
+    await controller.download();
+
+    await controller.installAndRelaunch();
+    expect(controller.view.value).toMatchObject({
+      phase: "install-failed",
+      availableVersion: "0.10.0",
+      installRetryable: true,
+    });
+
+    // A flaky manual check must not take Retry Install away.
+    check.mockRejectedValueOnce(new Error("offline"));
+    await expect(controller.checkNow()).resolves.toBe("failed");
+    expect(controller.view.value).toMatchObject({
+      phase: "install-failed",
+      availableVersion: "0.10.0",
+      installRetryable: true,
+    });
+
+    check.mockResolvedValue(pending({ version: "0.11.0" }));
+    await expect(controller.checkNow()).resolves.toBe("available");
+    expect(controller.view.value).toMatchObject({ phase: "available", availableVersion: "0.11.0" });
+  });
+
+  it("does not let a check begun before the press take the banner after a failed download", async () => {
+    let failStaleCheck!: (error: Error) => void;
+    const newest = pending({
+      version: "0.11.0",
+      download: vi.fn().mockRejectedValue(new Error("connection reset")),
+    });
+    const check = vi
+      .fn()
+      .mockResolvedValueOnce(pending())
+      .mockImplementationOnce(() => new Promise((_resolve, reject) => (failStaleCheck = reject)))
+      .mockResolvedValueOnce(newest);
+    const { controller } = setup(null, { check });
+    await controller.start();
+
+    const stale = controller.checkNow();
+    await controller.download();
+    expect(controller.view.value).toMatchObject({
+      phase: "download-failed",
+      availableVersion: "0.11.0",
+    });
+
+    failStaleCheck(new Error("timed out"));
+    await expect(stale).resolves.toBe("failed");
+
+    expect(controller.view.value).toMatchObject({
+      phase: "download-failed",
+      availableVersion: "0.11.0",
+    });
+  });
+
+  it("keeps a surfaced update on screen when a manual recheck fails", async () => {
+    const check = vi
+      .fn()
+      .mockResolvedValueOnce(pending())
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockRejectedValueOnce(new Error("offline"));
+    const { controller } = setup(null, { check });
+    await controller.start();
+
+    await expect(controller.checkNow()).resolves.toBe("failed");
+    await expect(controller.checkNow()).resolves.toBe("failed");
+
+    expect(check).toHaveBeenCalledTimes(3);
+    expect(controller.view.value).toMatchObject({ phase: "available", availableVersion: "0.10.0" });
   });
 
   it("bounds untrusted release notes", async () => {
@@ -422,20 +557,90 @@ describe("the background recheck", () => {
     }
   });
 
-  it("does not check while an update is already surfaced", async () => {
+  it("replaces a surfaced update with a newer release on its interval", async () => {
+    vi.useFakeTimers();
+    try {
+      const check = vi
+        .fn()
+        .mockResolvedValueOnce(pending({ version: "0.10.0" }))
+        .mockResolvedValue(pending({ version: "0.11.0" }));
+      const { controller } = setup(null, { check });
+
+      await controller.start();
+      expect(controller.view.value.availableVersion).toBe("0.10.0");
+
+      // Nothing is fetched yet, so a banner left open overnight must not keep
+      // naming the build it found at 01:00.
+      await vi.advanceTimersByTimeAsync(BACKGROUND_CHECK_INTERVAL_MS);
+
+      expect(check).toHaveBeenCalledTimes(2);
+      expect(controller.view.value).toMatchObject({
+        phase: "available",
+        availableVersion: "0.11.0",
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not check once an update is downloaded", async () => {
     vi.useFakeTimers();
     try {
       const { controller, deps } = setup();
 
       await controller.start();
-      expect(deps.check).toHaveBeenCalledTimes(1);
-      expect(controller.view.value.phase).toBe("available");
+      await controller.download();
+      expect(controller.view.value.phase).toBe("downloaded");
+      expect(deps.check).toHaveBeenCalledTimes(2);
 
       // Re-checking here would replace an update the user is about to install,
       // and could discard a download already on disk.
       await vi.advanceTimersByTimeAsync(BACKGROUND_CHECK_INTERVAL_MS * 3);
 
-      expect(deps.check).toHaveBeenCalledTimes(1);
+      expect(deps.check).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not pull the banner back when a timer check lands mid-download", async () => {
+    vi.useFakeTimers();
+    try {
+      let landTimerCheck!: (update: PendingUpdate) => void;
+      let finishDownload!: () => void;
+      const newest = pending({
+        version: "0.11.0",
+        download: vi.fn(() => new Promise<void>((resolve) => (finishDownload = resolve))),
+      });
+      const check = vi
+        .fn()
+        .mockResolvedValueOnce(pending({ version: "0.10.0" }))
+        .mockImplementationOnce(() => new Promise((resolve) => (landTimerCheck = resolve)))
+        .mockResolvedValue(newest);
+      const { controller } = setup(null, { check });
+
+      await controller.start();
+      await vi.advanceTimersByTimeAsync(BACKGROUND_CHECK_INTERVAL_MS);
+      expect(check).toHaveBeenCalledTimes(2);
+
+      const downloading = controller.download();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(newest.download).toHaveBeenCalledOnce();
+
+      // Lands while the download is still running.
+      landTimerCheck(pending({ version: "0.12.0" }));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(controller.view.value).toMatchObject({
+        phase: "downloading",
+        availableVersion: "0.11.0",
+      });
+
+      finishDownload();
+      await downloading;
+      expect(controller.view.value).toMatchObject({
+        phase: "downloaded",
+        availableVersion: "0.11.0",
+      });
     } finally {
       vi.useRealTimers();
     }
@@ -500,6 +705,7 @@ describe("the background recheck", () => {
       const check = vi
         .fn()
         .mockResolvedValueOnce(failing)
+        .mockResolvedValueOnce(failing)
         .mockResolvedValue(pending({ version: "0.11.0" }));
       const { controller } = setup(null, { check });
 
@@ -511,7 +717,7 @@ describe("the background recheck", () => {
       // "busy" would end the session's rechecks on one dropped connection.
       await vi.advanceTimersByTimeAsync(BACKGROUND_CHECK_INTERVAL_MS);
 
-      expect(check).toHaveBeenCalledTimes(2);
+      expect(check).toHaveBeenCalledTimes(3);
       expect(controller.view.value).toMatchObject({
         phase: "available",
         availableVersion: "0.11.0",

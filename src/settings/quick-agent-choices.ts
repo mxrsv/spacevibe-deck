@@ -1,6 +1,8 @@
 import { agentOptions, BUILTIN_AGENTS } from "../lib/agent-catalog";
+import type { InstallOffer } from "../lib/agent-install";
+import { installOfferFor } from "../launcher/agent-install-store";
 import { agentsProbed, detectedAgents } from "../terminal/agent-detection-store";
-import { MAX_QUICK_AGENTS, quickAgentOptions } from "./quick-agents";
+import { quickAgentOptions } from "./quick-agents";
 import { settings, updateSettings } from "./settings-store";
 
 /** One agent as the quick-list editors show it: pinned or not, and why not toggleable. */
@@ -12,6 +14,8 @@ export interface QuickAgentChoice {
   readonly blocked: string | null;
   /** An unpinned agent needs `blocked === null`; a pinned one can always be dropped. */
   readonly toggleable: boolean;
+  /** Install or Get for a missing built-in; absent reads as `none`. */
+  readonly offer?: InstallOffer;
 }
 
 /**
@@ -38,15 +42,14 @@ export function quickAgentChoices(): readonly QuickAgentChoice[] {
         ? "Disabled in agent settings"
         : !available
           ? "Not installed"
-          : !pinned && selected.length >= MAX_QUICK_AGENTS
-            ? "Deselect an agent to add this one"
-            : null;
+          : null;
     return {
       id: agent.id,
       label: agent.label,
       pinned,
       blocked,
       toggleable: probed && (pinned || blocked === null),
+      offer: installOfferFor(agent.id),
     };
   });
 }

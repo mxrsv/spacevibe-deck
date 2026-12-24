@@ -27,8 +27,11 @@ grouping rather than regrouping on its own.
   `RailStreamGroup.orderKey` is produced, never derived by stripping a prefix off `key`: it is
   the repository key or `plain:<path>`, and it is what the stored order is written against.
 - **Clusters sit where their oldest tab put them,** then remembered clusters follow: a
-  workspace-history folder with nothing open keeps a rowless header, deduplicated against
-  every live worktree path and folded per repository. `historyPaths` is populated for live
+  workspace-history folder with nothing open keeps a rowless header, folded per repository
+  and dropped only when a live cluster already draws it
+  ([`groupCoversHistoryPath`](../../src/repositories/repository-model.ts)): its own path, or
+  a path below a live repository checkout that git places in that same repository. A prefix
+  alone is not enough — a tab on the home folder would otherwise hide every project under it. `historyPaths` is populated for live
   clusters too, so a header's ✕ can remove the project instead of demoting it to the
   remembered tier.
 - **Rows are in open order, not recency.** `sortByOpenOrder` sorts by `openedAt` then index.
@@ -49,18 +52,19 @@ grouping rather than regrouping on its own.
 | ----------------------------------- | --------- | -------- | ---------- | ---------------------- |
 | `error`                             | any       | any      | `failed`   | red badge              |
 | `requested`, `warning`, `completed` | any       | any      | `asked`    | yellow badge           |
-| `none`                              | `working` | any      | `working`  | loading bars, no badge |
+| `none`                              | `exited`  | any      | `ended`    | quiet gray square      |
+| `none`                              | `working` | any      | `working`  | braille spinner badge  |
 | `none`                              | other     | true     | `done`     | quiet gray badge       |
 | `none`                              | other     | false    | `idle`     | nothing                |
 
-The row's accessible name carries the lower-case words (`failed`, `needs you`, `working`, `done`,
-`idle`); its second line carries a capitalised state word only until the agent has a sentence
+The row's accessible name carries the lower-case words (`failed`, `needs you`, `ended`, `working`,
+`done`, `idle`); its second line carries a capitalised state word only until the agent has a sentence
 (`stateWord` in [`agent-rail-card-model.ts`](../../src/ui/agent-rail-card-model.ts)). Where
 attention and phase come from is in
 [terminal.md](terminal.md#agent-phase-and-attention).
 
 On a session row the badge is drawn on the corner of the row's own logo, never in the
-trailing cell, which keeps only the working bars and close.
+trailing cell, which keeps only close. A working row's badge is the braille spinner.
 A row's logo keeps its full colour or ink in every state (quiet logos were withdrawn
 2026-10-07, DL-27.21): the badge alone carries the state. `needsUser` (`asked` or `failed`)
 still feeds the attention list, the project header's count and the collapsed rail, but it no
@@ -74,12 +78,29 @@ OSC and lifecycle reports remain authoritative.
 ## Agent usage and session re-entry
 
 The [sidebar summary](../../src/ui/usage/agent-usage-summary.tsx) replaces Unread
-below the project scrollport. Its [single badge row](../../src/styles/15-rail-footer.css)
-fits its content and separator padding, with horizontal overflow in narrow sidebars.
-Each agent badge shows only the logo and adjacent limit value; the name and unavailable
-state are available through its tooltip and accessible label. A dash means missing,
-expired or failed data, never zero quota. Selecting a badge opens the existing
-[Usage dock](../../src/ui/usage/usage-dock-tab.tsx).
+below the project scrollport. It is [one line of micro text](../../src/styles/15-rail-footer.css)
+(`Claude 42% · 7d  Codex 18% · 5h`), with horizontal overflow in narrow sidebars. Each agent
+shows the one window closest to its limit; the tooltip and accessible label list every window and
+carry the unavailable state. A dash means missing, expired or failed data, never zero quota.
+Selecting an agent opens the existing [Usage dock](../../src/ui/usage/usage-dock-tab.tsx).
+The one-ring-per-agent drawing exists only in the project-first rail's foot, behind the
+`projectRail` release switch; the shipped rail keeps the text line.
+
+Behind that same switch, [`src/ui/project-rail/`](../../src/ui/project-rail/) replaces the
+create row, the cluster list and the tools row described on this page, and the needs-you
+count moves from the strip's chip to a stage-bar pill that also needs `shellStage`
+([`shell-stage.ts`](../../src/ui/shell-stage.ts)). Both switches are off in every packaged
+release, so this page describes the shipped rail; the branch point is the render-time read in
+[`agent-rail.tsx`](../../src/ui/agent-rail.tsx).
+
+The project rail draws no status mark: its rows say a status through the title weight, the
+status ink of the branch line and, for a working row, a shimmering branch with three dots
+([`project-rail-row.tsx`](../../src/ui/project-rail/project-rail-row.tsx),
+[`33-rail-working.css`](../../src/styles/33-rail-working.css)), and a folded workspace shows
+its agent count on the logo's corner and nothing per status. The mark set lives on in
+[`AgentStateMark`](../../src/ui/blocks/agent-state-mark.tsx) for the pane header and the
+stage-bar pill only; the strip tab and the dock draw none. The old rail's badges
+(`RailStatusMark`, the table above) are a separate component and keep their look.
 
 [Electron's limit service](../../electron/agent-limits/service.ts) reads Codex's
 `account/rateLimits/read` using the installed CLI and its default login profile,
@@ -99,13 +120,17 @@ stdin/output and records only five-hour/seven-day quota fields in bounded local
 captures. It does not store prompts or authentication tokens.
 
 Claude's source is a session-reported observation, not an on-demand account API.
-Each status-line receipt renews its capture timestamp, even when the percentage
-is unchanged. The newest capture with limit data wins across sessions; a session
+The installed command starts the collector at most once per 30 seconds per Claude
+process, tracked by a gate file named after that process under `agent-limits/gates/`.
+Claude can rerun its status line every second, and each collector start costs about
+60 ms of CPU; the refreshes in between run the original command alone. Each
+collected receipt renews its capture timestamp, even when the percentage is
+unchanged. The newest capture with limit data wins across sessions; a session
 without limits cannot hide another session's reading. No window is inferred when
 the CLI omits it. Both providers expire at reset or after five minutes without a
 new observation (a status-line receipt for Claude). The
 [sidebar](../../src/ui/usage/agent-usage-summary.tsx) expires values even without an
-IPC reply. Multiple login profiles are not aggregated. Tauri has no collector;
+IPC reply. Multiple login profiles are not aggregated.
 Claude collection on Windows and Codex `.cmd` shims currently return unavailable.
 
 [Recent activity](../../src/ui/sessions/recent-session-activity.tsx) remains a
@@ -138,9 +163,9 @@ view still uses its explicit Resume action.
 The rail's sentence is the newest assistant text in the agent's own session log, read by
 [`electron/resume/session-tail.ts`](../../electron/resume/session-tail.ts) over the
 `session_tail` channel and requested by
-[`session-tail-store.ts`](../../src/terminal/session-tail-store.ts). Electron only: on Tauri
-and in the browser preview the channel does not exist, `installSessionTailSync` returns a
-no-op, and the rail falls back to agent names.
+[`session-tail-store.ts`](../../src/terminal/session-tail-store.ts). In the browser preview
+the channel does not exist, `installSessionTailSync` returns a no-op, and the rail falls back
+to agent names.
 
 - **Only Claude Code, Codex and OpenCode produce a tail.** Gemini has no candidate scan,
   Antigravity's store is an undocumented protobuf, and custom agents are unknown. Those rows
@@ -151,12 +176,14 @@ no-op, and the rail falls back to agent names.
   A new fact discards any previous guessed pairing and its text, including late replies.
 - **Open writer locks identify Codex before its first prompt.** On Electron macOS/Linux,
   [one background `lsof` batch](../../electron/platform/codex-thread-locks.ts) reads each
-  Codex foreground pid's open `~/.codex/thread-writer-locks/<thread-id>.lock` files.
+  Codex foreground pid's open `~/.codex/thread-writer-locks/<thread-id>.lock` files, plus those
+  of any other `codex` process in its foreground group: npm's `codex` is a `node` launcher, and
+  the native child it spawns holds the lock.
   One unique lock supplies the id. A process can also hold subagent locks: multiple locks
   require exactly one matching rollout with an explicit interactive string `source`;
   object-valued subagent sources and `exec` are excluded. Missing tools, unreadable metadata
   or ambiguity yield no identity. This is an undocumented Codex internal; Windows supplies
-  no lock identity and Tauri has no implementation. The
+  no lock identity. The
   [pty-info reader](../../electron/pty/info.ts) binds background results to the observed
   process generation; the [client's availability gate](../../src/terminal/pty-client.ts)
   and existing tracker carry the fact to the pane without inferring activity.
@@ -267,9 +294,8 @@ A project cluster goes where the user drags it and stays there
 
 ## The checkout tree
 
-On Electron a cluster's checkouts are label lines with their session rows beneath
-([`worktree-card.tsx`](../../src/ui/worktree-card.tsx), DL-27.28); Tauri stays on
-[`RepositoryRail`](../../src/ui/repository-rail.tsx), whose git and session sources it lacks.
+A cluster's checkouts are label lines with their session rows beneath
+([`worktree-card.tsx`](../../src/ui/worktree-card.tsx), DL-27.28).
 The checkout card, its disclosure and its folded strip retired on 2026-10-07; the project
 header's caret is the only fold.
 
@@ -284,9 +310,9 @@ header's caret is the only fold.
   so the rail asks for a scan itself when an unnamed pane's session is unknown
   ([`requestSessionTitles`](../../src/sessions/sessions-store.ts)), at most once per 30s and
   only when `tabViews` changes. Until it lands the row reads the agent label.
-- **The second line is never empty.** It is the agent label · the status, where the status is
-  the newest sentence or, before one, the state word; with the agent label as the first line it
-  is the status alone. `No signal` means an idle pane the tracker has seen nothing from
+- **The second line is never empty, and always opens with the agent label.** It is the agent
+  label · the status, where the status is the newest sentence or, before one, the state word —
+  even when the first line is the agent label too. `No signal` means an idle pane the tracker has seen nothing from
   (`unknown` confidence), which every agent without a contract-layer source stays until it
   works; the sentence beats a contract `detail`, which beats the `Needs you` word.
 - **The second line carries the ordinal.** Two rows of one CLI in one checkout stay apart on
@@ -302,14 +328,15 @@ header's caret is the only fold.
 
 ## The collapsed column
 
-On Electron the sidebar's collapse is a column of project avatars, not an empty edge
-(DL-27.29, amending DL-18.9); Tauri still hides it. There is one stored fact,
+The sidebar's collapse is a column of project avatars, not an empty edge
+(DL-27.29, amending DL-18.9). There is one stored fact,
 `settings.sidebarCollapsed`, written by the stage-strip toggle, the frame row's toggle, a drag
 past the floor and the `toggle-sidebar` chord alike, so the four routes cannot disagree.
 
 - **The shell attribute is `column`, not `true`.** [`applySidebarShell`](../../src/ui/sidebar-shell.ts)
-  writes `data-sidebar-collapsed="column"` on Electron; every rule that hides the rail keys on
-  `"true"` and still applies to Tauri. Reusing `"true"` would hide the column along with the
+  writes `data-sidebar-collapsed="column"` while a live rail exists; every rule that hides the
+  rail keys on `"true"`, which a collapsed window with no live rail still writes. Reusing
+  `"true"` would hide the column along with the
   tree. The width is [`SIDEBAR_COLUMN_WIDTH`](../../src/ui/panel-resize.ts) through
   [`sidebarPaintWidth`](../../src/ui/app-policy.ts), and an armed drag paints it too, so the
   column snaps under a pointer that has passed the floor.
@@ -334,13 +361,12 @@ past the floor and the `toggle-sidebar` chord alike, so the four routes cannot d
 
 ## The tools row
 
-The rail's foot is an icon row above the usage summary (DL-28), and the agent pane header
-carries its pane's own actions (DL-32.8). What a maintainer would get wrong:
+The rail's foot is an icon row above the usage summary (DL-28). What a maintainer would get wrong:
 
-- **The row is Electron's, and `More` is its fallback.** [`App`](../../src/ui/app.tsx) mounts the
-  [row](../../src/ui/sidebar-actions.tsx) only for `sidebar && railAvailable && !isTauriHost()`
+- **`More` is the row's fallback.** [`App`](../../src/ui/app.tsx) mounts the
+  [row](../../src/ui/sidebar-actions.tsx) only for `sidebar && railAvailable`
   and tells [`DeckToolbar`](../../src/ui/toolbar/deck-toolbar.tsx) the same fact. Where it is
-  false (top-tab mode, Tauri, a window with no tab) `More` keeps the global group, which is also
+  false (top-tab mode, a window with no tab) `More` keeps the global group, which is also
   the Prompt Board popover's only anchor there. Drop the `railAvailable` term and an empty
   Electron window loses its only pointer route to Settings.
 - **The popover has exactly one anchor.** Expanded: the row's slot. Collapsed: the `Tools`
@@ -355,21 +381,24 @@ carries its pane's own actions (DL-32.8). What a maintainer would get wrong:
 - **Tooltips open above** (`placement: "above"`, [`action-tooltip.tsx`](../../src/ui/controls/action-tooltip.tsx)):
   a tooltip below a bottom-edge trigger is off the window. They are suppressed while the Prompt
   Board is open, since it flies up over the same space.
-- **Header actions reach `App` through a registry.** The header renders in its own Preact root
-  inside the pane bar, so [`pane-header-actions.ts`](../../src/terminal/pane-header-actions.ts)
-  carries the handlers. A split and Focus expand act on the *active* pane, so they focus the
-  pressed pane first and continue only if it took the focus; a refused focus (a preset draft is
-  open) must not split whichever pane was active. Close is already pane-exact. No file on the
-  PTY, layout or close seam changed for this (R4).
-- **The narrow rule is measured, not a container query.** `container-type` is layout containment,
-  which would make the pane bar the containing block of the actions' `fixed` tooltips and move
-  them.
 
-## One create control per checkout
+## One create row, no create control on a tree row
 
-A checkout's `+` on its label line opens the Electron
-[agent launch page](../../src/launcher/agent-launch-page.tsx) on that checkout; a checkout with
-nothing open is its label line alone, and the `+` is its way in. A press creates nothing.
+The three verbs live in the [create row](../../src/ui/rail-create.tsx) that
+[`AgentRail`](../../src/ui/agent-rail.tsx) mounts above the scrolling list on Electron, and as
+stacked icons at the top of the collapsed column (DL-27.14, DL-27.29). `Agent` opens the Electron
+[agent launch page](../../src/launcher/agent-launch-page.tsx) on the focused checkout (the
+group `AgentRail` marks `active`, else the active tab's workspace; with neither, the Open
+board) and is the only drag source onto a pane. With the `stageLauncher`
+switch off, `Worktree` opens a [popover form](../../src/ui/rail-worktree-form.tsx) built on
+`useWorktreeForm`; with it on, the command bar takes over
+([below](#worktrees-in-the-launcher-bar)). `Folder`
+([`addFolderToRail`](../../src/ui/rail-add-folder.ts)) picks a directory. Both record the new path
+in workspace history and rescan it, which is how the rail prints it without a tab, and neither
+starts anything.
+
+A checkout with nothing open is its label line alone; when a launcher is wired, pressing the
+label opens the launch page on that checkout. A press creates nothing.
 [`resolveAgentLaunchTarget`](../../src/terminal/agent-launch-target.ts) captures `split` only
 when the active tab belongs to that checkout, `new-space` when its tabs sit in the background,
 and `first-pane` when it has none; the page's destination line says which before `Run`
@@ -385,20 +414,67 @@ uses defaults, an explicit empty selection stays empty, and unavailable choices 
 without replacement.
 
 Cmd/Ctrl+T opens or dismisses the page for the active workspace; without a workspace it
-opens the Open board. Frame New, dragging New onto a pane, and the Tauri menu fallback
-retain their existing paths ([entry routing](../../src/ui/app.tsx)). The project header
-carries no create button.
+opens the Open board. The project header carries no create button.
 
 The native browser is obscured while the page or a rail menu covers its stage.
 [App](../../src/ui/app.tsx) retains the underlying terminal DOM and makes covered stage
 content inert, so opening the launcher neither resizes nor stops a terminal.
 
+## Worktrees in the launcher bar
+
+With `stageLauncher` on, creating, jumping to and removing a worktree all happen in the
+[command bar](../../src/launcher/command-bar.tsx), not in a form. The rail's `Worktree` button
+only [routes](../../src/launcher/stage-launcher-worktree-request.ts) there from
+[`RailCreate`](../../src/ui/rail-create.tsx). The three form copies
+([rail](../../src/ui/rail-worktree-form.tsx),
+[project rail](../../src/ui/project-rail/project-rail-worktree-form.tsx),
+[Open board](../../src/open-board/open-board-worktree-form.tsx)) stay for the switch-off path and
+are deleted only at the owner-approved cut-over, so until then a fix to worktree creation lands in
+all three. Decisions behind the surface: [ledger](../specs/2026-11-06-launcher-bar-worktree-decisions.md).
+
+- **The chip is the run destination, and a visible list never launches by surprise.** The chip's
+  project zone picks the project; its branch zone lists the checkouts, `New worktree…` and
+  `Create only`, and a worktree row's one `⋯` holds `Remove worktree…`. The scope icons (Agents,
+  Projects, Worktrees, Branches) filter the results; choosing a project, worktree, branch or
+  `New worktree "x" from <base>` row changes the
+  [destination](../../src/launcher/bar-destination.ts) and runs nothing, while an agent row runs
+  that agent. Enter runs the pick only while the result list is closed, and a typo never leaves
+  the create row as the one Enter takes. `Run` creates the worktree and then launches the agent in
+  it; `Create only` creates without launching. Decisions:
+  [UX review ledger](../specs/2026-11-06-launcher-bar-ux-review-decisions.md).
+- **Host surface.** `worktree_add` takes `base` and `checkoutExisting`; `worktree_inspect`,
+  `worktree_remove` and `worktree_branches` are new ([facade](../../src/host/worktree-host.ts),
+  [main side](../../electron/git/worktree-manage.ts)).
+- **Removal never passes `--force`** and never deletes the branch: a dirty or unmerged worktree is
+  refused, and the bar's confirm names the uncommitted file count instead of forcing.
+- **A `timed-out` removal is not rolled back or retried.** Git may have left a half-removed
+  directory or registration; the bar [freezes that row](../../src/launcher/bar-worktree-removal.ts)
+  and reloads, and what is left is the owner's to settle (see the worktree trap in
+  [traps](traps.md#data-and-contracts)).
+- **The rail learns a worktree is gone only by a rescan.** It rescans on window focus, so the bar
+  calls [`refreshRepositoryScans`](../../src/repositories/repositories-store.ts) after a removal
+  ([wiring](../../src/launcher/bar-removal-controls.ts)); skipping it leaves a ghost row until the
+  window is refocused.
+
+## Repo config on the rail
+
+With `repoConfig` on, the checkout menus gain **Re-run setup** (a worktree whose repo has a
+`setup`, not on Windows) and **Project settings…** (any checkout of a repository), and the
+project header's More menu gains **Project settings…**. The project rail, its checkout line and
+the legacy card menu all build their rows from
+[`actionGroups`](../../src/ui/worktree-card-menus.tsx), so the two rows exist in one place
+([`setupMenuActions`](../../src/repo-config/setup-menu-actions.ts)). A worktree whose last setup
+failed wears the error dot ([`SetupFailedMark`](../../src/repo-config/setup-failed-mark.tsx)) on
+its rail row and checkout line until a re-run succeeds. The outcome is main's; the renderer's
+copy follows `repo-setup:finished`.
+
 ## Other surfaces in the column
 
-- [`repository-rail.tsx`](../../src/ui/repository-rail.tsx) is the rail the tree replaced on
-  Electron. It is still what `AgentRail` mounts on Tauri.
+- [`repository-rail.tsx`](../../src/ui/repository-rail.tsx) is the rail the tree replaced. Only
+  the gallery's fixtures mount it now.
 - Repository scans come from `git_repository` (Electron only) through
   [`repositories-store.ts`](../../src/repositories/repositories-store.ts): derived git facts
   are never persisted, only collapse state is, a scan failure degrades to a `plain` cluster,
   and a return to the window refreshes rather than invalidates so the sidebar does not jump.
-  No `git status` is run anywhere.
+  The rail runs no `git status`; the Explorer's Changes list runs a bounded, read-only one
+  of its own.

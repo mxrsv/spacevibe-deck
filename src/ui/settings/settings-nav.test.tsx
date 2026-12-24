@@ -19,13 +19,10 @@ vi.mock("../../host/dialog-host", () => ({
   ask: vi.fn(async () => false),
 }));
 
-// Navigation reads the real registry but never renders a section. Keep the
-// preview's xterm initialization out of this navigation-only test.
-vi.mock("./appearance-preview", () => ({ AppearancePreview: () => null }));
-
 import { SettingsNav } from "./settings-nav";
 import { activeCategory } from "./active-category-store";
-import { SETTINGS_CATEGORIES } from "./settings-categories";
+import { settingsQuery } from "./settings-focus-store";
+import { visibleSettingsCategories } from "./settings-categories";
 
 describe("SettingsNav", () => {
   let host: HTMLDivElement;
@@ -38,6 +35,7 @@ describe("SettingsNav", () => {
     // reset it so no case here passes merely because an earlier file (or an
     // earlier case) left it in a convenient state.
     activeCategory.value = "appearance";
+    settingsQuery.value = "";
   });
 
   afterEach(() => {
@@ -57,9 +55,9 @@ describe("SettingsNav", () => {
   it("renders every registered category as a tab, in registry order", () => {
     mount();
     const tabs = getTabs();
-    expect(tabs).toHaveLength(SETTINGS_CATEGORIES.length);
+    expect(tabs).toHaveLength(visibleSettingsCategories().length);
     expect(tabs.map((tab) => tab.textContent)).toEqual(
-      SETTINGS_CATEGORIES.map((category) => category.label),
+      visibleSettingsCategories().map((category) => category.label),
     );
   });
 
@@ -67,7 +65,7 @@ describe("SettingsNav", () => {
     mount();
     const tabs = getTabs();
 
-    SETTINGS_CATEGORIES.forEach((category, index) => {
+    visibleSettingsCategories().forEach((category, index) => {
       act(() => {
         tabs[index].dispatchEvent(new MouseEvent("click", { bubbles: true }));
       });
@@ -81,7 +79,7 @@ describe("SettingsNav", () => {
     const tabs = getTabs();
 
     tabs.forEach((tab, index) => {
-      const shouldBeActive = SETTINGS_CATEGORIES[index].id === "terminal";
+      const shouldBeActive = visibleSettingsCategories()[index].id === "terminal";
       expect(tab.classList.contains("is-active")).toBe(shouldBeActive);
       expect(tab.getAttribute("aria-selected")).toBe(String(shouldBeActive));
     });
@@ -130,7 +128,7 @@ describe("SettingsNav", () => {
 
     expect(host.querySelectorAll(".cfg-btn--danger")).toHaveLength(0);
     expect(host.querySelector(".settings-nav__foot")).toBeNull();
-    expect(getTabs()).toHaveLength(SETTINGS_CATEGORIES.length);
+    expect(getTabs()).toHaveLength(visibleSettingsCategories().length);
     // Every focusable thing in the rail IS a tab.
     expect(host.querySelectorAll("button")).toHaveLength(getTabs().length);
   });
@@ -146,5 +144,26 @@ describe("SettingsNav", () => {
     });
 
     expect(activeCategory.value).toBe("reset");
+  });
+
+  const type = (value: string): void => {
+    act(() => {
+      settingsQuery.value = value;
+    });
+  };
+
+  it("search moves to the first page with a match and shows counts", () => {
+    mount();
+    type("history");
+    expect(activeCategory.value).toBe("terminal");
+    expect(host.querySelector('[role="status"]')?.textContent).toBe("1 match");
+    expect(host.querySelector(".settings-nav__count")?.textContent).toBe("1");
+  });
+
+  it("search with no match says so and leaves the page alone", () => {
+    mount();
+    type("zzzz");
+    expect(activeCategory.value).toBe("appearance");
+    expect(host.querySelector('[role="status"]')?.textContent).toBe("No matching settings");
   });
 });

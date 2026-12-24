@@ -25,7 +25,7 @@
    yields 0 here and reserves nothing on that side; Deck has no such layout.
 
    HOW EACH OCCUPANT RESERVES. `padding-right`, never `right:`, so a row's
-   bottom hairline still runs the full width. Each value is the occupant's
+   background still runs the full width. Each value is the occupant's
    own right padding (restated, since it is a shorthand there) plus the
    footprint. Where the reserved box is padding of a drag surface (the strip,
    the tab bar, the Settings head) it stays draggable, which is correct: the
@@ -55,7 +55,8 @@
    the stage is the grid's second row, below the tab bar, and the dock's header
    never touches the frame row — hence `.stage--strip`. The hide control is last
    in this row, which is why the padding is on the end. */
-.window--caption-overlay .stage--strip .dock-panel__header {
+.window--caption-overlay .stage--strip .dock-panel__header,
+.window--caption-overlay .stage--strip .agent-dock__strip {
   padding-right: calc(var(--frame-controls-w) + 4px);
 }
 
@@ -67,5 +68,11 @@
 /* Settings covers the whole window, frame row included (DL-11), so its header
    stands where the row is and inherits the row's obligations. */
 .window--caption-overlay .settings-screen__head {
+  padding-right: calc(var(--frame-controls-w) + 16px);
+}
+
+/* The usage page covers the stage strip in the sidebar layout (DL-16.8), so its
+   header ends at the corner the strip or the dock's header held. */
+.window--caption-overlay .stage--strip .usage-screen__head {
   padding-right: calc(var(--frame-controls-w) + 16px);
 }

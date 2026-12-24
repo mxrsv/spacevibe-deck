@@ -26,7 +26,7 @@ is shown on screen in Settings → Agents rather than hidden behind a label.
 
 Codex's `-c tui.animations=false` turns off its idle animations. Codex keeps repainting its
 prompt while it waits, and Deck would read that as an agent still working, so the row would
-show the busy bars before you have typed anything and after the reply has landed. If you
+show the working spinner before you have typed anything and after the reply has landed. If you
 write your own Codex command, keep that flag, or set `animations = false` under `[tui]` in
 `~/.codex/config.toml` to turn the animations off in every terminal.
 
@@ -38,14 +38,14 @@ lists, so it offers no flag, model or effort controls for them (Droid's autonomy
 mode are the exception) and relaunches them bare on resume.
 
 Until you choose [quick agents](#quick-agents), quick launch and the checkout menu offer the
-first five installed agents: these in this order, then your custom agents
+installed agents: these in this order, then your custom agents
 ([quick agent defaults](../../src/settings/quick-agents.ts)).
 
 ## Settings → Agents
 
 The catalog splits on what Deck found on your login shell's `PATH`:
 
-- **Installed** — agents whose binary was found. **Refresh** re-runs the probe.
+- **Installed** — agents whose binary was found. **Refresh** looks again straight away, including your custom agents.
 - **Available to install** — the rest.
 
 Each agent is one row showing its name and the command it launches with:
@@ -66,8 +66,12 @@ Each agent is one row showing its name and the command it launches with:
     installed agents whose CLI takes those flags
     ([model settings](../../src/ui/settings/launch-profile-editor.tsx)).
   - **Integrations → Signals** — on Claude Code, Codex and opencode: use the status the agent reports instead
-    of Deck's estimate, for new sessions. Claude Signals installs Deck hooks in your Claude
-    settings and also covers Claude commands you type manually inside Deck. Turning it off
+    of Deck's estimate, for new sessions. It is on by default for all three. For Claude Code and Codex, Signals installs Deck hooks
+    in their settings; opencode loads a small Deck plugin instead and nothing is written to its
+    config. It also covers commands you type manually inside Deck. For Codex, Deck starts
+    its terminal sessions without Codex's shared background service so the reports reach the
+    right pane, which means those sessions do not appear in `codex agents`. For opencode, a
+    `OPENCODE_CONFIG_DIR` you set yourself is not used inside Deck terminals. Turning it off
     removes this installation's hooks. Reopen terminals created before this integration was
     installed. [Signal integration](../internals/terminal.md#the-contract-layer).
 - For an agent under **Available to install**, choose **Configure launch** to prepare its
@@ -77,18 +81,42 @@ Each agent is one row showing its name and the command it launches with:
   also becomes its command; later ones stand behind it for the reset arrow above. The agent
   is derived from the command's first word.
 
-A command is typed verbatim into a live interactive shell, so it may use only letters, digits,
-spaces and `. , : @ + = _ - /`. Pipes, `&&`, `;`, quotes, redirects, variables and newlines
-are refused with a message saying why. A pipeline belongs in a wrapper script declared as a
-custom agent.
+A command you write is typed verbatim into a live interactive shell, so it may use only letters,
+digits, spaces and `. , : @ + = _ - /`. Pipes, `&&`, `;`, quotes, redirects, variables and
+newlines are refused with a message saying why. A pipeline belongs in a wrapper script declared
+as a custom agent. The install commands Deck ships are the vendors' own and are exempt from
+this rule.
+
+### Installing a missing agent
+
+A built-in agent that Deck did not find shows **Install** on its row in Settings → Quick agents
+and as a dimmed tile on the launcher, after the agents you can run. Hover it to see the exact command. It opens
+a terminal named `Install <Agent>` in a new space (in your home folder when no folder is open),
+types the vendor's install command and runs it there, so you see every prompt and answer them
+in that terminal. Pressing **Install** again while that terminal is open takes you back to it.
+
+Deck does not watch the installer finish. It looks again when you return to the Deck window or
+open an agent list, or when you press **Refresh**, and the row then moves to **Installed**
+without a restart. An agent installed this way is also added to your quick agents. A terminal
+that was already open keeps the `PATH` it started with, so start a newly installed agent from a
+new terminal. An agent whose install command Deck has not verified shows **Get** instead, which
+opens its website. Install and Get appear only for enabled built-in agents, never for custom
+ones, and only in the Electron app
+([install control](../../src/launcher/agent-install-control.tsx)).
 
 ## Quick agents
 
-Quick agents are the cards on the quick launcher and the rows in the checkout menu. Choose up
-to five, either in Settings → Agents → Quick agents or from the launcher itself: its last card,
-**Add agent**, opens a list with a box per agent. Deselect one to make room for another. Your choices are saved; agents you disable or
-uninstall stop appearing in the menu without being replaced by another agent
+Quick agents are the tiles on the quick launcher and the rows in the checkout menu. Choose
+them in Settings → Agents → Quick agents; the launcher has no list of its own to edit. Your
+choices are saved; agents you disable or uninstall stop appearing in the menu without being
+replaced by another agent
 ([quick agent settings](../../src/ui/settings/quick-agents-section.tsx)).
+
+Hover or focus a tile to see the exact command it will type, the folder and where it lands.
+Each tile runs its agent's default launch command; change which one that is in
+[Settings → Agents](agents.md#settings--agents). If an agent cannot be started, the launcher says why and offers
+**Retry**
+([launcher](../../src/launcher/agent-launch-page.tsx)).
 
 The checkout menu's **Open shell** opens a new terminal tab inside Deck at that checkout.
 Use **New split here** for a pane beside the existing tab
@@ -96,7 +124,7 @@ Use **New split here** for a pane beside the existing tab
 
 ## Custom agents
 
-Under **Declared**, add any CLI with a name and the command to type into each pane. Click
+Under **Agent identities**, add any CLI with a name and the command to type into each pane. Click
 the name or the command to edit either; ✕ removes it. A declared agent stays listed when its
 binary is missing from `PATH` so that an uninstalled tool reads as missing rather than as
 lost data.
@@ -117,11 +145,11 @@ logs only for the built-ins it knows.
 | Other built-ins | no                   | relaunch bare                              |
 | Custom      | no                       | relaunches the declared command unchanged  |
 
-By default, working, needs-you and failed states come from the terminal itself (bell,
-notification and progress sequences the tool emits, plus sustained output) and work for any
-agent. When Deck reads a needs-you or done state from output timing rather than from the
-agent, the row's tooltip says **(inferred)**. With **Signals** on for Claude Code, Codex or
-OpenCode, the state is the agent's own report for new sessions, and a needs-you state can say
+Working, needs-you and failed states come from the terminal itself (bell, notification and
+progress sequences the tool emits, plus sustained output) and work for any agent. When Deck
+reads a needs-you or done state from output timing rather than from the agent, the row's
+tooltip says **(inferred)**. With **Signals** on, which is the default,
+the state is the agent's own report for new sessions, and a needs-you state can say
 what it waits on, such as a permission prompt. An agent whose process has left its pane reads
 as **ended** ([rail states](../../src/ui/worktree-card-row.tsx)).
 
@@ -131,3 +159,7 @@ The Token usage tab (**⌘⇧U**) reads the local session logs of Claude Code an
 Claude Code's sub-agent logs, and groups tokens and estimated cost by agent and day. Ranges
 are local calendar days: Today, 7 days, 30 days, All. Costs use a pricing snapshot that ships
 with Deck.
+
+**Details** at the top of the tab opens a larger Usage page over the main area, with the rail
+still in view (**⌘⇧R**, or View → Usage Details). **Back** or Escape returns you to where you
+were; choosing a tab or an agent in the rail closes it and goes there.

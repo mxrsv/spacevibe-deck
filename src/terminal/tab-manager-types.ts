@@ -2,6 +2,7 @@ import type {
   AgentLaunchTarget,
   AgentLaunchResult,
   AgentLaunchReceipt,
+  LaunchCommandOverride,
 } from "./agent-launch-target";
 import type { Direction, Edge, SerializedNode } from "../lib/split-tree";
 import type { PaneRect } from "../lib/pane-geometry";
@@ -12,7 +13,7 @@ import type { ShortcutAction } from "./keymap";
 import type { TerminalManager, TerminalManagerDeps } from "./terminal-manager";
 import type { PaneAttentionSnapshot } from "./agent-attention";
 import type { AgentNotifier } from "./agent-notifier";
-import type { InjectOutcome } from "../prompts/inject";
+import type { InjectOptions, InjectOutcome } from "../prompts/inject";
 import type { MaterializeIntent, PaneLaunchReceipt } from "./tab-materialize";
 import type { LaunchTaskOutcome, LaunchTaskResult } from "./task-prompt-send";
 import type { Settings } from "../settings/settings-schema";
@@ -20,6 +21,8 @@ import type { SurfaceStrip } from "./surface-strip";
 import type { RegistrySnapshot } from "../lib/agent-registry";
 import type { AgentSignalConfig } from "../host/agent-signals-host";
 import type { HookEvent } from "../lib/agent-signal-map";
+import type { PaneAttentionReport } from "../lib/pane-attention-report";
+import type { ControlReplyPayload } from "../lib/control-command";
 import type { UnlistenFn } from "../host/bridge";
 
 /**
@@ -37,6 +40,8 @@ export interface TabEntry {
    * nothing about, so it cannot come from a counter only tabs advance.
    */
   readonly openedAt: number;
+  /** A repo-setup tab: kept out of the session journal. */
+  readonly setup?: true;
   /**
    * The directory picked on Open, fixed for the tab's life — one per tab, but
    * several tabs may share one workspace. Never re-derived from a pane's live
@@ -53,8 +58,8 @@ export interface OpenFromPresetOptions {
 }
 
 /**
- * Optional seams for TabManager, layered flat over TerminalManagerDeps so
- * every existing `{ createPane }` (or omitted) caller keeps compiling.
+ * Seams for TabManager, layered flat over TerminalManagerDeps. Every seam is
+ * optional except `onOpenTaskLauncher`, which `new-tab` has no other route without.
  */
 export interface TabManagerDeps extends TerminalManagerDeps {
   /**
@@ -91,6 +96,13 @@ export interface TabManagerDeps extends TerminalManagerDeps {
    */
   onToggleSettings?: () => void;
   /**
+   * The File menu's "Clone Repository…": App opens the Open Board on its Clone
+   * form, because App owns every overlay's open flow. Missing = no-op.
+   */
+  onCloneRepository?: () => void;
+  /** File ▸ Open Folder… / ⌘O (`open-folder`, stage launcher): App runs the rail's Folder verb. */
+  onOpenFolder?: () => void;
+  /**
    * ⌘⇧U (`toggle-usage`) and the menu's "Token Usage" item route here rather
    * than reaching into the dock directly — the same reason `onToggleSettings`
    * above exists. App owns the reveal+focus-return flow for every surface it
@@ -99,6 +111,12 @@ export interface TabManagerDeps extends TerminalManagerDeps {
    */
   onToggleUsage?: () => void;
   /**
+   * `open-usage`: the dock's Details control, the View menu item and ⌘⇧R all
+   * route here. App owns the preflight, the focus return and the poll. Missing
+   * = no-op.
+   */
+  onOpenUsage?: () => void;
+  /**
    * ⌘⇧O (`toggle-mission-control`) and its menu item route here, the
    * `onToggleSettings` shape: App owns the open preflight, the zoom and the
    * return. Missing = no-op.
@@ -106,10 +124,9 @@ export interface TabManagerDeps extends TerminalManagerDeps {
   onToggleMissionControl?: () => void;
   /**
    * Route `new-tab` through App, which owns the shared task-launcher flight.
-   * Missing keeps the standalone/test behaviour of opening Quick Launch
-   * directly.
+   * Required: a missing route would make ⌘T a silent no-op (DL-19.7).
    */
-  onOpenTaskLauncher?: (workspacePath: string | null) => void;
+  onOpenTaskLauncher: (workspacePath: string | null) => void;
   /**
    * Test seam — defaults to a real `createAgentNotifier` wired to the live
    * settings store, live window focus, and the Task 20 Tauri adapter.
@@ -133,14 +150,27 @@ export interface TabManagerDeps extends TerminalManagerDeps {
    */
   registry?: (() => Promise<RegistrySnapshot>) | null;
   /**
+   * Where each pane's tracker state is reported for the in-pane `deck` command (spec
+   * 2026-11-03-agent-orchestration, ORC17). Defaults to `src/host/control-host.ts`, which is
+   * inert where the Electron bridge is absent; `null` turns the reports off.
+   */
+  reportPaneAttention?: ((report: PaneAttentionReport) => void) | null;
+  /**
+   * Where the in-pane `deck pane open | send | read | close` commands are heard, and where each
+   * is answered (spec 2026-11-03-agent-orchestration, ORC11-13, ORC16). Both default to
+   * `src/host/control-host.ts`, which is inert where the Electron bridge is absent; `null`
+   * turns that half off. The commands act through this manager's own paths, so nothing else of
+   * it is exposed for them.
+   */
+  controlCommands?: ((handler: (payload: unknown) => void) => Promise<UnlistenFn>) | null;
+  controlReply?: ((reply: ControlReplyPayload) => void) | null;
+  /**
    * Test seams for the stage-2 adapters. `signalConfig` answers the launch
-   * config (`--settings` file, hook port); `opencodeAttach` reserves a port
-   * for an opencode pane; `hookEvents` subscribes to accepted hook posts and
-   * server events. Each defaults to `src/host/agent-signals-host.ts`, which
+   * config (`--settings` file, hook port); `hookEvents` subscribes to
+   * accepted hook posts. Each defaults to `src/host/agent-signals-host.ts`, which
    * answers "no adapter" where the host cannot; `null` disables that half.
    */
   signalConfig?: (() => Promise<AgentSignalConfig>) | null;
-  opencodeAttach?: ((paneId: number) => Promise<number | null>) | null;
   hookEvents?: ((handler: (event: HookEvent) => void) => Promise<UnlistenFn>) | null;
   /**
    * The space slide's seam (DL-35.2). Called synchronously on a
@@ -153,6 +183,25 @@ export interface TabManagerDeps extends TerminalManagerDeps {
   onTabSwitch?: (from: number, to: number) => (() => void) | void;
 }
 
+/** One agent of a several-agent launch: its id and the command it types instead of the default. */
+export interface AgentLaunchRequest {
+  readonly agentId: string;
+  readonly override?: LaunchCommandOverride;
+}
+
+/**
+ * `receipts` are the panes already created, in order, whatever the outcome: a step that fails or
+ * is cancelled leaves the earlier panes open.
+ */
+export type AgentsLaunchResult =
+  | { readonly kind: "spawned"; readonly receipts: readonly AgentLaunchReceipt[] }
+  | { readonly kind: "cancelled"; readonly receipts: readonly AgentLaunchReceipt[] }
+  | {
+      readonly kind: "failed";
+      readonly message: string;
+      readonly receipts: readonly AgentLaunchReceipt[];
+    };
+
 /** Owns all tabs: routing, keyboard, agent launch; info polling lives in PaneInfoPoller. */
 export interface TabManager {
   captureAgentLaunchTarget(
@@ -164,7 +213,18 @@ export interface TabManager {
     agentId: string,
     canCommit: () => boolean,
     checkoutRoots?: () => readonly string[],
+    override?: LaunchCommandOverride,
   ): Promise<AgentLaunchResult>;
+  /**
+   * LCH-6: open 1..4 agents side by side in one space. The first takes `target`, each next one
+   * splits beside the pane before it. Each pane is journaled and counted on its own.
+   */
+  launchAgentsAtTarget(
+    target: AgentLaunchTarget,
+    agents: readonly AgentLaunchRequest[],
+    canCommit: () => boolean,
+    checkoutRoots?: () => readonly string[],
+  ): Promise<AgentsLaunchResult>;
   focusAgentLaunch(receipt: AgentLaunchReceipt): void;
   /** Install listeners + start polling. The app always opens on the board. */
   init(): Promise<void>;
@@ -300,11 +360,7 @@ export interface TabManager {
    * failed paste to `"failed"`, an overlapping attempt to `"busy"`, and an
    * unknown pane to `"no-target"`.
    */
-  injectIntoPane(
-    paneId: number,
-    text: string,
-    opts: { readonly autoSend: boolean; readonly expectedAgent: string | null },
-  ): Promise<InjectOutcome>;
+  injectIntoPane(paneId: number, text: string, opts: InjectOptions): Promise<InjectOutcome>;
   /**
    * Materialize one single-pane tab and hand its agent the first prompt
    * exactly once (task launcher design §8). `prompt` null or blank opens the

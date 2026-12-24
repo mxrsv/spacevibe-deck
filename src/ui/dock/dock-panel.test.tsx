@@ -19,7 +19,8 @@ import {
   resetFileSurfaces,
 } from "../../files/file-surface-store";
 import type { FileClient } from "../../files/file-client";
-import { DOCK_WIDTH_MAX, DOCK_WIDTH_MIN } from "../../settings/settings-schema";
+import { DOCK_WIDTH_MIN } from "../../settings/settings-schema";
+import { dockWidthCeiling } from "../panel-resize";
 import { initializeDesktopEnvironment, resetDesktopEnvironmentForTests } from "../../lib/platform";
 
 const WS = "/r";
@@ -84,6 +85,7 @@ describe("DockPanel resize", () => {
         new PointerEvent("pointerdown", {
           clientX: 500,
           pointerId: 1,
+          buttons: 1,
           bubbles: true,
         }),
       );
@@ -97,6 +99,7 @@ describe("DockPanel resize", () => {
         new PointerEvent("pointermove", {
           clientX: 440,
           pointerId: 1,
+          buttons: 1,
           bubbles: true,
         }),
       );
@@ -110,11 +113,12 @@ describe("DockPanel resize", () => {
         new PointerEvent("pointermove", {
           clientX: -1000,
           pointerId: 1,
+          buttons: 1,
           bubbles: true,
         }),
       );
     });
-    expect(dockWidthLive.value).toBe(DOCK_WIDTH_MAX);
+    expect(dockWidthLive.value).toBe(dockWidthCeiling(window.innerWidth));
 
     await act(async () => {
       grip.dispatchEvent(new PointerEvent("pointerup", { pointerId: 1, bubbles: true }));
@@ -122,7 +126,7 @@ describe("DockPanel resize", () => {
 
     // One settings write, on release — not on every pointermove.
     expect(onWidthChange).toHaveBeenCalledTimes(1);
-    expect(onWidthChange).toHaveBeenCalledWith(DOCK_WIDTH_MAX);
+    expect(onWidthChange).toHaveBeenCalledWith(dockWidthCeiling(window.innerWidth));
     // Cleared before the commit, same reasoning as the browser panel's grip:
     // the settings write is async, and leaving the live value up would jump
     // the column back to the old width for a frame if the write is slow.
@@ -159,6 +163,7 @@ describe("DockPanel resize", () => {
         new PointerEvent("pointerdown", {
           clientX: 500,
           pointerId: 1,
+          buttons: 1,
           bubbles: true,
         }),
       );
@@ -170,6 +175,7 @@ describe("DockPanel resize", () => {
         new PointerEvent("pointermove", {
           clientX: 700,
           pointerId: 1,
+          buttons: 1,
           bubbles: true,
         }),
       );
@@ -226,6 +232,7 @@ describe("DockPanel resize", () => {
         new PointerEvent("pointerdown", {
           clientX: 500,
           pointerId: 1,
+          buttons: 1,
           bubbles: true,
         }),
       );
@@ -233,6 +240,7 @@ describe("DockPanel resize", () => {
         new PointerEvent("pointermove", {
           clientX: 700,
           pointerId: 1,
+          buttons: 1,
           bubbles: true,
         }),
       );
@@ -240,6 +248,7 @@ describe("DockPanel resize", () => {
         new PointerEvent("pointermove", {
           clientX: 460,
           pointerId: 1,
+          buttons: 1,
           bubbles: true,
         }),
       );
@@ -252,6 +261,49 @@ describe("DockPanel resize", () => {
 
     expect(onClose).not.toHaveBeenCalled();
     expect(onWidthChange).toHaveBeenCalledWith(460);
+  });
+
+  // Owner report 2026-11-04: a release that never arrived left the column
+  // following a pointer with no button held.
+  it("ends a drag whose release never arrived at the first move with no button held", async () => {
+    const onWidthChange = vi.fn();
+    act(() => {
+      render(
+        <DockPanel
+          tabs={availableDockTabs(true)}
+          activeTab="explorer"
+          onSelectTab={() => {}}
+          width={420}
+          onWidthChange={onWidthChange}
+          onClose={vi.fn()}
+        >
+          <ExplorerTab controller={controller} workspacePath={WS} canCreate />
+        </DockPanel>,
+        host,
+      );
+    });
+
+    const grip = host.querySelector<HTMLElement>(".dock-panel__grip")!;
+    grip.setPointerCapture = vi.fn();
+    grip.releasePointerCapture = vi.fn();
+
+    await act(async () => {
+      grip.dispatchEvent(
+        new PointerEvent("pointerdown", { clientX: 500, pointerId: 1, buttons: 1, bubbles: true }),
+      );
+      grip.dispatchEvent(
+        new PointerEvent("pointermove", { clientX: 460, pointerId: 1, buttons: 1, bubbles: true }),
+      );
+      grip.dispatchEvent(
+        new PointerEvent("pointermove", { clientX: 300, pointerId: 1, buttons: 0, bubbles: true }),
+      );
+    });
+
+    // The width the user saw while still holding, and the capture handed back.
+    expect(onWidthChange).toHaveBeenCalledTimes(1);
+    expect(onWidthChange).toHaveBeenCalledWith(460);
+    expect(dockWidthLive.value).toBeNull();
+    expect(grip.releasePointerCapture).toHaveBeenCalledWith(1);
   });
 });
 
@@ -327,7 +379,10 @@ describe("DockPanel header", () => {
 
   // The icon-only tabs and toggle form one compact cluster at the outer edge.
   it("pins the tab group beside the trailing hide control", () => {
-    const sheet = readFileSync("src/styles/14-dock.css", "utf8");
+    // The header moved to `14b-dock-surfaces.css` (RCP-28); the old tab group stays in 14.
+    const sheet = ["src/styles/14-dock.css", "src/styles/14b-dock-surfaces.css"]
+      .map((file) => readFileSync(file, "utf8"))
+      .join("\n");
     const tabsStart = sheet.indexOf("\n.dock-tabs {");
     expect(tabsStart, "no trailing-edge rule for the dock's tab group").toBeGreaterThan(-1);
     const tabsBody = sheet.slice(sheet.indexOf("{", tabsStart) + 1, sheet.indexOf("}", tabsStart));
@@ -426,16 +481,16 @@ describe("dock header height (aligned with the stage strip)", () => {
   }
 
   it("takes its height from --frame-h, the same token the stage strip does", () => {
-    const header = ruleBody("src/styles/14-dock.css", ".dock-panel__header");
+    const header = ruleBody("src/styles/14b-dock-surfaces.css", ".dock-panel__header");
     const strip = ruleBody("src/styles/06-stage-panes.css", ".stage__strip");
     expect(header).toMatch(/height:\s*var\(--frame-h\)/);
     expect(strip).toMatch(/height:\s*var\(--frame-h\)/);
   });
 
-  it("keeps its own seam off that height, so both hairlines land on one row", () => {
-    const header = ruleBody("src/styles/14-dock.css", ".dock-panel__header");
-    expect(header).toMatch(/border-bottom:\s*1px solid/);
-    // No global reset in this app: without border-box the seam adds a pixel.
+  it("draws no seam under itself, as the strip draws none (CMP-14)", () => {
+    const header = ruleBody("src/styles/14b-dock-surfaces.css", ".dock-panel__header");
+    expect(header).not.toMatch(/border-bottom/);
+    // No global reset in this app: border-box keeps a padding off the height.
     expect(header).toMatch(/box-sizing:\s*border-box/);
   });
 });

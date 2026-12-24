@@ -1,77 +1,71 @@
 import { ArrowCounterClockwise } from "@phosphor-icons/react";
-import { useSignal } from "@preact/signals";
-import { ask } from "../../../host/dialog-host";
-import { resetSettings } from "../../../settings/settings-store";
+import type { SettingScope } from "../../../settings/settings-registry";
+import { changedKeys, keysFor } from "../../../settings/settings-changes";
+import { settings } from "../../../settings/settings-store";
 import { DeckIcon, ROW_ICON } from "../../controls/deck-icon";
 import { ConfigRow } from "../../controls/config-row";
-import { reportPersistError } from "../../../chrome/events";
+import { confirmReset, resetPromptOpen } from "../confirm-reset";
+import { Button } from "../../controls/button";
+
+export interface ResetRowSpec {
+  readonly scope: SettingScope;
+  readonly label: string;
+  readonly desc: string;
+  readonly keeps: string;
+}
+
+/** Three independent resets, so none of them wipes more than its row says (FBK-3). */
+export const RESET_ROWS: readonly ResetRowSpec[] = [
+  {
+    scope: "preference",
+    label: "Reset preferences",
+    desc: "Theme, font, behavior, shortcuts, agent choices",
+    keeps: "layout, declared agents and prompt templates",
+  },
+  {
+    scope: "layout",
+    label: "Reset layout",
+    desc: "Sidebar, dock and rail order",
+    keeps: "preferences, declared agents and prompt templates",
+  },
+  {
+    scope: "data",
+    label: "Reset agents and templates",
+    desc: "Declared agents, launch profiles, models, prompts",
+    keeps: "preferences and layout",
+  },
+];
 
 /**
- * The "Restore defaults" row, with the async confirm guard it was written
- * with (moved verbatim out of the settings drawer this screen replaced).
- *
- * It is the `reset` category's whole section since 2026-08-19 (owner,
- * DL-11.5 amended), reached from the rail like every other stop. It rendered
- * in `settings-nav.tsx`'s pinned foot before that — kept out of the navigable
- * list because it is destructive — and the row is unchanged by the move: what
- * makes it safe was always the native prompt below, never the slot it sat in.
+ * The reset category's rows, each guarded by the native prompt every
+ * destructive path uses (red styling is a signifier, not a guard). A row is
+ * disabled while nothing in its scope differs from the defaults, and the
+ * prompt lists exactly the settings that differ. The custom logo is a
+ * separate store and always stays.
  */
 export function ResetSection() {
-  // Same guard for the Restore-defaults confirm — one prompt per click.
-  const resetting = useSignal(false);
-
-  /**
-   * Restore defaults drops theme, font family and size, every color override,
-   * the editor, tab bar position, pane bar and scrollback in one click, with
-   * no undo. Red styling is a signifier, not a guard — so this goes through
-   * the same native prompt every other destructive path uses (close tab,
-   * quit). Dialog failure is fail-safe: reset nothing, say so.
-   *
-   * Templates and declared agents live in the same settings object, so this
-   * wipes them too — it always did for agents; the sentence now says so.
-   * Preserving data through a reset is a separate task (spec §4).
-   */
-  const handleReset = async (): Promise<void> => {
-    if (resetting.value) {
-      return;
-    }
-    resetting.value = true;
-    try {
-      const confirmed = await ask(
-        "Theme, font, colors, behavior, declared agents and prompt templates all go back to their defaults. This can't be undone.",
-        {
-          title: "Restore Defaults",
-          kind: "warning",
-          okLabel: "Restore",
-          cancelLabel: "Cancel",
-        },
-      );
-      if (confirmed) {
-        resetSettings();
-      }
-    } catch {
-      reportPersistError("Couldn't confirm the reset — nothing was changed.");
-    } finally {
-      resetting.value = false;
-    }
-  };
-
   return (
-    <ConfigRow
-      label="Restore defaults"
-      desc="Theme, font, colors, behavior, agents, prompts"
-      danger
-    >
-      <button
-        type="button"
-        class="cfg-btn cfg-btn--danger"
-        title="Restore defaults — asks for confirmation"
-        disabled={resetting.value}
-        onClick={() => void handleReset()}
-      >
-        <DeckIcon icon={ArrowCounterClockwise} size={ROW_ICON} />
-        reset
-      </button>
-    </ConfigRow>
+    <>
+      {RESET_ROWS.map((spec) => {
+        const keys = changedKeys(settings.value, keysFor(spec.scope));
+        return (
+          <ConfigRow key={spec.scope} label={spec.label} desc={spec.desc} danger>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              title={
+                keys.length === 0 ? "Nothing to reset" : `${spec.label} — asks for confirmation`
+              }
+              disabled={resetPromptOpen.value || keys.length === 0}
+              onClick={() => void confirmReset(keys, spec.label, spec.keeps)}
+            >
+              <DeckIcon icon={ArrowCounterClockwise} size={ROW_ICON} />
+              reset
+            </Button>
+          </ConfigRow>
+        );
+      })}
+    </>
   );
 }

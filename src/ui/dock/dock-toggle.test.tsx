@@ -3,7 +3,7 @@ import { render } from "preact";
 import { act } from "preact/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DockToggle } from "./dock-toggle";
-import { FEATURE_ICON } from "../controls/deck-icon";
+import { GLYPH_ROW } from "../controls/deck-icon";
 import { shortcutLabel } from "../../lib/shortcut-label";
 
 describe("DockToggle", () => {
@@ -73,15 +73,38 @@ describe("DockToggle", () => {
     expect(control().getAttribute("aria-describedby")).toBe(tip?.id);
   });
 
-  // DL-14.2: the dock header's cluster draws one rung up from chrome, and the
-  // stage-strip mount stays at 13 beside the toolbar's own glyphs. The size is
-  // a PROP, not a read of `open` — the two only happen to correlate today.
-  it("draws chrome-sized by default and larger when a mount asks", () => {
-    act(() => render(<DockToggle open={false} onToggle={vi.fn()} />, host));
-    expect(control().querySelector("svg.deck-icon")?.getAttribute("width")).toBe("13");
+  // The dock's header and the flush stage's toolbar mount one control each while the dock is open.
+  it("gives each mount its own tooltip id, so each button describes itself", () => {
+    act(() =>
+      render(
+        <>
+          <DockToggle open onToggle={vi.fn()} />
+          <DockToggle open onToggle={vi.fn()} />
+        </>,
+        host,
+      ),
+    );
+    const [first, second] = [...host.querySelectorAll<HTMLButtonElement>("button.iconbtn")];
+    act(() => {
+      first.dispatchEvent(new Event("pointerenter", { bubbles: true }));
+      second.dispatchEvent(new Event("pointerenter", { bubbles: true }));
+    });
 
-    act(() => render(<DockToggle open={false} size={FEATURE_ICON} onToggle={vi.fn()} />, host));
-    expect(control().querySelector("svg.deck-icon")?.getAttribute("width")).toBe("15");
+    const tips = [...document.querySelectorAll<HTMLElement>('[role="tooltip"]')];
+    expect(tips).toHaveLength(2);
+    expect(tips[0].id).not.toBe(tips[1].id);
+    expect(first.getAttribute("aria-describedby")).toBe(tips[0].id);
+    expect(second.getAttribute("aria-describedby")).toBe(tips[1].id);
+  });
+
+  // RCP-4: the glyph follows its box, 16 in the 28 icon box by default. The size is a PROP,
+  // not a read of `open`.
+  it("draws the 28 box's 16 glyph by default and a smaller step when a mount asks", () => {
+    act(() => render(<DockToggle open={false} onToggle={vi.fn()} />, host));
+    expect(control().querySelector("svg.deck-icon")?.getAttribute("width")).toBe("16");
+
+    act(() => render(<DockToggle open={false} size={GLYPH_ROW} onToggle={vi.fn()} />, host));
+    expect(control().querySelector("svg.deck-icon")?.getAttribute("width")).toBe("14");
   });
 
   it("reports a click and keeps no state of its own", () => {

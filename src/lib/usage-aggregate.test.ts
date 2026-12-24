@@ -35,6 +35,7 @@ function bucket(
     bucketStartMs: Date.parse(isoStart),
     agent,
     model,
+    repo: null,
     counters: { ...EMPTY_COUNTERS, ...patch },
   };
 }
@@ -85,13 +86,33 @@ describe("agentTotals", () => {
     expect(totals[1].counters.inputUncached).toBe(1000);
   });
 
+  it("gives the same totals and cost when a bucket is split across repositories", () => {
+    const split = buckets.flatMap((whole) => {
+      const half = (value: number) => value / 2;
+      const counters = {
+        inputUncached: half(whole.counters.inputUncached),
+        cacheRead: half(whole.counters.cacheRead),
+        cacheCreate5m: half(whole.counters.cacheCreate5m),
+        cacheCreate1h: half(whole.counters.cacheCreate1h),
+        cacheWrite: half(whole.counters.cacheWrite),
+        output: half(whole.counters.output),
+      };
+      return [
+        { ...whole, repo: "/w/deck", counters },
+        { ...whole, repo: "/w/notes", counters },
+      ];
+    });
+
+    expect(agentTotals(split, null)).toEqual(agentTotals(buckets, null));
+  });
+
   it("prices the total from each contributing model's own rate", () => {
     const totals = agentTotals(buckets, null);
 
     // 2000 output on claude-opus-5 at 2.5e-5 + 1000 on claude-sonnet-5 at 1e-5
     expect(totals[0].costUsd).toBeCloseTo(0.06, 10);
-    // 1000 uncached input on gpt-5.6-sol at 5e-6
-    expect(totals[1].costUsd).toBeCloseTo(0.005, 10);
+    // 1000 uncached input on gpt-5.6-sol at 4e-6
+    expect(totals[1].costUsd).toBeCloseTo(0.004, 10);
   });
 
   it("drops buckets that start before sinceMs", () => {
@@ -130,7 +151,7 @@ describe("agentTotals", () => {
     expect(totals[0].unpricedModels).toEqual(["claude-from-the-future"]);
     expect(totals[0].unpricedTokens).toBe(5);
     // Codex is untouched — nothing spreads across agents.
-    expect(totals[1].costUsd).toBeCloseTo(0.005, 10);
+    expect(totals[1].costUsd).toBeCloseTo(0.004, 10);
     expect(totals[1].unpricedTokens).toBe(0);
   });
 
@@ -194,5 +215,28 @@ describe("agentTotals", () => {
 
     expect(totals[0].unpricedModels).toEqual([]);
     expect(totals[0].costUsd).toBeCloseTo(0.025, 10);
+  });
+
+  it("does not let an all-zero model pass an unpriced agent off as $0", () => {
+    // 2026-10-10: every real token Claude spent that day was on an unpriced
+    // id, and the `<synthetic>` row's arithmetic zero made the hero read $0.00.
+    const totals = agentTotals(
+      [
+        bucket("2026-08-10T12:00:00Z", "claude", "claude-from-the-future", {
+          output: 1000,
+        }),
+        bucket("2026-08-10T12:15:00Z", "claude", "<synthetic>"),
+      ],
+      null,
+    );
+
+    expect(totals[0].costUsd).toBeNull();
+    expect(totals[0].unpricedTokens).toBe(1000);
+  });
+
+  it("still reports a genuine zero when nothing here carried a token", () => {
+    const totals = agentTotals([bucket("2026-08-10T12:15:00Z", "claude", "<synthetic>")], null);
+
+    expect(totals[0].costUsd).toBe(0);
   });
 });

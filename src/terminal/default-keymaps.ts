@@ -133,6 +133,8 @@ export const MACOS_KEYMAP: readonly KeyBinding[] = [
   { code: "BracketLeft", meta: true, action: "focus-prev" },
   { key: "e", meta: true, action: "toggle-expand" },
   { key: "t", meta: true, action: "new-tab" },
+  // No Windows twin: bare Ctrl+O is a terminal key there, and Ctrl+Shift+O is Mission Control.
+  { key: "o", meta: true, action: "open-folder" },
   // Same physical-key reasoning as focus-next/prev above: Shift+BracketRight
   // only produces "}" (and Shift+BracketLeft only "{") on a US layout. Same
   // F-C2 trade-off too — see the comment above focus-next/focus-prev.
@@ -150,6 +152,14 @@ export const MACOS_KEYMAP: readonly KeyBinding[] = [
   { key: "+", meta: true, shift: true, action: "zoom-in" },
   { key: "-", meta: true, action: "zoom-out" },
   { key: "0", meta: true, action: "zoom-reset" },
+  // GUI zoom (CMP-16): the same three keys with Option. Menu items, so
+  // CharKeyBinding (RULE above). On macOS the menu accelerator consumes these
+  // before the webview, which matters: with Option held `event.key` is a
+  // composed character ("≠", "–", "º"), so this binding is only the fallback
+  // for a keydown the menu did not take.
+  { key: "=", meta: true, alt: true, action: "gui-zoom-in" },
+  { key: "-", meta: true, alt: true, action: "gui-zoom-out" },
+  { key: "0", meta: true, alt: true, action: "gui-zoom-reset" },
   // Maximize the active pane over the whole tab (tmux zoom), toggle to restore
   { key: "enter", meta: true, shift: true, action: "toggle-zoom-pane" },
   { key: "f", meta: true, action: "find" },
@@ -228,6 +238,12 @@ export const MACOS_KEYMAP: readonly KeyBinding[] = [
   // mandatory, not a style choice: this action has a macOS menu item, and a
   // Cocoa accelerator is declared by character (see the RULE above).
   { key: "u", meta: true, shift: true, action: "toggle-usage" },
+  // Usage details page. ⌘⇧R is unbound on both keymaps (verified against every
+  // `shift` entry above and below); `u`'s neighbours are all taken, and an ⌥
+  // chord would arrive as a dead-key character on macOS. CharKeyBinding is
+  // mandatory: the action has a menu item, so the Cocoa accelerator is declared
+  // by character (RULE above).
+  { key: "r", meta: true, shift: true, action: "open-usage" },
   // Session history — the dock's third tab (2026-08-19). `y` is verified
   // unused in both keymaps at every modifier combination, and it is the
   // letter browsers already train for history (⌘Y on macOS). ⌘⇧H, the obvious
@@ -408,6 +424,11 @@ export const WINDOWS_KEYMAP: readonly KeyBinding[] = [
   { key: "+", ctrl: true, shift: true, action: "zoom-in" },
   { key: "-", ctrl: true, action: "zoom-out" },
   { key: "0", ctrl: true, action: "zoom-reset" },
+  // GUI zoom (CMP-16). Ctrl+Alt chords: `matchBinding` skips them while AltGr
+  // is down, so a layout that types characters with AltGr keeps them.
+  { key: "=", ctrl: true, alt: true, action: "gui-zoom-in" },
+  { key: "-", ctrl: true, alt: true, action: "gui-zoom-out" },
+  { key: "0", ctrl: true, alt: true, action: "gui-zoom-reset" },
   { key: "f", ctrl: true, shift: true, action: "find" },
   { key: "f3", action: "find-next" },
   { key: "f3", shift: true, action: "find-previous" },
@@ -426,6 +447,7 @@ export const WINDOWS_KEYMAP: readonly KeyBinding[] = [
   { key: ",", ctrl: true, action: "toggle-settings" },
   { key: "p", ctrl: true, shift: true, action: "toggle-prompts" },
   { key: "u", ctrl: true, shift: true, action: "toggle-usage" },
+  { key: "r", ctrl: true, shift: true, action: "open-usage" },
   // The macOS twins of the two chords added 2026-08-19; see the reasoning on
   // the ⌘⇧Y / ⌘⇧J entries above. Both letters are free on this keymap too.
   { key: "y", ctrl: true, shift: true, action: "toggle-sessions" },

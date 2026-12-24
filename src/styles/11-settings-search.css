@@ -1,0 +1,85 @@
+/* Settings search (settings-nav.tsx) and the row marks search and deep links set. */
+
+.settings-nav__search {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 6px 0;
+}
+
+.settings-nav__search-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 1px solid var(--control-frame);
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--ui-font);
+  font-size: var(--type-body);
+  outline: none;
+  transition:
+    border-color var(--duration) var(--ease),
+    box-shadow var(--duration) var(--ease);
+}
+
+.settings-nav__search-input:hover {
+  border-color: var(--control-frame-hover);
+}
+
+.settings-nav__search-input:focus-visible {
+  border-color: var(--muted-foreground);
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--foreground) 14%, transparent);
+}
+
+.settings-nav__search-input::placeholder {
+  color: var(--text-faint);
+}
+
+.settings-nav__results {
+  margin: 0;
+  padding: 0 2px;
+  color: var(--text-faint);
+  font-family: var(--ui-font);
+  font-size: var(--type-meta);
+}
+
+.settings-nav__item {
+  justify-content: space-between;
+}
+
+.settings-nav__count {
+  color: var(--text-muted);
+  font-family: var(--ui-font);
+  font-size: var(--type-meta);
+}
+
+.cfg-row.is-match,
+.cfg-row.is-target {
+  background: var(--tab-active-bg);
+}
+
+/* SET-4: a row, group title or agent whose value differs from the default carries a dot at its key. */
+.cfg-row.is-changed .cfg-row__label::after,
+.settings-group__head.is-changed h3::after,
+.lp-agent.is-changed .lp-agent__name::after {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  vertical-align: middle;
+}
+
+.settings-screen__changed {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  color: var(--text-faint);
+  font-family: var(--ui-font);
+  font-size: var(--type-meta);
+}

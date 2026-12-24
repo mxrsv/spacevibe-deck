@@ -11,6 +11,8 @@ import type { TransferClient } from "./transfer-client";
 export interface ManagerCallbacks {
   /** A genuine input write reached this pane, excluding terminal protocol replies. */
   onPaneInput?(id: number): void;
+  /** Escape or Ctrl+C was pressed in this pane (INT1); the key still reaches the PTY. */
+  onPaneInterrupt?(id: number): void;
   /** Fired after any structural change (split, close, ratio commit). */
   onLayoutChange(): void;
   /** Fired when a pane requests attention (OSC 9/777 notification or bell). */
@@ -95,6 +97,8 @@ export interface PaneCreationOptions {
   readonly focus?: boolean;
   readonly canCommit?: () => boolean;
   readonly cwd?: string;
+  /** A repo-setup run token for the FIRST pane only; every later pane is an ordinary shell. */
+  readonly setupRun?: string;
 }
 
 /** One tab's worth of terminals: a split tree of panes sharing a container. */
@@ -237,6 +241,8 @@ export interface TerminalManager {
   applySettings(next: Settings): void;
   serializeLayout(): SerializedNode | null;
   paneIds(): number[];
+  /** Whether this manager still holds the pane in its live pane map (O(1)). */
+  hasPane(id: number): boolean;
   activePaneId(): number | null;
   paneCount(): number;
   /** Root element of a pane (overlay anchor for the agent picker). */

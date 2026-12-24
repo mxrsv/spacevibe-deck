@@ -12,7 +12,7 @@
   grid-template-rows: var(--frame-h) 1fr var(--status-h);
   color: var(--text-primary);
   font-family: var(--ui-font);
-  font-size: 13px;
+  font-size: var(--type-body);
   background: var(--bg);
 }
 
@@ -43,10 +43,9 @@
   height: var(--frame-h);
   /* DL-18.3: in sidebar mode the frame is the TOP OF THE NAVIGATION COLUMN, not
      a band across the window. It shares `--sidebar-bg` with the rail below
-     (DL-18.7). DL-18.9 adds a bottom hairline separating
-     the identity row from workspace navigation. */
+     (DL-18.7). No hairline under it (owner, 2026-10-09): the identity row and
+     the workspace navigation read as one surface. */
   background: var(--sidebar-bg);
-  border-bottom: 1px solid var(--hair-strong);
   grid-column: 1;
   grid-row: 1;
   display: flex;
@@ -118,14 +117,17 @@
   font: 400 var(--type-meta) / 1 var(--ui-font);
 }
 
-/* DL-2.1: the local-build badge follows the theme's accent tokens. */
+/* CMP-6: a badge is 20 high, a pill, read only, and neutral (CMP-19 rule 8). */
 .sidebar-brand__dev {
+  display: inline-flex;
   flex: none;
-  padding: 3px 5px;
-  border-radius: var(--radius-tight);
-  background: var(--accent);
-  color: var(--bg);
-  font: 700 var(--type-micro) / 1 var(--ui-font);
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font: 600 var(--type-micro) / 1 var(--ui-font);
 }
 
 /* DL-27.14: keep the launcher above the project scrollport. */
@@ -138,7 +140,7 @@
   box-sizing: border-box;
   width: 100%;
   height: var(--frame-h);
-  padding-inline: 7px;
+  padding-inline: var(--space-8);
 }
 
 .sidebar-new {
@@ -148,26 +150,27 @@
   align-items: center;
   gap: 4px;
   padding: 0 6px;
-  border: 1px solid var(--hair-strong);
-  border-radius: var(--radius-control);
+  border: 1px solid var(--control-frame);
+  border-radius: var(--radius-tab);
   background: transparent;
   color: var(--text-muted);
-  font: 540 var(--type-body) / 1 var(--ui-font);
+  font: 600 var(--type-body) / 1 var(--ui-font);
   cursor: pointer;
   transition:
     background var(--duration) var(--ease),
     color var(--duration) var(--ease);
 }
 
-.sidebar-new:hover {
+.sidebar-new:hover,
+.sidebar-new:focus-visible {
+  border-color: var(--control-frame-hover);
   background: var(--state-hover-bg);
   color: var(--text-primary);
   cursor: grab;
 }
 
 .sidebar-new:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  outline: none;
 }
 
 /* DL-18.3: the stage runs from the top of the window to the status bar with no
@@ -209,7 +212,9 @@
      `-webkit-app-region: drag` surface: an element laid over it does not
      become droppable for the pointer, so the top 34px of the target would
      look draggable and not be. The line starting under the frame row is the
-     honest picture of where the seam can actually be grabbed. */
+     honest picture of where the seam can actually be grabbed. The flush shell
+     lights the stage's full-height border instead (31-shell-stage.css) while
+     this target stays in row 2. */
   grid-row: 2;
   justify-self: end;
   /* 9px, up from 7 (owner, 2026-08-19): the target was narrow enough that a
@@ -218,6 +223,7 @@
      the stage, so the widening lands mostly on the terminal rather than on the
      rail rows this target already covers. */
   width: 9px;
+  /* ui-scale: hangs the 9px grip 5 over the stage, functional geometry */
   margin-right: -5px;
   background: transparent;
   cursor: col-resize;
@@ -230,7 +236,7 @@
 }
 
 /* DL-18.9, amended 2026-08-19: at rest the target paints nothing, but hovering
-   it — or dragging it — lights the seam it sits on in the accent, as a pane
+   it — or dragging it — lights the seam it sits on, as a pane
    split divider has always done (`.split__divider:hover`). A drag target
    that gives no feedback until the column moves is a target the user finds by
    guessing; this is the app's existing answer to that, applied to the other
@@ -256,14 +262,12 @@
   transition: background var(--duration) var(--ease);
 }
 
-/* Full `--accent`, and since 2026-09-18 the pane split divider matches it
-   (`06-stage-panes.css`). The 60% mix the split used to take was justified by
-   a difference that no longer exists — "a split sits between two terminals on
-   `--bg`, this seam has chrome on one side" — because both are now a 4px
-   chrome gutter between two `--bg` cards. One idiom, one value. */
+/* A neutral step, not the accent: a handle is not a link or a state role
+   (CMP-19). Not the soft control frame either, which a 1px bar would lose. The
+   pane split divider matches it (`06-stage-panes.css`). */
 .sidebar-grip:hover::after,
 .sidebar-grip.is-dragging::after {
-  background: var(--accent);
+  background: var(--ring);
 }
 
 /* Hidden means hidden (DL-18.9, revised 2026-08-16): the column goes to zero,
@@ -319,8 +323,8 @@
 .wsitem {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 7px 6px 7px 9px;
+  gap: 8px;
+  padding: 6px 6px 6px 8px;
   border-radius: var(--radius-control);
   background: transparent;
   color: var(--text-muted);
@@ -336,14 +340,20 @@
    selection below it on purpose. The reviewed direction gave this row and
    `.is-active` one declaration, so hovering an unselected repository painted
    "this one is open". */
-.wsitem:hover {
+.wsitem:hover,
+.wsitem:focus-visible {
   color: var(--text-primary);
   background: var(--state-hover-bg);
+  outline: none;
 }
 
 .wsitem.is-active {
   color: var(--text-primary);
   background: var(--tab-active-bg);
+}
+
+.wsitem.is-active:focus-visible {
+  background: var(--tab-active-focus-bg);
 }
 
 /* The per-workspace logo (`.wsitem__logo*`) and the image drop target
@@ -358,6 +368,7 @@
   position: absolute;
   inset: -3px;
   width: 26px;
+  /* ui-scale: WorkspaceSpinner's drawn 26 box, centred on the 20 avatar */
   height: 26px;
   pointer-events: none;
   overflow: visible;
@@ -395,7 +406,7 @@
 .wsitem__text {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: var(--space-2);
   min-width: 0;
   flex: 1;
 }
@@ -413,7 +424,7 @@
    does not get flipped to the far end of the line. */
 .wsitem__path {
   font-family: var(--ui-font);
-  font-size: var(--type-micro);
+  font-size: var(--type-meta);
   color: var(--text-faint);
   white-space: nowrap;
   overflow: hidden;
@@ -423,12 +434,12 @@
 }
 
 .wsitem__close {
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
   flex-shrink: 0;
   border: none;
   padding: 0;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-tight);
   display: grid;
   place-items: center;
   opacity: 0;
@@ -444,23 +455,26 @@
 }
 
 .wsitem:hover .wsitem__close,
-.wsitem.is-active .wsitem__close {
+.wsitem.is-active .wsitem__close,
+.wsitem__close:focus-visible {
   opacity: 1;
 }
 
-.wsitem__close:hover {
-  background: color-mix(in srgb, var(--red) 22%, transparent);
+.wsitem__close:hover,
+.wsitem__close:focus-visible {
+  outline: none;
+  background: var(--danger-bg-hover);
   color: var(--red);
 }
 
 .wsbar__add {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   margin-top: 2px;
-  padding: 7px 6px 7px 9px;
+  padding: 6px 6px 6px 8px;
   border: none;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-tab);
   background: transparent;
   color: var(--text-faint);
   font-family: inherit;
@@ -472,7 +486,9 @@
     color var(--duration) var(--ease);
 }
 
-.wsbar__add:hover {
+.wsbar__add:hover,
+.wsbar__add:focus-visible {
+  outline: none;
   background: var(--state-hover-bg);
   color: var(--text-primary);
 }

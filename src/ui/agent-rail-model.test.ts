@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { RepositoryScan } from "../repositories/repository-client";
+import { createAgentAttentionTracker } from "../terminal/agent-attention";
 import type { PaneView, TabView } from "../terminal/tabs-store";
 import {
   buildAgentRail,
   formatShortAge,
   paneSignal,
   tabTail,
+  tabVoice,
   type AgentRailInput,
   type AgentRailView,
   type RailStreamGroup,
@@ -208,6 +210,26 @@ describe("buildAgentRail state mapping", () => {
   });
 });
 
+describe("paneSignal — an interrupted hook turn (INT1)", () => {
+  it("reads idle, not done, once the tracker has cleared the interrupted work", () => {
+    const tracker = createAgentAttentionTracker({ now: () => 1_000 });
+    tracker.noteProcess(1, "claude", true);
+    const hook = (kind: "working" | "completed") =>
+      tracker.noteContract(1, {
+        source: "hook",
+        kind,
+        sessionId: "s-1",
+        detail: null,
+        message: null,
+        observedAt: 2_000,
+      });
+    const working = hook("working")!;
+    expect(paneSignal(pane(1, working))).toEqual({ state: "working", confidence: "explicit" });
+    const interrupted = tracker.noteInterrupt(1)!;
+    expect(paneSignal(pane(1, interrupted))).toEqual({ state: "idle", confidence: "explicit" });
+  });
+});
+
 describe("paneSignal — the sixth word and the confidence beside it (DL-27.3, 2026-09-03)", () => {
   it("reads an exited pane with nothing latched as ended", () => {
     expect(paneSignal(pane(1, { phase: "exited" }))).toEqual({
@@ -291,6 +313,27 @@ describe("paneSignal — the sixth word and the confidence beside it (DL-27.3, 2
     // failed > asked > ended > working > done > idle: the asked pane speaks.
     expect(row.state).toBe("asked");
     expect(row.voice?.paneId).toBe(3);
+  });
+
+  it("carries the latched attention onto every rail row beside the folded state (LAY-4)", () => {
+    const view = buildAgentRail(
+      railInput({
+        tabs: [
+          tab(1, "/w/deck", {
+            panes: [
+              pane(1, { attention: "requested" }),
+              pane(2, { attention: "completed" }),
+              pane(3, { phase: "working" }),
+            ],
+          }),
+        ],
+      }),
+    );
+    expect(streamRows(view)[0].panes.map((entry) => [entry.state, entry.attention])).toEqual([
+      ["asked", "requested"],
+      ["asked", "completed"],
+      ["working", "none"],
+    ]);
   });
 
   it("an ended pane outranks a working one when nothing is asked", () => {
@@ -1236,6 +1279,29 @@ describe("tabTail", () => {
   });
 });
 
+describe("tabVoice", () => {
+  // The stage's tab bar draws the tab's state mark from this pane, so a tab and its rail row
+  // can never say two different states.
+  it("is the pane the tab's rail row speaks for", () => {
+    const view = tab(1, "/w/deck", {
+      panes: [
+        pane(101, { agent: "codex", phase: "working" }),
+        pane(102, { agent: "claude", attention: "error" }),
+      ],
+    });
+
+    expect(tabVoice(view)?.paneId).toBe(102);
+    expect(tabVoice(view)?.state).toBe("failed");
+  });
+
+  it("is null for a tab with no agent pane, or no tab at all", () => {
+    const shellOnly = tab(2, "/w/deck", { panes: [pane(102, { agent: null })] });
+
+    expect(tabVoice(shellOnly)).toBeNull();
+    expect(tabVoice(undefined)).toBeNull();
+  });
+});
+
 describe("buildAgentRail remembered projects (2026-08-20)", () => {
   it("keeps a cluster for a history workspace with no open tab, with its checkout as a rowless group", () => {
     const view = buildAgentRail(railInput({ tabs: [], workspaceHistoryPaths: ["/w/deck"] }));
@@ -1382,6 +1448,41 @@ describe("buildAgentRail remembered projects (2026-08-20)", () => {
 
     // Longest-prefix, the same attachment rule tabs use: no second cluster.
     expect(view.stream.map((group) => group.project)).toEqual(["deck"]);
+  });
+
+  it("keeps folders under a live plain folder on the rail (2026-10-08)", () => {
+    // A shell tab on the home directory used to swallow every remembered
+    // folder under it, so `Folder` saved a pick the rail never drew.
+    const view = buildAgentRail(
+      railInput({
+        tabs: [tab(1, "/home/me", { panes: [pane(1)] })],
+        scans: new Map([
+          ...DECK_SCANS,
+          ["/home/me/deck", repo("/home/me/deck/.git", [{ path: "/home/me/deck" }])],
+        ]),
+        workspaceHistoryPaths: ["/home/me/scratch", "/home/me/deck", "/home/me"],
+      }),
+    );
+
+    expect(view.stream.map((group) => group.project)).toEqual(["me", "scratch", "deck"]);
+    // The live header forgets only itself; the folders under it are not its own.
+    expect(view.stream[0].historyPaths).toEqual(["/home/me"]);
+  });
+
+  it("keeps a repository nested in a live repository on the rail", () => {
+    const outer = repo("/w/.git", [{ path: "/w", branch: "main" }]);
+    const view = buildAgentRail(
+      railInput({
+        tabs: [tab(1, "/w", { panes: [pane(1)] })],
+        scans: new Map([...DECK_SCANS, ["/w", outer]]),
+        workspaceHistoryPaths: ["/w/deck"],
+      }),
+    );
+
+    // `/w/deck` sits under the live `/w` checkout but git puts it in its own
+    // repository, which the `w` header does not draw.
+    expect(view.stream.map((group) => group.project)).toEqual(["w", "deck"]);
+    expect(view.stream[0].historyPaths).toEqual([]);
   });
 });
 

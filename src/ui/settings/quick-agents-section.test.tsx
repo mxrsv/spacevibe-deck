@@ -1,12 +1,33 @@
 // @vitest-environment jsdom
 import { render } from "preact";
 import { act } from "preact/test-utils";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  registerAgentInstallHost,
+  resetAgentInstallForTests,
+} from "../../launcher/agent-install-store";
 import { BUILTIN_AGENTS } from "../../lib/agent-catalog";
+import { initializeDesktopEnvironment, resetDesktopEnvironmentForTests } from "../../lib/platform";
 import { DEFAULT_SETTINGS } from "../../settings/settings-schema";
 import { settings } from "../../settings/settings-store";
 import { agentsProbed, detectedAgents } from "../../terminal/agent-detection-store";
 import { QuickAgentsSection } from "./quick-agents-section";
+
+// Track B's real commands are not the subject here: `amp` has one, every other agent has none.
+vi.mock("../../lib/agent-catalog", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../lib/agent-catalog")>();
+  const amp = {
+    macos: { command: "amp-installer", source: "https://example.test", checked: "2026-10-10" },
+    windows: null,
+  };
+  return {
+    ...actual,
+    BUILTIN_AGENTS: actual.BUILTIN_AGENTS.map((agent) => ({
+      ...agent,
+      install: agent.id === "amp" ? amp : { macos: null, windows: null },
+    })),
+  };
+});
 
 let host: HTMLDivElement;
 beforeEach(() => {
@@ -25,35 +46,34 @@ afterEach(() => {
   settings.value = DEFAULT_SETTINGS;
   detectedAgents.value = [];
   agentsProbed.value = false;
+  resetAgentInstallForTests();
+  resetDesktopEnvironmentForTests();
 });
 
 function mount() {
   act(() => render(<QuickAgentsSection />, host));
 }
-function button(label: string): HTMLButtonElement {
-  return host.querySelector<HTMLButtonElement>(`[role="switch"][aria-label="${label}"]`)!;
+function button(label: string): HTMLElement {
+  return host.querySelector<HTMLElement>(`[role="switch"][aria-label="${label}"]`)!;
 }
 function click(label: string) {
   act(() => button(label).click());
 }
 
 describe("QuickAgentsSection", () => {
-  it("limits the automatic selection to five and allows swapping the sixth in", () => {
-    // Five built-ins ship, so an installed declared agent is the sixth.
-    const sixth = { id: "custom:aider", label: "Aider", command: "aider" };
-    settings.value = { ...DEFAULT_SETTINGS, customAgents: [sixth] };
+  it("pins every available agent by default, with no cap, and lets one be dropped", () => {
+    const extra = { id: "custom:aider", label: "Aider", command: "aider" };
+    settings.value = { ...DEFAULT_SETTINGS, customAgents: [extra] };
     detectedAgents.value = [...detectedAgents.value, { name: "aider", path: "/bin/aider" }];
     mount();
-    expect(host.querySelectorAll('[aria-checked="true"]')).toHaveLength(5);
-    expect(button(sixth.label).disabled).toBe(true);
+    const total = BUILTIN_AGENTS.length + 1;
+    expect(host.querySelectorAll('[aria-checked="true"]')).toHaveLength(total);
+    expect(button(extra.label).getAttribute("aria-disabled")).not.toBe("true");
     click(BUILTIN_AGENTS[0].label);
-    expect(button(sixth.label).disabled).toBe(false);
-    click(sixth.label);
     expect(settings.value.quickAgentIds).toEqual([
-      ...BUILTIN_AGENTS.slice(1, 5).map((agent) => agent.id),
-      sixth.id,
+      ...BUILTIN_AGENTS.slice(1).map((agent) => agent.id),
+      extra.id,
     ]);
-    expect(button(BUILTIN_AGENTS[0].label).disabled).toBe(true);
   });
 
   it("remembers an empty selection across remounts", () => {
@@ -70,10 +90,10 @@ describe("QuickAgentsSection", () => {
     settings.value = { ...DEFAULT_SETTINGS, quickAgentIds: ["claude"], disabledAgents: ["claude"] };
     mount();
     expect(button("Claude Code").getAttribute("aria-checked")).toBe("true");
-    expect(button("Claude Code").disabled).toBe(false);
+    expect(button("Claude Code").getAttribute("aria-disabled")).not.toBe("true");
     click("Claude Code");
     expect(settings.value.quickAgentIds).toEqual([]);
-    expect(button("Claude Code").disabled).toBe(true);
+    expect(button("Claude Code").getAttribute("aria-disabled")).toBe("true");
   });
 
   it("waits for discovery before persisting automatic picks", () => {
@@ -99,5 +119,44 @@ describe("QuickAgentsSection", () => {
     mount();
     click("Aider");
     expect(settings.value.quickAgentIds).toEqual(["custom:aider"]);
+  });
+});
+
+describe("QuickAgentsSection install control", () => {
+  const spawned = {
+    kind: "spawned",
+    receipt: { tabKey: 1, paneId: 2, canFocus: () => false },
+  } as const;
+  const open = vi.fn();
+
+  beforeEach(() => {
+    initializeDesktopEnvironment({ platform: "macos", homeDir: "/Users/dev" });
+    open.mockReset();
+    open.mockResolvedValue(spawned);
+    detectedAgents.value = detectedAgents.value.filter((agent) => agent.name !== "amp");
+  });
+
+  const ampRow = () =>
+    [...host.querySelectorAll(".cfg-row")].find((row) => row.textContent?.includes("Amp"))!;
+
+  it("replaces Not installed with Install in the key column and leaves the switch alone", () => {
+    registerAgentInstallHost({ open, focus: vi.fn() });
+    mount();
+    const install = ampRow().querySelector<HTMLButtonElement>(".cfg-row__key button")!;
+    expect(install.textContent).toBe("Install");
+    expect(ampRow().textContent).not.toContain("Not installed");
+    expect(button("Amp").getAttribute("aria-disabled")).toBe("true");
+    act(() => install.click());
+    expect(open).toHaveBeenCalledExactlyOnceWith("amp", "amp-installer");
+    expect(button("Amp").getAttribute("aria-checked")).toBe("false");
+    expect(button("Amp").getAttribute("aria-disabled")).toBe("true");
+    expect(settings.value.quickAgentIds).toBeNull();
+    expect(ampRow().querySelectorAll('.cfg-row__value [role="switch"]')).toHaveLength(1);
+  });
+
+  it("keeps the Not installed description when the host cannot install", () => {
+    mount();
+    expect(ampRow().textContent).toContain("Not installed");
+    expect(ampRow().querySelector(".cfg-row__note")).toBeNull();
   });
 });

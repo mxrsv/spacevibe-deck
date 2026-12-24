@@ -1,7 +1,8 @@
 /* ── Tab bar ─────────────────────────────────────────────── */
 
 /* DL-18: in top-tab mode the tab bar IS the frame — same height, same surface,
-   same single hairline, and it reserves the traffic-light inset itself. */
+   and it reserves the traffic-light inset itself. No line under it (CMP-14):
+   the chrome surface and the stage's own background part the two. */
 .tabbar {
   display: flex;
   align-items: center;
@@ -9,10 +10,6 @@
   height: var(--frame-h);
   padding: 0 8px 0 0;
   background: var(--chrome-1);
-  /* `--seam-divider`, matching `.stage__strip` (DL-18.6 amended 2026-08-17,
-     owner). Both layouts close their strip with one line; the pane splits
-     went heavier on 2026-09-11 (`--seam-split`) and this edge did not. */
-  border-bottom: 1px solid var(--seam-divider);
   min-width: 0;
 }
 
@@ -32,11 +29,10 @@
   gap: 2px;
   padding: 2px;
   /* Keep the whole group inside the frame with space above and below. */
-  height: 26px;
+  height: 28px;
   box-sizing: border-box;
-  border: 1px solid var(--hair);
-  border-radius: var(--radius-tight);
-  background: var(--chrome-2);
+  border-radius: var(--radius-control);
+  background: var(--muted);
   -webkit-app-region: no-drag;
 }
 
@@ -48,14 +44,12 @@
 }
 
 .agent-view-switch .agent-view-switch__tab.is-active {
-  background: color-mix(in srgb, var(--tone) 18%, var(--chrome-2));
-  color: var(--tone);
-  border-color: transparent;
+  background: var(--tab-active-bg);
+  color: var(--text-primary);
 }
 
-.agent-view-switch__tab:focus-visible {
-  outline: 2px solid var(--text-primary);
-  outline-offset: 1px;
+.agent-view-switch .agent-view-switch__tab.is-active:focus-visible {
+  background: var(--tab-active-focus-bg);
 }
 
 /* The frame's existing spacer keeps the view choices beside the actions. */
@@ -72,33 +66,33 @@
 .tab {
   display: flex;
   align-items: center;
-  gap: 6px;
-  height: 25px;
-  max-width: 210px;
-  /* border-box so the frame the ACTIVE chip wears (below) costs no height and
-     shifts no label: every chip carries the same transparent 1px all the time,
-     and only its colour changes. A border that appeared on selection would
-     move the row by 2px each time a tab was clicked. */
+  gap: var(--space-icon-label);
+  height: var(--control-h-28);
+  max-width: 240px;
   box-sizing: border-box;
-  border: 1px solid transparent;
-  padding: 0 4px 0 6px;
+  padding: 0 var(--space-8);
   border-radius: var(--radius-tab);
   /* Not transparent (DL-21.7): every chip is a visible object at rest, and the
      three states are one ladder — 3% at rest, 6% on hover, `--tab-active-bg`
-     plus the frame when selected. */
+     when selected. */
   background: var(--tab-rest-bg);
   color: var(--text-muted);
-  font-size: var(--type-meta);
+  font-size: var(--type-body);
   cursor: pointer;
   user-select: none;
-  min-width: 0;
+  min-width: calc(
+    2 * var(--space-8) + var(--icon-14) + var(--space-icon-label) + var(--tab-title-min) +
+      var(--tab-close)
+  );
   transition:
     background var(--duration) var(--ease),
-    border-color var(--duration) var(--ease),
     color var(--duration) var(--ease);
+  --tab-close: 0px;
 }
 
-.tab:hover {
+.tab:hover,
+.tab:focus-visible {
+  outline: none;
   color: var(--text-primary);
   background: var(--state-hover-bg);
 }
@@ -109,14 +103,21 @@
 .tab.is-active {
   color: var(--text-primary);
   background: var(--tab-active-bg);
-  /* DL-21.1 amended 2026-08-16: the wash alone, plus a hairline frame. A chip
-     floats on a transparent strip with no neighbouring rows to compare
-     against — the one place in the app where a 15% wash on `--bg` had nothing
-     to be brighter THAN — so the owner asked for the selected chip to be
-     framed. Neutral (`--hair-strong`), not `--accent`: this is not the
-     retired accent marker coming back (DL-21.6), and it traces the chip
-     rather than sitting beside it. */
-  border-color: var(--hair-strong);
+}
+
+/* RCP-20: the min width is the tab's parts plus a 40 title, so the title
+   truncates first and never disappears; close counts when it is there. */
+.tab:has(> .tab__close) {
+  --tab-close: calc(var(--icon-box-20) + var(--space-icon-label));
+}
+
+/* A pressed tab lays the pressed layer over its wash (RCP-9). */
+.tab:active {
+  background-image: linear-gradient(var(--state-pressed-bg), var(--state-pressed-bg));
+}
+
+.tab.is-active:focus-visible {
+  background: var(--tab-active-focus-bg);
 }
 
 /* DL-18.6: every chip leads with ONE glyph slot, whatever it opened — an
@@ -125,8 +126,8 @@
    13px icon and a 7px dot both sit centred in it. */
 .tab__glyph {
   position: relative;
-  width: 15px;
-  height: 15px;
+  width: var(--icon-14);
+  height: var(--icon-14);
   flex-shrink: 0;
   display: grid;
   place-items: center;
@@ -134,8 +135,8 @@
 }
 
 .tab__logo {
-  width: 15px;
-  height: 15px;
+  width: var(--icon-14);
+  height: var(--icon-14);
   border-radius: var(--radius-tight);
   display: block;
   object-fit: contain;
@@ -148,7 +149,7 @@
   place-items: center;
   background: var(--state-hover-bg);
   color: var(--text-muted);
-  font-size: 9px;
+  font-size: var(--type-meta);
   font-weight: 600;
   line-height: 1;
 }
@@ -185,12 +186,12 @@
 }
 
 .tab__close {
-  margin-left: 2px;
-  width: 16px;
-  height: 16px;
+  margin-left: auto;
+  width: var(--icon-box-20);
+  height: var(--icon-box-20);
   border: none;
   padding: 0;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-tight);
   display: grid;
   place-items: center;
   opacity: 0;
@@ -205,7 +206,10 @@
     color var(--duration) var(--ease);
 }
 
+/* Close shows on keyboard focus as on hover (RCP-20, CMP-11). */
 .tab:hover .tab__close,
+.tab:focus-visible .tab__close,
+.tab:focus-within .tab__close,
 .tab.is-active .tab__close {
   opacity: 1;
 }
@@ -214,7 +218,9 @@
    an everyday action with an undo (⌘⇧T), so `--red` was doing DL-3.2's
    danger job for something that is not dangerous — and the colour change made
    one chip shout while the rest of the strip stayed calm. */
-.tab__close:hover {
+.tab__close:hover,
+.tab__close:focus-visible {
+  outline: none;
   background: var(--state-hover-bg);
   color: var(--text-primary);
 }
@@ -243,10 +249,8 @@
    2026-08-16 when the two chip segments became one row (DL-18.6); the toolbar
    still groups its buttons, so the rule stays. */
 .tabbar__sep {
-  width: 1px;
-  height: 16px;
-  background: var(--hair);
-  margin: 0 5px;
+  width: var(--space-4);
+  align-self: stretch;
 }
 
 /* ── Functional icons (DeckIcon → @phosphor-icons/react) ──────────────
@@ -276,8 +280,8 @@
 }
 
 .iconbtn {
-  width: 24px;
-  height: 24px;
+  width: var(--icon-box-28);
+  height: var(--icon-box-28);
   border: none;
   border-radius: var(--radius-control);
   background: transparent;
@@ -290,14 +294,16 @@
     color var(--duration) var(--ease);
 }
 
-.iconbtn:hover {
+.iconbtn:hover,
+.iconbtn:focus-visible {
+  outline: none;
   background: var(--state-hover-bg);
   color: var(--text-primary);
 }
 
-.iconbtn:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
+/* RCP-9: pressed lays black at 8% over whatever wash is under it. */
+.iconbtn:active {
+  background-image: linear-gradient(var(--state-pressed-bg), var(--state-pressed-bg));
 }
 
 /* DL-21.8, 2026-08-16: there is deliberately NO `.iconbtn.is-active` rule.
@@ -337,7 +343,7 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 3px;
+  gap: var(--space-4);
 }
 
 /* The free width the row claimed, returned to the window as a drag surface —
@@ -385,14 +391,15 @@
   flex-direction: column;
   gap: 2px;
   max-width: 240px;
-  padding: 5px 8px;
+  padding: 4px 8px;
   background: var(--chrome-2);
   border: 1px solid var(--seam-raised);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-surface);
   color: var(--text-primary);
   font: var(--type-meta)/1.35 var(--ui-font);
   pointer-events: none;
   animation: action-tip-in var(--duration) var(--ease);
+  box-shadow: var(--elev-1);
 }
 
 /* DL-23.4 (amended 2026-10-07): a trigger in the window's bottom edge opens
@@ -405,7 +412,7 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 14px;
+  gap: 16px;
   white-space: nowrap;
 }
 
@@ -417,7 +424,7 @@
 
 .action-tip__reason {
   color: var(--text-faint);
-  font-size: var(--type-micro);
+  font-size: var(--type-meta);
 }
 
 @keyframes action-tip-in {
@@ -429,11 +436,41 @@
   }
 }
 
+/* ── The stage's dropdown menus ───────────────────────────────
+   `More`, the open-in-app picker and the pane header's more button wear the shared dropdown menu
+   (RCP-21); these three classes give it the mock's 240 (`--menu-w`, written here as the rail's
+   + menu writes it), a label that ellipsizes before it wraps (P16) and the chord at the end.
+   Plain classes of the chrome's own, since the preset generates no utility for a chrome file. ── */
+.stage-menu {
+  width: 15rem;
+}
+
+.stage-menu__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stage-menu__chord {
+  margin-left: auto;
+}
+
+/* A toggle's row keeps its state in the menu (DL-21.8): the full selection wash, one step
+   stronger under the pointer or the keyboard (RCP-9). */
+.stage-menu .is-active {
+  background: var(--tab-active-bg);
+}
+
+.stage-menu .is-active[data-highlighted] {
+  background: var(--tab-active-focus-bg);
+}
+
 /* ── Toolbar overflow menu ────────────────────────────────────
    The actions the bar could not fit, as popover rows (DL-13.1, DL-13.3):
    same icon, same label, same chord, plus the words the bar had no room
-   for. Group order survives the move — the horizontal hairline is the bar's
-   vertical one, turned. ── */
+   for. Group order survives the move; groups part by spacing, not a line
+   (CMP-14). ── */
 .toolbar-menu {
   position: fixed;
   z-index: 100;
@@ -443,6 +480,7 @@
   border: 1px solid var(--seam-raised);
   /* DL-13.1: a surface floating above chrome takes the surface radius. */
   border-radius: var(--radius-surface);
+  box-shadow: var(--elev-1);
 }
 
 .toolbar-menu__group {
@@ -451,19 +489,18 @@
 }
 
 .toolbar-menu__sep {
-  height: 1px;
-  margin: 4px 6px;
-  background: var(--hair);
+  height: 0;
+  margin: 4px 0;
 }
 
 .toolbar-menu__row {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   width: 100%;
-  padding: 6px 7px;
+  padding: 6px 8px;
   border: none;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-tab);
   background: transparent;
   color: var(--text-muted);
   /* DL-23.9: the menu row reads one rung up the DL-4.4 ladder — it is the
@@ -477,18 +514,20 @@
     color var(--duration) var(--ease);
 }
 
-.toolbar-menu__row:hover {
+.toolbar-menu__row:hover,
+.toolbar-menu__row:focus-visible {
+  outline: none;
   background: var(--state-hover-bg);
   color: var(--text-primary);
 }
 
-.toolbar-menu__row:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+.toolbar-menu__row.is-active {
+  background: var(--tab-active-bg);
+  color: var(--text-primary);
 }
 
-.toolbar-menu__row.is-active {
-  color: var(--accent);
+.toolbar-menu__row.is-active:focus-visible {
+  background: var(--tab-active-focus-bg);
 }
 
 .toolbar-menu__row.is-unavailable,
@@ -525,17 +564,15 @@
    through DeckIcon — DL-14.3's "CSS never sizes an icon" governs the
    authored SVG set, which this is deliberately not part of. ── */
 .extapp {
-  gap: 0;
+  gap: var(--space-2);
   /* The frame's border must not make the pair taller than the 24px controls
      beside it — border-box, per the Known trap (no global box-sizing reset). */
   box-sizing: border-box;
-  height: 24px;
-  border: 1px solid var(--hair);
-  border-radius: var(--radius-control);
+  height: var(--icon-box-28);
 }
 
 .extapp .iconbtn {
-  height: 22px;
+  height: var(--icon-box-28);
   /* The UA gives a <button> ~6px of horizontal padding, which `.iconbtn`
      never resets — its 13px SVGs overflow the padded content box by a
      bezel-invisible 0.5px, but this control's 15px raster mark landed 6px
@@ -546,17 +583,16 @@
 }
 
 .extapp__open {
-  width: 24px;
+  width: var(--icon-box-28);
   border-top-left-radius: var(--radius-control);
   border-bottom-left-radius: var(--radius-control);
 }
 
 .extapp__caret {
-  width: 18px;
+  width: var(--icon-box-20);
   box-sizing: border-box;
   border-top-right-radius: var(--radius-control);
   border-bottom-right-radius: var(--radius-control);
-  border-left: 1px solid var(--hair);
 }
 
 /* 18px, above every DL-14.2 rung on purpose — those size authored GLYPHS,
@@ -565,8 +601,9 @@
    rungs it reads a step smaller than the 13px chrome icons beside it. Owner
    asked for the step up on 2026-08-20. */
 .extapp__icon {
-  width: 18px;
-  height: 18px;
+  flex: none;
+  width: var(--icon-16);
+  height: var(--icon-16);
   object-fit: contain;
 }
 
@@ -577,20 +614,12 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
-  border-radius: var(--radius-flat);
+  width: var(--icon-16);
+  height: var(--icon-16);
+  border-radius: var(--radius-tight);
   background: var(--chrome-2);
   color: var(--text-muted);
   font: var(--type-meta)/1 var(--ui-font);
-}
-
-/* The picker menu reuses `.toolbar-menu`; only its leading mark differs. */
-.toolbar-menu__row .extapp__icon,
-.toolbar-menu__row .extapp__initial {
-  width: 16px;
-  height: 16px;
-  flex: none;
 }
 
 /* The tooltip's fade and the menu row's state change are the only motion
@@ -611,42 +640,53 @@
 }
 
 .update-action {
-  height: 24px;
-  padding: 0 9px;
-  border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent);
+  height: var(--control-h-28);
+  padding: 0 var(--control-pad-28);
+  border: 0;
   border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--accent) 15%, transparent);
-  color: var(--accent);
-  font: 500 var(--type-meta)/1 var(--ui-font);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font: 600 var(--type-meta) / 1 var(--ui-font);
   white-space: nowrap;
   cursor: pointer;
   transition:
     background var(--duration) var(--ease),
     color var(--duration) var(--ease),
     border-color var(--duration) var(--ease);
+  max-width: var(--update-max-w);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.update-action:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent) 23%, transparent);
-  border-color: color-mix(in srgb, var(--accent) 58%, transparent);
+.update-action:hover:not(:disabled),
+.update-action:focus-visible:not(:disabled) {
+  outline: none;
+  background: var(--primary-hover);
 }
 
-.update-action:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
+/* Downloading or installing: a framed status, not pressable (RCP-20). */
+.update-action[aria-busy="true"] {
+  background: transparent;
+  box-shadow: inset 0 0 0 var(--seam-w) var(--control-frame);
+  color: var(--text-muted);
+}
+
+.update-action--failed:hover:not(:disabled),
+.update-action--failed:focus-visible:not(:disabled) {
+  background: var(--danger-bg-hover);
+}
+
+.update-action:disabled:not([aria-busy="true"]) {
+  opacity: var(--state-disabled-opacity);
 }
 
 .update-action:disabled {
-  border-color: transparent;
-  background: var(--state-hover-bg);
-  color: var(--text-faint);
   cursor: default;
 }
 
 .update-action--failed {
-  border-color: color-mix(in srgb, var(--red) 42%, transparent);
-  background: color-mix(in srgb, var(--red) 13%, transparent);
-  color: var(--red);
+  background: var(--danger-bg);
+  color: var(--ink-fail);
 }
 
 .update-action__compact {
@@ -658,6 +698,7 @@
   width: 1px;
   height: 1px;
   padding: 0;
+  /* ui-scale: the visually-hidden clip pattern, not a spacing choice */
   margin: -1px;
   overflow: hidden;
   clip: rect(0, 0, 0, 0);
@@ -705,10 +746,6 @@
 }
 .tab.is-pinned + .tab:not(.is-pinned) {
   margin-left: 6px;
-}
-.tab:focus-visible {
-  outline: 1px solid var(--hair-strong);
-  outline-offset: -1px;
 }
 .tab:focus-within .tab__close {
   opacity: 1;

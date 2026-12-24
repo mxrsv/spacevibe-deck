@@ -90,9 +90,9 @@ a binary discovered on the login shell's `PATH` or a command the user declared.
 Not: process, bot.
 
 **Built-in agent** — One Deck ships, defined in its own file and listed in
-[`agent-registry.ts`](../../src/lib/agents/agent-registry.ts). Active: `claude`, `codex`,
-`opencode`, `agy`, `gemini`; withdrawn: `cursor-agent`. Its id, binary name and bare command
-are the same string.
+[`agent-registry.ts`](../../src/lib/agents/agent-registry.ts), which holds the fourteen
+definitions in reach order; the two withdrawn ones are `cursor-agent` and `crush`. Its id,
+binary name and bare command are the same string.
 
 **Withdrawn agent** — A built-in kept as data but switched off: not probed, listed,
 classified, resumed or counted. Not: disabled agent (a user setting).
@@ -129,8 +129,8 @@ classified as an agent. Not: busy, attention.
 `warning`, `error`. Explicit signals outrank the heuristic, which produces only `completed`.
 Never downgraded until acknowledged; the UI reads it before phase. Not: notification, unread.
 
-**Acknowledge** — Focusing a pane, which clears its attention and unread. Never clears phase.
-Not: selectTab, dismiss.
+**Acknowledge** — Focusing a pane, which clears its attention and unread. Never clears a live
+phase; an ended agent's pane goes back to `idle`. Not: selectTab, dismiss.
 
 **Unread** — Per pane, whether output has been seen since it last changed; cleared only on
 real DOM focus while the window is foreground. Distinct from the tab-level unread flag.
@@ -146,6 +146,21 @@ and OpenCode produce one. Not: title, status.
 **Census** — Main's answer to "what would this close or quit kill": busy process names, busy
 pane count, and every unsaved document. A reading that fails is refused, never treated as
 empty. Not: busy check.
+
+**Coordinator** — An ordinary agent in a pane that follows the guide `deck skill orchestrate`
+prints: it splits a job into tasks, opens one worker per task through the `deck` command and
+keeps the task table in its own context. Deck ships no coordinator process and no scheduler,
+and the guide keeps orchestration one level deep. Not: orchestrator, supervisor, parent pane.
+
+**Worker** — An agent in a pane a coordinator opened with `deck pane open`, in its own worktree
+on its own branch. The coordinator sees only its final output. The guide tells a worker to run
+no `deck` command; Deck does not stop it, since any pane may open one. Not: subagent (an
+agent's own in-process helper), background job.
+
+**Envelope** — The block of text a worker ends its output with, `DECK_WORKER_DONE` or
+`DECK_WORKER_BLOCKED` plus a fixed list of `key: value` lines. It is a convention in the brief,
+not an event: main parses the last complete block out of the pane's scrollback
+([`envelope.ts`](../../electron/control/envelope.ts)). Not: report, hook event, result file.
 
 ## Files and browser
 
@@ -204,9 +219,20 @@ declined chord reaches whatever holds focus. Not: enabled.
 opened, optionally with Claude Code or Codex skills and subagents referenced, and submits
 only behind a triple gate. Not: quick launch, composer.
 
-**Theme mode** — Light or Dark, the whole of Appearance's theme choice. The theme gallery,
-colour overrides and file import still build and resolve stored ids but mount nowhere.
-Not: theme gallery.
+**Theme mode** — Whether the active theme is light or dark, read from its `type`. No setting
+holds it: choosing a theme under Settings → Appearance decides it. Not: theme gallery.
+
+**Release switch** — A temporary feature gate in
+[`release-switches.ts`](../../src/lib/release-switches.ts): off in a packaged release until
+its activation commit, on in every development build. The project-first rail, Command
+Settings, the stacked dock, the flush stage, the in-pane `deck` command and the stage launcher
+sit behind one each. Not: live switch (a
+typed constant kept for a safety, consent or retirement decision).
+
+**UI preset** — The generated shadcn/Base UI stylesheet in
+[`preset.css`](../../src/ui/preset.css) and the controls built on it under
+[`src/ui/controls`](../../src/ui/controls); it applies only inside an element carrying
+`.ui-preset`, the migration boundary. Not: layout preset, launch profile.
 
 **Quit** — Exiting Deck: ⌘Q, or the last window closing on Windows. Closing the last tab does
 not quit and does not close the window; it raises the Open board. Not: close tab.

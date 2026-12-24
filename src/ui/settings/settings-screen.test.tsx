@@ -35,7 +35,7 @@ vi.mock("../../chrome/events", async (importOriginal) => {
 import { createMemorySettingsSync } from "../../settings/settings-sync";
 import { SettingsScreen } from "./settings-screen";
 import { activeCategory } from "./active-category-store";
-import { SETTINGS_CATEGORIES } from "./settings-categories";
+import { visibleSettingsCategories } from "./settings-categories";
 import { DEFAULT_SETTINGS } from "../../settings/settings-schema";
 import { configureSettingsSync, settings, settingsLoadState } from "../../settings/settings-store";
 
@@ -296,9 +296,9 @@ describe("SettingsScreen — the interaction foundation", () => {
     });
 
     const tabs = [...host.querySelectorAll<HTMLElement>('[role="tab"]')];
-    expect(tabs.length).toBe(SETTINGS_CATEGORIES.length);
+    expect(tabs.length).toBe(visibleSettingsCategories().length);
     for (const [index, tab] of tabs.entries()) {
-      const label = SETTINGS_CATEGORIES[index].label;
+      const label = visibleSettingsCategories()[index].label;
       expect(tab.textContent?.trim()).toBe(label);
       expect(tab.getAttribute("title")).toBe(label);
       expect(tab.getAttribute("aria-label")).toBeNull();
@@ -334,14 +334,10 @@ describe("SettingsScreen — the interaction foundation", () => {
  * even after a row is dropped.
  */
 const EXPECTED_ROWS = [
-  // appearance. The theme is one row again since 2026-08-19 — a Light/Dark
-  // segmented pair. The gallery grid (DL-24), the two rows it brought with it
-  // ("Import theme", "Themes folder") and the four colour override rows
-  // ("Background", "Foreground", "Cursor", "Selection") are UNMOUNTED, not
-  // deleted: `theme-gallery.test.tsx` and `color-overrides.tsx` still stand,
-  // and their absence from this walk is the assertion that Settings no longer
-  // reaches them.
+  // appearance. The gallery grid (DL-24) stands in for the theme's row.
   "Appearance",
+  "Import theme",
+  "Themes folder",
   "Font",
   "Font size",
   "App logo",
@@ -371,6 +367,7 @@ const EXPECTED_ROWS = [
   // about
   "Check for updates",
   "Release notes",
+  "Feedback",
   // privacy — NO row. The category is still in the rail and still carries the
   // whole disclosure, but its one switch went when analytics became mandatory
   // (2026-09-06, `USAGE_ANALYTICS_MANDATORY`). Its paragraphs are
@@ -380,7 +377,9 @@ const EXPECTED_ROWS = [
   // reset — its own rail category since 2026-08-19, a pinned foot before that
   // (so this row used to be reachable from every category, and is now reached
   // by selecting one).
-  "Restore defaults",
+  "Reset agents and templates",
+  "Reset layout",
+  "Reset preferences",
 ] as const;
 
 /**
@@ -427,8 +426,7 @@ describe("SettingsScreen — every setting survived the move", () => {
 
     const seen = new Set<string>();
     const collect = (): void => {
-      if (host.querySelector('[role="radiogroup"][aria-label="Appearance mode"]'))
-        seen.add("Appearance");
+      if (host.querySelector('[role="radiogroup"][aria-label="Theme"]')) seen.add("Appearance");
       for (const label of host.querySelectorAll(".cfg-row__label")) {
         // Quick-agent choices are catalog-driven; their interaction tests
         // assert selection and limits without duplicating the catalog here.
@@ -457,7 +455,7 @@ describe("SettingsScreen — every setting survived the move", () => {
     expect([...seen].sort()).toEqual([...EXPECTED_ROWS].sort());
   });
 
-  it("updates the preview from the real appearance controls", () => {
+  it("writes settings from the real appearance controls", () => {
     configureSettingsSync(createMemorySettingsSync());
     settings.value = {
       ...DEFAULT_SETTINGS,
@@ -476,18 +474,12 @@ describe("SettingsScreen — every setting survived the move", () => {
     };
     click('[aria-label="Increase font size"]');
     expect(settings.value.fontSize).toBe(14);
-    expect(host.querySelector<HTMLElement>(".appearance-preview__terminal")?.style.fontSize).toBe(
-      "14px",
-    );
     click('[role="switch"][aria-label="Show pane bar"]');
+    expect(settings.value.showPaneBar).toBe(true);
     click('[role="switch"][aria-label="Show status bar"]');
-    expect(host.querySelector(".appearance-preview__pane-bar")?.textContent).toContain("Terminal");
-    expect(host.querySelector(".appearance-preview__status")?.textContent).toContain("main");
+    expect(settings.value.showStatusBar).toBe(true);
     click('[aria-label="Tab bar position"] button:last-child');
     expect(settings.value.tabBarPosition).toBe("top");
-    expect(host.querySelector(".appearance-preview__window")?.classList.contains("is-top")).toBe(
-      true,
-    );
   });
 
   it("visits every registered category on the walk", () => {
@@ -496,7 +488,7 @@ describe("SettingsScreen — every setting survived the move", () => {
     });
 
     const tabs = host.querySelectorAll<HTMLButtonElement>('[role="tab"]');
-    expect(tabs.length).toBe(SETTINGS_CATEGORIES.length);
+    expect(tabs.length).toBe(visibleSettingsCategories().length);
 
     const visited: string[] = [];
     for (const tab of tabs) {
@@ -505,36 +497,31 @@ describe("SettingsScreen — every setting survived the move", () => {
       });
       visited.push(activeCategory.value);
     }
-    expect(visited).toEqual(SETTINGS_CATEGORIES.map((c) => c.id));
+    expect(visited).toEqual(visibleSettingsCategories().map((c) => c.id));
   });
 
-  /**
-   * The other half of the two-mode decision, and the half a row walk cannot
-   * see: the theme CARDS were never `cfg-row` labels, so dropping them from
-   * `EXPECTED_ROWS` proves nothing on its own. Appearance has to be checked
-   * for their absence directly.
-   */
-  it("offers only the two appearance modes without theme imports or colour overrides", () => {
+  /** A row walk cannot see this: the theme cards were never `cfg-row` labels. */
+  it("offers every built-in theme on Appearance, and no colour overrides", () => {
     act(() => {
       render(<SettingsScreen open onClose={vi.fn()} />, host);
     });
 
-    expect(host.querySelector(".theme-gallery")).toBeNull();
-    expect(host.querySelector(".theme-card")).toBeNull();
     expect(host.querySelector('input[type="color"], .cfg-btn__hex')).toBeNull();
-    const labels = [...host.querySelectorAll(".cfg-row__label")].map((label) =>
-      label.textContent?.trim(),
-    );
-    expect(labels).not.toContain("Import theme");
-    expect(labels).not.toContain("Themes folder");
-    // …and the one control that replaced all of it is present and complete.
-    const group = host.querySelector('[role="radiogroup"]');
-    expect(group?.getAttribute("aria-label")).toBe("Appearance mode");
+    const group = host.querySelector('[role="radiogroup"][aria-label="Theme"]');
     expect(
-      [...(group?.querySelectorAll('[role="radio"]') ?? [])].map((option) =>
-        option.textContent?.trim(),
+      [...(group?.querySelectorAll('[role="radio"] .theme-card__name') ?? [])].map(
+        (name) => name.textContent,
       ),
-    ).toEqual(["Light", "Dark"]);
+    ).toEqual([
+      "Deck Light",
+      "Paper",
+      "Mist",
+      "Deck Dark",
+      "Graphite",
+      "Midnight",
+      "Forest",
+      "Dusk",
+    ]);
   });
 
   it("heads every section with its own title and description", () => {
@@ -546,7 +533,7 @@ describe("SettingsScreen — every setting survived the move", () => {
       act(() => {
         tab.click();
       });
-      const category = SETTINGS_CATEGORIES.find((item) => item.id === activeCategory.value);
+      const category = visibleSettingsCategories().find((item) => item.id === activeCategory.value);
       expect(host.querySelector(".settings-screen__title")?.textContent).toBe(category?.label);
       expect(host.querySelector(".settings-screen__lede")?.textContent).toBe(category?.description);
     }
