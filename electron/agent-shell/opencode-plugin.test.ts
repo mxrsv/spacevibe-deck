@@ -26,7 +26,7 @@ interface Post {
 }
 
 interface Hooks {
-  readonly dispose?: () => void;
+  readonly dispose?: () => void | Promise<void>;
   readonly aborted?: () => boolean;
   readonly event?: (input: { event: unknown }) => unknown;
   readonly "permission.ask"?: (permission: unknown, output: unknown) => unknown;
@@ -437,6 +437,42 @@ describe("opencode plugin — guard (RISK4)", () => {
 });
 
 describe("opencode plugin — root session events", () => {
+  it("drains the admitted V1 completion on shutdown and refuses events during disposal", async () => {
+    const hooks = await load();
+    await feed(hooks, [status("ses_a", "busy")]);
+    posts.length = 0;
+    hooks.event?.({ event: status("ses_a", "idle") });
+    const disposing = hooks.dispose?.();
+    hooks.event?.({ event: status("ses_b", "busy") });
+    await disposing;
+    await settle();
+    expect(posts.map((p) => p.body.hook_event_name)).toEqual(["Stop"]);
+    expect(posts[0].body.session_id).toBe("ses_a");
+  });
+
+  it("bounds V1 shutdown when the receiver never closes and refuses later events", async () => {
+    const connections = new Set<Socket>();
+    let received = 0;
+    const slow = createServer({ allowHalfOpen: true }, (socket) => {
+      connections.add(socket);
+      socket.once("data", () => received++);
+    });
+    await new Promise<void>((resolve) => slow.listen(0, "127.0.0.1", resolve));
+    const hooks = await load({ DECK_HOOK_PORT: String((slow.address() as AddressInfo).port) });
+    try {
+      hooks.event?.({ event: status("ses_a", "busy") });
+      await waitFor(() => received === 1);
+      await hooks.dispose?.();
+      const drained = received;
+      hooks.event?.({ event: status("ses_b", "busy") });
+      await settle();
+      expect(received).toBe(drained);
+    } finally {
+      for (const socket of connections) socket.destroy();
+      await new Promise<void>((resolve) => slow.close(() => resolve()));
+    }
+  }, 3500);
+
   it("posts SessionStart, Start and Stop for a root's busy/idle turn", async () => {
     const hooks = await load();
     expect(

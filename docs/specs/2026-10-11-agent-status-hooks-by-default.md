@@ -207,16 +207,21 @@ below were spot-checked against the source.
   - *Check:* wrapper and `launch-augment` tests for add, no-duplicate, `--` prompt text and old
     version; E2E: a typed `codex` shows no "Hooks need review" and reports `working`.
 - **OC1 — opencode reports through a plugin, as Superset.**
-  - The opencode wrapper sets `OPENCODE_CONFIG_DIR` to Deck's directory holding the plugin,
-    overwriting an inherited value as Superset does ([RISK5](#risks)). Deck adds no `--port`
-    and opens no opencode server port for Signals.
+  - For supported local launches, the opencode wrapper sets `OPENCODE_CONFIG_DIR` to Deck's
+    directory holding the dual plugin, overwriting an inherited value ([RISK5](#risks)).
+    V1 requires `1.18.29` or later in major 1. V2 uses `--standalone` to keep the pane token
+    in a private server; Deck adds no `--port` or SSE attachment. Remote/shared/service modes
+    and unsupported or unknown versions run without injected Signals.
+    The tested V2 release is `2.0.32` on macOS arm64, not a compatibility claim for every V2
+    release or Linux. Its simultaneous cold shared-store bootstrap remains unverified:
+    the pinned runtime can fail with `table account_state already exists` before plugin load.
   - The plugin posts to Deck's hook endpoint with the pane token. It reports:
     - root-session start and end with its session id (what
       [live-session-state.ts](../../src/ui/sessions/live-session-state.ts) needs);
-    - busy/idle transitions;
-    - `permission.asked`, `question.asked` and the legacy `permission.ask`, as requested;
-    - permission replied;
-    - `session.error`, as error.
+    - V1 busy/idle and V2 execution started/succeeded transitions;
+    - permission and question requests (V2 questions use forms), as requested;
+    - permission replies and question answers/cancellations;
+    - V1 `session.error` and V2 execution failures, as error.
   - Child sessions never move the pane.
   - The `--port`/SSE route is removed. An opencode that bypasses Deck's wrapper stays
     inferred:
@@ -224,10 +229,9 @@ below were spot-checked against the source.
     - shells without a bootstrap;
     - a typed absolute path.
 
-    Today a composed opencode attaches through the port on every platform when its adapter is
-    on ([tab-manager.ts](../../src/terminal/tab-manager.ts), `needsOpencodePort`). That
-    coverage loss is accepted, as Superset has no other path. Since the adapter ships off
-    today, few installs lose anything.
+    This coverage loss from the retired port adapter is accepted. Signals off blocks
+    incoming events immediately; re-enable permits a loaded plugin to send again, while a
+    process launched without the plugin needs a new launch. Toggling never restarts it.
   - *Check:* plugin unit tests on a recorded event sequence; E2E: a typed opencode shows
     working, completed and requested, and an existing session focuses instead of offering
     Resume.

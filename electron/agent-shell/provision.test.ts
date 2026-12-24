@@ -1,4 +1,6 @@
 import {
+  closeSync,
+  openSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -10,6 +12,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
+import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { WRAPPED_AGENTS, agentWrapperSource } from "./agent-wrappers";
@@ -63,6 +66,24 @@ describe("provisionAgentShell", () => {
     expect(names.filter((name) => name.endsWith(".tmp"))).toEqual([]);
   });
 
+  it("replaces the plugin without changing an already-open artifact", async () => {
+    const userData = path.join(ROOT, "replace-plugin");
+    await provisionAgentShell(userData);
+    const file = path.join(opencodeConfigDir(userData), "plugin", OPENCODE_PLUGIN_FILE);
+    writeFileSync(file, "// previous complete plugin\n");
+    const opened = openSync(file, "r");
+    try {
+      expect(await provisionAgentShell(userData)).not.toBeNull();
+      expect(readFileSync(opened, "utf8")).toBe("// previous complete plugin\n");
+      const [v1, v2] = await Promise.all([readFile(file, "utf8"), readFile(file, "utf8")]);
+      expect(v1).toBe(opencodePluginSource());
+      expect(v2).toBe(v1);
+      expect(readdirSync(path.dirname(file))).toEqual([OPENCODE_PLUGIN_FILE]);
+    } finally {
+      closeSync(opened);
+    }
+  });
+
   it("answers null and logs when the directory cannot be created", async () => {
     const blocker = path.join(ROOT, "blocker");
     writeFileSync(blocker, "a file, not a directory");
@@ -79,8 +100,11 @@ describe.skipIf(process.platform === "win32")("the opencode global AGENTS.md lin
   it("points Deck's opencode config dir at the user's XDG_CONFIG_HOME AGENTS.md", async () => {
     const userData = path.join(ROOT, "link-xdg");
     const configHome = path.join(ROOT, "xdg-config");
+    mkdirSync(path.join(configHome, "opencode"), { recursive: true });
+    writeFileSync(path.join(configHome, "opencode", "AGENTS.md"), "Fixture instructions\n");
     await provisionAgentShell(userData, vi.fn(), { XDG_CONFIG_HOME: configHome });
     expect(readlinkSync(linkIn(userData))).toBe(path.join(configHome, "opencode", "AGENTS.md"));
+    expect(readFileSync(linkIn(userData), "utf8")).toBe("Fixture instructions\n");
   });
 
   it("falls back to ~/.config like opencode when XDG_CONFIG_HOME is unset or empty", () => {

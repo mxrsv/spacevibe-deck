@@ -35,7 +35,7 @@ export function opencodePluginSource(): string {
 // Written by Deck; edits are overwritten at the next launch.
 import net from "node:net";
 
-function signals(lookup) {
+function signals(lookup, drainOnDispose = false) {
   const env = process.env;
   // Read once at load: the credentials of the pane opencode was started in.
   const pane = env.DECK_PANE_ID || "";
@@ -53,6 +53,7 @@ function signals(lookup) {
     return null;
   }
   let active = true;
+  let accepting = true;
   const sockets = new Set();
   const post = (name, sessionID, message) =>
     new Promise((resolve) => {
@@ -125,6 +126,7 @@ function signals(lookup) {
   // Events can arrive while an earlier post is in flight; keep them in arrival order.
   let pending = Promise.resolve();
   const enqueue = (handle) => {
+    if (!accepting) return;
     pending = pending.then(() => active ? handle() : undefined).catch(() => {});
   };
 
@@ -189,9 +191,20 @@ function signals(lookup) {
 
   return {
     dispose: () => {
-      active = false;
-      for (const socket of sockets) socket.destroy();
-      childCache.clear();
+      accepting = false;
+      const close = () => {
+        active = false;
+        for (const socket of sockets) socket.destroy();
+        childCache.clear();
+      };
+      if (!drainOnDispose) return close();
+      // V1 awaits dispose at run completion; cancelling immediately loses its final Stop.
+      // Drain only admitted work, bounded even if a session lookup never resolves.
+      let timer;
+      return Promise.race([
+        pending,
+        new Promise((resolve) => { timer = setTimeout(resolve, ${POST_TIMEOUT_MS}); }),
+      ]).finally(() => { clearTimeout(timer); close(); });
     },
     event: ({ event }) => {
       enqueue(() => onEvent(event));
@@ -213,7 +226,7 @@ export default {
     return signals(async (id) => {
       const sessions = await client?.session?.list?.();
       return sessions?.data?.find((session) => session.id === id);
-    }) || {};
+    }, true) || {};
   },
   setup(ctx) {
     const hooks = signals((sessionID) => ctx.session.get({ sessionID }));

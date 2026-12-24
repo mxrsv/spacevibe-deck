@@ -443,8 +443,16 @@ runs independently of the switch. Without hooks, API failures cannot produce the
   created when Signals turns on, removed first when it turns off) the opencode wrapper exports
   `OPENCODE_CONFIG_DIR` pointing at `<userData>/agent-shell/opencode/`, and opencode loads
   `plugin/deck-signals.js` from there.
-  Nothing is written to the user's opencode config, and Deck adds no `--port` and opens no
-  opencode server.
+  Nothing is written to the user's opencode config. Local V1 launches require at least
+  `1.18.29`; local V2 launches use `--standalone` so their private server owns only that pane's
+  credentials, rather than inheriting a pre-existing shared service. Deck adds no `--port`
+  or SSE attachment. Remote/shared/service commands and unsupported or unknown versions
+  run without injected Signals. V2 runtime evidence is limited to `2.0.32` on macOS arm64:
+  simultaneous first launches on a fresh shared store can fail in upstream schema bootstrap,
+  before the plugin loads; initialized-store passes do not verify that cold-start case.
+  Turning Signals off blocks incoming delivery immediately. Re-enabling permits an already
+  loaded plugin to report again; a process launched without it needs a new launch. Neither
+  toggle restarts a running process.
   - *Root only.* Only the pane's root session speaks. A session with a parent is a subagent,
     and an unknown one counts as a child, so a failed lookup cannot let a subagent speak. A
     nested opencode (`DECK_AGENT_NESTED`, or another agent's identity) loads the plugin
@@ -460,6 +468,11 @@ runs independently of the switch. Without hooks, API failures cannot produce the
     not `fetch` or `node:http`: both honour `HTTP_PROXY` inside opencode, which would send the
     pane's token to the user's proxy. It runs in opencode's process, so it stays small and
     never shells out. It returns before the post finishes and drops a failed one.
+  - *V1 shutdown drains accepted events.* V1 does not await event callbacks but does await
+    plugin disposal. Immediate socket cancellation loses the final `Stop` on a fast `run`
+    exit. Disposal refuses new events and drains the existing queue for at most two seconds;
+    V2 cleanup still cancels immediately. The generated plugin adds no package import or
+    install step; V1's own config bootstrap may install `@opencode-ai/plugin` independently.
   - *Stays inferred:* Windows, a shell without a bootstrap, a typed absolute path, and any
     opencode started outside the wrapper's reach.
   - *The user's global `AGENTS.md` comes along by link.* opencode reads its global

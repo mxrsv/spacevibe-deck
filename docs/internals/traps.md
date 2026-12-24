@@ -211,7 +211,7 @@ constants that currently switch behaviour off and are meant to be flipped back.
   [`compressed-rollout.ts`](../../electron/usage/compressed-rollout.ts) or the readers built on
   it. Electron's zlib throws on a cut-off zstd input that plain Node accepts, so a Vitest run
   alone cannot prove a head read works in the app.
-- **Inside a Deck pane, `OPENCODE_CONFIG_DIR` is Deck's while opencode Signals is on.** The
+- **A supported local OpenCode launch replaces `OPENCODE_CONFIG_DIR` while Signals is on.** The
   wrapper overwrites a value the user exported, so their own opencode agents, commands and
   plugins from that directory do not load there; turn Signals off to get them back.
 - **A hook or plugin post must never honour proxy variables.** The pane token would go to the
