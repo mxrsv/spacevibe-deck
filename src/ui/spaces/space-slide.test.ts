@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import * as motion from "./space-motion";
 import { createSpaceSlider } from "./space-slide";
 
@@ -22,6 +22,43 @@ function mount(reducedMotion = false) {
   });
   return { slider, host, stage, snapshot };
 }
+
+function pendingAnimation() {
+  let finish!: () => void;
+  let cancel!: () => void;
+  const finished = new Promise<void>((resolve, reject) => {
+    finish = resolve;
+    cancel = () => reject(new DOMException("Cancelled", "AbortError"));
+  });
+  return { finished, finish, cancel };
+}
+
+function mountWithAnimations() {
+  const original = Object.getOwnPropertyDescriptor(Element.prototype, "animate");
+  const animations: ReturnType<typeof pendingAnimation>[] = [];
+  Object.defineProperty(Element.prototype, "animate", {
+    configurable: true,
+    value: () => {
+      const animation = pendingAnimation();
+      animations.push(animation);
+      return animation;
+    },
+  });
+  onTestFinished(() => {
+    if (original) Object.defineProperty(Element.prototype, "animate", original);
+    else Reflect.deleteProperty(Element.prototype, "animate");
+  });
+
+  const { slider, host, stage } = mount();
+  function expectSliding(active: boolean) {
+    expect(host.querySelectorAll(".space-ghost")).toHaveLength(active ? 1 : 0);
+    expect(host.classList.contains("is-sliding")).toBe(active);
+    expect(stage.style.willChange).toBe(active ? "transform" : "");
+  }
+  return { slider, host, animations, expectSliding };
+}
+
+const flushMicrotasks = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("space slide", () => {
   it.each([1, -1] as const)(
@@ -52,6 +89,46 @@ describe("space slide", () => {
       expect(stage.style.willChange).toBe("");
     },
   );
+
+  it("keeps the ghost and stage styles until both animations finish", async () => {
+    const { slider, animations, expectSliding } = mountWithAnimations();
+    slider.capture(1)();
+    expect(animations).toHaveLength(2);
+    animations[0].finish();
+    await flushMicrotasks();
+    expectSliding(true);
+
+    animations[1].finish();
+    await flushMicrotasks();
+    expectSliding(false);
+  });
+
+  it("finishes the old slide without clearing the new slide's clip and layer", async () => {
+    const { slider, host, animations, expectSliding } = mountWithAnimations();
+    slider.capture(1)();
+    const first = host.querySelector(".space-ghost")!;
+    slider.capture(-1)();
+    expect(animations).toHaveLength(4);
+    await flushMicrotasks();
+    expect(host.contains(first)).toBe(false);
+    expectSliding(true);
+
+    slider.finish();
+    await flushMicrotasks();
+    expectSliding(false);
+  });
+
+  it("cleans up after a cancellation once the remaining animation finishes", async () => {
+    const { slider, animations, expectSliding } = mountWithAnimations();
+    slider.capture(1)();
+    animations[0].cancel();
+    await flushMicrotasks();
+    expectSliding(true);
+
+    animations[1].finish();
+    await flushMicrotasks();
+    expectSliding(false);
+  });
 
   it("skips the snapshot and both motions under reduced motion", () => {
     const { slider, host, stage, snapshot } = mount(true);
