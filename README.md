@@ -143,7 +143,7 @@ local agent storage.
 - **[Kiro](https://kiro.dev/cli):** `kiro-cli`
 - **[Grok Build](https://x.ai/cli):** `grok`
 - **[Mistral Vibe](https://docs.mistral.ai/vibe/code/cli/):** `vibe`
-- **[Droid](https://docs.factory.ai/cli/getting-started/overview):** `droid`
+- **[Droid](https://docs.factory.com/droid-cli/overview):** `droid`
 
 These are the commands Deck ships, not hidden defaults. Settings lets you disable a built-in,
 replace its launch command, or add another CLI command.

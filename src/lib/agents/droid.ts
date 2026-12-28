@@ -14,18 +14,18 @@ const AUTO = ["--auto"];
 export const DROID: AgentDefinition = {
   id: "droid",
   label: "Droid",
-  url: "https://docs.factory.ai/cli/getting-started/overview",
-  // The quickstart's macOS/Linux and Windows tabs; Homebrew and npm were the alternatives.
+  url: "https://docs.factory.com/droid-cli/overview",
+  // The quickstart also lists Homebrew and npm as alternatives.
   install: {
     macos: {
       command: "curl -fsSL https://app.factory.ai/cli | sh",
-      source: "https://docs.factory.ai/cli/getting-started/quickstart",
-      checked: "2026-10-10",
+      source: "https://docs.factory.com/droid-cli/quickstart",
+      checked: "2026-12-27",
     },
     windows: {
       command: "irm https://app.factory.ai/cli/windows | iex",
-      source: "https://docs.factory.ai/cli/getting-started/quickstart",
-      checked: "2026-10-10",
+      source: "https://docs.factory.com/droid-cli/quickstart",
+      checked: "2026-12-27",
     },
   },
   // `--last` is per working folder, which is what a restored pane has.
