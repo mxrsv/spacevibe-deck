@@ -64,6 +64,8 @@ import { initializeDesktopEnvironment, resetDesktopEnvironmentForTests } from ".
 import { resetAgentDetectionForTests } from "../terminal/agent-detection-store";
 import { settings } from "../settings/settings-store";
 import { DEFAULT_SETTINGS } from "../settings/settings-schema";
+import type { SessionEntry } from "../lib/session-history";
+import { sessionEntries } from "../sessions/sessions-store";
 
 const NOW = 1_800_000_000_000;
 
@@ -119,6 +121,7 @@ describe("OpenBoard home view", () => {
     });
     workspacesData.value = { version: WORKSPACES_VERSION, recents: [] };
     presetsData.value = { version: PRESETS_VERSION, presets: [] };
+    sessionEntries.value = [];
     resetDesktopEnvironmentForTests();
     vi.unstubAllGlobals();
   });
@@ -140,6 +143,7 @@ describe("OpenBoard home view", () => {
       hasUserDraftContent?: boolean;
       externalPending?: "sending-prompt" | "opening-agent" | "retrying-prompt" | null;
       onPendingChange?: (pending: boolean) => void;
+      onResumeSession?: (entry: SessionEntry) => Promise<boolean>;
     } = {},
   ): Promise<void> => {
     await act(async () => {
@@ -164,7 +168,7 @@ describe("OpenBoard home view", () => {
           onFocusOpenedAgent={props.onFocusOpenedAgent ?? (() => {})}
           onClearDraft={props.onClearDraft ?? (() => {})}
           onManageAgents={() => {}}
-          onResumeSession={async () => true}
+          onResumeSession={props.onResumeSession ?? (async () => true)}
         />,
         host,
       );
@@ -855,5 +859,127 @@ describe("OpenBoard home view", () => {
       [expect.objectContaining({ workspacePath: "/w/new folder", agentId: "claude" })],
     ]);
     expect(start).not.toHaveBeenCalled();
+  });
+
+  it("recovers and shows a notice when retrying delivery rejects", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      detected = [{ name: "claude", path: "/usr/bin/claude" }];
+      seed(["/w/alpha"]);
+      let rejectFirst!: (reason: Error) => void;
+      const onRetryDelivery = vi
+        .fn<() => Promise<LaunchTaskOutcome>>()
+        .mockImplementationOnce(
+          () =>
+            new Promise<LaunchTaskOutcome>((_, fail) => {
+              rejectFirst = fail;
+            }),
+        )
+        .mockResolvedValueOnce("prompt-pending");
+      const pendingChanged = vi.fn();
+      await mount(undefined, {
+        canRetryDelivery: true,
+        onRetryDelivery,
+        onPendingChange: pendingChanged,
+      });
+      await settle();
+
+      const retry = Array.from(host.querySelectorAll<HTMLButtonElement>("button")).find(
+        (button) => button.textContent === "Retry delivery",
+      )!;
+      act(() => {
+        retry.click();
+        retry.click();
+      });
+      expect(onRetryDelivery).toHaveBeenCalledTimes(1);
+      expect(retry.disabled).toBe(true);
+      expect(pendingChanged).toHaveBeenLastCalledWith(true);
+
+      await act(async () => {
+        rejectFirst(new Error("ipc disconnected"));
+      });
+      await settle();
+
+      expect(retry.disabled).toBe(false);
+      expect(pendingChanged).toHaveBeenLastCalledWith(false);
+      expect(host.querySelector('[role="status"]')?.textContent).toContain(
+        "Couldn't hand the task to the agent",
+      );
+
+      await act(async () => {
+        retry.click();
+      });
+      await settle();
+
+      expect(onRetryDelivery).toHaveBeenCalledTimes(2);
+      expect(retry.disabled).toBe(false);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("recovers and shows a notice when resuming a past session rejects", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const entry: SessionEntry = {
+        agent: "claude",
+        sessionId: "sess-1",
+        cwd: "/w/alpha",
+        lastActivityMs: NOW,
+        title: "Fix retry flow",
+        sourcePath: "/Users/dev/.claude/projects/alpha/sess-1.jsonl",
+      };
+      sessionEntries.value = [entry];
+
+      let rejectFirst!: (reason: Error) => void;
+      const onResumeSession = vi
+        .fn<(session: SessionEntry) => Promise<boolean>>()
+        .mockImplementationOnce(
+          () =>
+            new Promise<boolean>((_, fail) => {
+              rejectFirst = fail;
+            }),
+        )
+        .mockResolvedValueOnce(true);
+      const pendingChanged = vi.fn();
+
+      await mount(undefined, {
+        canBrowseSessions: true,
+        onResumeSession,
+        onPendingChange: pendingChanged,
+      });
+      await settle();
+
+      act(() => {
+        host.querySelector<HTMLButtonElement>(".nt-board__shortcuts button:last-child")?.click();
+      });
+      const resume = host.querySelector<HTMLButtonElement>(".session-row__resume")!;
+      act(() => {
+        resume.click();
+        resume.click();
+      });
+      expect(onResumeSession).toHaveBeenCalledTimes(1);
+      expect(pendingChanged).toHaveBeenLastCalledWith(true);
+
+      await act(async () => {
+        rejectFirst(new Error("resume exploded"));
+      });
+      await settle();
+
+      expect(pendingChanged).toHaveBeenLastCalledWith(false);
+      expect(host.querySelector('[role="status"]')?.textContent).toContain(
+        "Couldn't resume that session",
+      );
+
+      await act(async () => {
+        resume.click();
+      });
+      await settle();
+
+      expect(onResumeSession).toHaveBeenCalledTimes(2);
+      expect(pendingChanged).toHaveBeenLastCalledWith(false);
+    } finally {
+      warn.mockRestore();
+    }
   });
 });
